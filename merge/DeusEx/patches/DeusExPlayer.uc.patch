@@ -184,7 +184,7 @@
  		{
  			ClientMessage(Sprintf(InventoryFull, Inventory(FrobTarget).itemName, Inventory(FrobTarget).invSlotsX, Inventory(FrobTarget).invSlotsY));
  			bCanPickup = False;
-@@ -5598,6 +5698,668 @@
+@@ -5598,6 +5698,680 @@
  }
  
  // ----------------------------------------------------------------------
@@ -240,6 +240,15 @@
 +	return False;
 +}
 +
++// A count and a tool name, as "1 lockpick" or "3 lockpicks". toolsName is
++// the plural ("lockpicks", "multitools").
++function string ToolCount(int count, string toolsName)
++{
++	if (count == 1)
++		return count $ " " $ Left(toolsName, Len(toolsName) - 1);
++	return count $ " " $ toolsName;
++}
++
 +// First press on a target draws the tool and reports the count; a second
 +// press on the same target, with the tool in hand, spends it. Firing
 +// with the tool in hand still uses it at once, as stock.
@@ -253,7 +262,7 @@
 +	needed = ToolsNeeded(strength, skillClass);
 +	if (tool == None)
 +	{
-+		ClientMessage("Needs " $ needed $ " " $ toolsName $ "; you have none");
++		ClientMessage("Needs " $ ToolCount(needed, toolsName) $ "; you have none");
 +		return True;
 +	}
 +	have = DeusExPickup(tool).NumCopies;
@@ -271,7 +280,10 @@
 +		PutInHand(tool);
 +	}
 +	belt.armedToolTarget = target;
-+	ClientMessage("Needs " $ needed $ " " $ toolsName $ ", you have " $ have $ ". Interact again to use them.");
++	if (needed == 1)
++		ClientMessage("Needs " $ ToolCount(needed, toolsName) $ ", you have " $ have $ ". Interact again to use it.");
++	else
++		ClientMessage("Needs " $ ToolCount(needed, toolsName) $ ", you have " $ have $ ". Interact again to use them.");
 +	return True;
 +}
 +
@@ -500,7 +512,7 @@
 +	if (tool == None)
 +	{
 +		bButton = 0;
-+		return "Needs " $ needed $ " " $ toolsName $ ", you have none";
++		return "Needs " $ ToolCount(needed, toolsName) $ ", you have none";
 +	}
 +	have = DeusExPickup(tool).NumCopies;
 +	if ((belt.armedToolTarget == target) && (inHand == tool))
@@ -853,7 +865,7 @@
  // FindInventorySlot()
  //
  // Searches through the inventory slot grid and attempts to find a 
-@@ -6062,6 +6824,23 @@
+@@ -6062,6 +6836,23 @@
  }
  	
  // ----------------------------------------------------------------------
@@ -877,7 +889,7 @@
  // PutCarriedDecorationInHand()
  // ----------------------------------------------------------------------
  
-@@ -6084,10 +6863,22 @@
+@@ -6084,10 +6875,22 @@
  			CarriedDecoration.SetCollision(False, False, False);
  			CarriedDecoration.bCollideWorld = False;
  
@@ -904,7 +916,7 @@
  
  			FrobTarget = None;
  		}
-@@ -7330,6 +8121,12 @@
+@@ -7330,6 +8133,12 @@
  		root = DeusExRootWindow(rootWindow);
  		if (root != None)
  			root.ActivateObjectInBelt(objectNum);
@@ -917,7 +929,7 @@
  	}
  }
  
-@@ -7364,7 +8161,8 @@
+@@ -7364,7 +8173,8 @@
  				if (++slot >= 10)
  					slot = 0;
  			}
@@ -927,7 +939,7 @@
  
  			clientInHandPending = root.hud.belt.GetObjectFromBelt(slot);
  		}
-@@ -7402,7 +8200,8 @@
+@@ -7402,7 +8212,8 @@
  				if (--slot <= -1)
  					slot = 9;
  			}
@@ -937,7 +949,7 @@
  
  			clientInHandPending = root.hud.belt.GetObjectFromBelt(slot);
  		}
-@@ -7888,6 +8687,24 @@
+@@ -7888,6 +8699,24 @@
  {
  	if (!InConversation())
  		Super.PlayerInput(DeltaTime);
@@ -962,7 +974,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -10606,6 +11423,12 @@
+@@ -10606,6 +11435,12 @@
  
     PlayHit(Damage,HitLocation,damageType,Momentum);
  
@@ -975,7 +987,7 @@
  	// if we actually took the full damage, flash the screen and play the sound
     // DEUS_EX AMSD DXReduceDamage is slow.  Pass in the result from earlier.
  	if (!DamageReduced) 
-@@ -10639,6 +11462,21 @@
+@@ -10639,6 +11474,21 @@
  			ShakeView(0.15 + 0.002 * Damage, Damage * 30, 0.3 * Damage); 
  		}
  	}
@@ -997,7 +1009,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -11281,6 +12119,24 @@
+@@ -11281,6 +12131,24 @@
  	SkillPointsTotal = 115900;
  	SkillPointsAvail = 115900;
  }
@@ -1022,7 +1034,7 @@
  
  // ----------------------------------------------------------------------
  // AllAugs()
-@@ -13322,6 +14178,335 @@
+@@ -13322,6 +14190,335 @@
  	DeusExRootWindow(rootWindow).PopWindow();
  	ShowInventoryWindow();
  }
