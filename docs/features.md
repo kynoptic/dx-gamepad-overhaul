@@ -104,19 +104,19 @@ The augmentation wheel (hold L1) shows only installed augmentations you can swit
 
 ## Where the settings live
 
-With the Community Update, the game's ini files are in `Documents\Deus Ex\System\`. Edit them with the game closed.
+The overhaul runs beside the Community Update under its own launcher, `Deus Ex Gamepad Overhaul.exe`, which names its ini and log after itself. The ini files are in `Documents\Deus Ex\System\`. Edit them with the game closed.
 
 | File | Holds |
 | --- | --- |
-| `Deus Ex Community Update.ini` (the main ini, named after the launcher) | `[DeusEx.HUDObjectBelt]`, the stick settings, and the launcher's `[DXController.Haptics]` |
+| `Deus Ex Gamepad Overhaul.ini` (the main ini, named after the launcher) | `[DeusEx.HUDObjectBelt]`, the stick settings, and the launcher's `[DXController.Haptics]` |
 | `DeusEx.ini` | `[DXController.ControllerGlyphs]` |
-| `User.ini` | The pad-speaker switch, volume and delay |
+| `User.ini`, shared with the Community Update's launcher | The pad-speaker switch, volume and delay |
 
 `ControllerSettings` stores the stick settings in the main ini, where the launcher reads them. Only game code reads the glyph section, so it stays in `DeusEx.ini`.
 
 ## Belt and wheel settings
 
-The settings live in `[DeusEx.HUDObjectBelt]` in the main ini (`Deus Ex Community Update.ini`):
+The settings live in `[DeusEx.HUDObjectBelt]` in the main ini (`Deus Ex Gamepad Overhaul.ini`):
 
 | Key | Default | Effect |
 | --- | --- | --- |
@@ -178,4 +178,4 @@ The key-binding screen names gamepad keys in the configured style whether or not
 
 ## Belt diagnostics
 
-Type `WhyBelt` in the console to list every carried item with where it is and why: its belt slot or tools-page entry, the reason it's hidden (no ammo, superseded, food while healthy), a full page, or that the wheels never offer its kind. The lines appear on screen and in the game log, `Documents\Deus Ex\System\Deus Ex Community Update.log`, tagged `WhyBelt`.
+Type `WhyBelt` in the console to list every carried item with where it is and why: its belt slot or tools-page entry, the reason it's hidden (no ammo, superseded, food while healthy), a full page, or that the wheels never offer its kind. The lines appear on screen and in the game log, `Documents\Deus Ex\System\Deus Ex Gamepad Overhaul.log`, tagged `WhyBelt`.

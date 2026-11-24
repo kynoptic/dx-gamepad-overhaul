@@ -98,7 +98,7 @@ The pad's speaker skips the game's mixer and the TV, so without a delay its soun
 
 ## Launcher settings
 
-The launcher's settings are in `[DXController.Haptics]` in the main ini, `Documents\Deus Ex\System\Deus Ex Community Update.ini`. The launcher writes the defaults on first run, and `GamepadReload` at the console re-reads them:
+The launcher's settings are in `[DXController.Haptics]` in the main ini, `Documents\Deus Ex\System\Deus Ex Gamepad Overhaul.ini`. The launcher writes the defaults on first run, and `GamepadReload` at the console re-reads them:
 
 | Setting | Default | Effect |
 | --- | --- | --- |

@@ -22,6 +22,7 @@ Everything here comes on top of DXController's own features. [The controls page]
 - **Contextual tools**, off by default. Interact unlocks a door or container whose key you carry, or draws a lockpick or multitool, says how many it needs and how many you have, and uses them on a second press; your weapon comes back afterwards.
 - **Button prompts** for PlayStation or Xbox pads: D-pad glyphs on the belt, hint bars on menus and screens, pad names on the key-binding screen, and the training instructions in the InfoLink display and the conversation log. Settings → Controller → Button Prompts picks the style.
 - **Interact prompt.** Whatever you look at shows the interact button and what it does: Open, Pick lock with the tool counts, Enter known code, Take, Search, Talk, Read and more.
+- **Side by side with Transcended.** The overhaul has its own launcher, shortcut, settings and log, and changes none of Transcended's files, so the Community Update's shortcut still starts plain Transcended.
 
 Every pad SDL supports gets the rumble cues, layout, wheels and prompts. Trigger effects, HD haptics and the pad's speaker need a DualSense.
 
