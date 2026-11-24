@@ -69,6 +69,8 @@ function bool HandleActivate(byte button)
 {
     local HUDKeypadWindow s;
     local Window root;
+    local DeusExPlayer hacker;
+    local Keypad pad;
 
     // B (201): close the window.
     if (button == 201)
@@ -89,10 +91,14 @@ function bool HandleActivate(byte button)
         s = HUDKeypadWindow(screen);
         if (s != None && CanBypass(s))
         {
+            // PopWindow destroys the keypad window, so read what the
+            // bypass needs from it first.
+            hacker = s.player;
+            pad = s.keypadOwner;
             root = s.GetRootWindow();
             if (root != None)
                 DeusExRootWindow(root).PopWindow();
-            s.player.KeypadBypass(s.keypadOwner);
+            hacker.KeypadBypass(pad);
         }
         return true;
     }

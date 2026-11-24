@@ -131,6 +131,10 @@ function bool CanAutoSaveNow(DeusExPlayer p)
         return false;
     if (root.IsAnyUIForeground())               // pause menu / inventory / save screen
         return false;
+    // An open wheel slows the level, and a save would keep that speed. The
+    // touchpad quick-save (ControllerConsole) waits the same way.
+    if (root.radial != None && root.radial.bOpen)
+        return false;
     return true;
 }
 
