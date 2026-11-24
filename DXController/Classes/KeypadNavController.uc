@@ -130,8 +130,8 @@ function BuildHints()
     {
         tool = s.player.FindInventoryType(class'Multitool');
         AddHint("y", "Bypass: needs "
-            $ string(s.player.ToolsNeeded(s.keypadOwner.hackStrength, class'SkillTech'))
-            $ " multitools, you have " $ string(DeusExPickup(tool).NumCopies));
+            $ s.player.ToolCount(s.player.ToolsNeeded(s.keypadOwner.hackStrength, class'SkillTech'), "multitools")
+            $ ", you have " $ string(DeusExPickup(tool).NumCopies));
     }
     AddHint("b", "Cancel");
 }
