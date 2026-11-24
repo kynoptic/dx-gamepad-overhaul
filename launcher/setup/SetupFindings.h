@@ -30,7 +30,7 @@ namespace SetupFindings
         BuildFailedVersion, //the patches don't fit this Transcended
         BuildFailedOther,   //the tested Transcended, but the build still failed
         InstallFailed,      //copying the files failed; everything was rolled back
-        InstallNotRestored, //copying failed, and some originals couldn't be put back
+        InstallNotRestored, //copying failed, and some of it couldn't be undone
         UninstallIncomplete, //some files couldn't be removed; the record stays for another try
         BuildUnmatched,
         PadSoundsFailed,
@@ -69,7 +69,8 @@ namespace SetupFindings
         uint64_t NeededMb = 0;
         uint64_t FreeMb = 0;
         std::wstring sLauncherPath;
-        size_t ChangedFiles = 0; //also the count of files not put back, or not removed
+        size_t ChangedFiles = 0; //files left because someone changed them since the install
+        size_t LeftFiles = 0;    //changes an install couldn't undo, or files an uninstall couldn't remove
     };
 
     struct Message

@@ -55,9 +55,11 @@ namespace InstallManifest
     Action Decide(const Entry& E, const FileState& Now);
 
     //The record an uninstall leaves when some files couldn't be removed or put
-    //back: those files' entries, their backups and the folders, so running
-    //uninstall again finishes the job. Kept files drop out; nothing removes them.
-    Manifest Leftover(const Manifest& M, const std::vector<std::string>& FailedPaths);
+    //back: the entries for KeepPaths (those files, and any left because they
+    //changed, so the next run still reports them), their backups and the
+    //folders, so running uninstall again finishes the job. Files that were
+    //there before the install drop out; nothing removes them.
+    Manifest Leftover(const Manifest& M, const std::vector<std::string>& KeepPaths);
 
     //Files the old install wrote that the new one doesn't: an update removes them if unchanged.
     std::vector<Entry> Dropped(const Manifest& Old, const Manifest& New);

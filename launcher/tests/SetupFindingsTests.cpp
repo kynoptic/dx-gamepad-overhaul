@@ -21,6 +21,7 @@ namespace
         P.FreeMb = 120;
         P.sLauncherPath = L"D:\\Games\\Deus Ex\\System\\Deus Ex Gamepad Overhaul.exe";
         P.ChangedFiles = 2;
+        P.LeftFiles = 3;
         return P;
     }
 
@@ -109,18 +110,20 @@ TEST_CASE("Setup messages fill in the values they name")
     CHECK(Space.sBody.find(L"D:") != std::wstring::npos);
     CHECK(SetupFindings::Describe(Id::ShortcutFailed, P).sBody.find(P.sLauncherPath) != std::wstring::npos);
     CHECK(SetupFindings::Describe(Id::CantWrite, P).sBody.find(P.sGameFolder) != std::wstring::npos);
+    //Changed files and files left are counted apart, so one page can report both.
     CHECK(SetupFindings::Describe(Id::ChangedFilesKept, P).sBody.find(L"2 files") != std::wstring::npos);
-    CHECK(SetupFindings::Describe(Id::InstallNotRestored, P).sBody.find(L"2 files") != std::wstring::npos);
-    CHECK(SetupFindings::Describe(Id::UninstallIncomplete, P).sBody.find(L"2 files") != std::wstring::npos);
+    CHECK(SetupFindings::Describe(Id::InstallNotRestored, P).sBody.find(L"3 files") != std::wstring::npos);
+    CHECK(SetupFindings::Describe(Id::UninstallIncomplete, P).sBody.find(L"3 files") != std::wstring::npos);
 }
 
 TEST_CASE("Setup says a file in the singular when there is one")
 {
     SetupFindings::Params P = SampleParams();
+    P.LeftFiles = 1;
     P.ChangedFiles = 1;
-    const std::wstring sBody = SetupFindings::Describe(Id::InstallNotRestored, P).sBody;
-    CHECK(sBody.find(L"1 file couldn't go back where it was") != std::wstring::npos);
+    CHECK(SetupFindings::Describe(Id::InstallNotRestored, P).sBody.find(L"1 file couldn't be put back as it was") != std::wstring::npos);
     CHECK(SetupFindings::Describe(Id::UninstallIncomplete, P).sBody.find(L"1 file was in use") != std::wstring::npos);
+    CHECK(SetupFindings::Describe(Id::ChangedFilesKept, P).sBody.find(L"1 file was changed") != std::wstring::npos);
 }
 
 TEST_CASE("Only a clean rollback tells the player the game is as it was")

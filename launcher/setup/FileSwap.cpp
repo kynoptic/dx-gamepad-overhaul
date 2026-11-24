@@ -30,8 +30,16 @@ namespace FileSwap
         size_t NotBack = 0;
         for (auto It = Items.rbegin(); It != Items.rend(); ++It)
         {
+            //A new file that won't go is a change left behind, and stays marked committed so the
+            //caller can name it; a replacement that won't go is still replaced when its original
+            //moves back over it below.
             if (It->bCommitted)
-                O.Delete(It->sTarget);
+            {
+                if (O.Delete(It->sTarget) || It->bMovedOld)
+                    It->bCommitted = false;
+                else
+                    ++NotBack;
+            }
             if (It->bMovedOld)
             {
                 if (O.Move(OldOf(It->sTarget), It->sTarget))
@@ -40,7 +48,6 @@ namespace FileSwap
                     ++NotBack;
             }
             O.Delete(NewOf(It->sTarget));
-            It->bCommitted = false;
         }
         return NotBack;
     }

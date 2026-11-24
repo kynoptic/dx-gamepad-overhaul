@@ -250,6 +250,21 @@ TEST_CASE("InstallManifest keeps only what an interrupted uninstall still has to
     CHECK(Left.Entries[3].eKind == InstallManifest::Kind::Backup);
 }
 
+TEST_CASE("InstallManifest keeps a changed file and its backup listed, so the next run reports it")
+{
+    InstallManifest::Manifest M;
+    M.Entries = {
+        {InstallManifest::Kind::File, kHashA, "System\\L.exe"},
+        {InstallManifest::Kind::File, kHashA, "System\\SDL3.dll"},
+        {InstallManifest::Kind::Backup, kHashB, "Gamepad Overhaul\\backup\\System\\SDL3.dll"},
+    };
+    //L.exe was in use; SDL3.dll was changed since the install and is left, with its backup.
+    const InstallManifest::Manifest Left = InstallManifest::Leftover(M, {"System\\L.exe", "System\\SDL3.dll"});
+    REQUIRE(Left.Entries.size() == 3);
+    CHECK(Left.Entries[1].sPath == "System\\SDL3.dll");
+    CHECK(Left.Entries[2].eKind == InstallManifest::Kind::Backup);
+}
+
 TEST_CASE("InstallManifest leaves nothing to do after a complete uninstall")
 {
     CHECK(InstallManifest::Leftover(Sample(), {}).Entries.size() == 1); //only the folder, removed if empty

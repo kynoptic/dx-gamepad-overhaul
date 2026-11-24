@@ -123,16 +123,16 @@ namespace SetupFindings
                         L"was. Try again, and if it happens again, report the problem.",
                         L"Your game is exactly as it was.", {Action::TryAgain, Action::ReportProblem, Action::Cancel});
         case Id::InstallNotRestored:
-            return Make(eId, L"Some of your files need putting back",
-                        L"I couldn't copy the overhaul's files, and " + Count(P.ChangedFiles) +
-                            L" couldn't go back where " + (P.ChangedFiles == 1 ? L"it was" : L"they were") +
-                            L". Each is in the same folder with \".dxgo-old\" added to its name: remove that ending to "
-                            L"put it back, or report the problem.",
-                        L"Deus Ex may not start until those files are back.",
-                        {Action::OpenGameFolder, Action::ReportProblem, Action::Cancel});
+            return Make(eId, L"The install couldn't be fully undone",
+                        L"I couldn't copy the overhaul's files, and " + Count(P.LeftFiles) + L" couldn't be put back as " +
+                            (P.LeftFiles == 1 ? L"it was" : L"they were") +
+                            L". A file of yours that couldn't go back is in the same folder with \".dxgo-old\" added to "
+                            L"its name: remove that ending to restore it. The report lists each file.",
+                        L"Your game folder keeps those changes until the files are sorted.",
+                        {Action::ReportProblem, Action::OpenGameFolder, Action::Cancel});
         case Id::UninstallIncomplete:
             return Make(eId, L"Some files couldn't be removed",
-                        Count(P.ChangedFiles) + (P.ChangedFiles == 1 ? L" was" : L" were") +
+                        Count(P.LeftFiles) + (P.LeftFiles == 1 ? L" was" : L" were") +
                             L" in use, so I left the overhaul in Installed apps to finish later. Close Deus Ex and "
                             L"anything else using the game folder, then uninstall again.",
                         L"The rest of the overhaul is removed.", {Action::OpenGameFolder});

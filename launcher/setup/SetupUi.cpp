@@ -240,7 +240,7 @@ namespace
                 //The install says which: everything put back, or some originals left beside their places.
                 const Id eFailure = !m_Result.Notes.empty() && m_Result.Notes.front() == Id::InstallNotRestored ? Id::InstallNotRestored
                                                                                                                  : Id::InstallFailed;
-                m_Check.Params.ChangedFiles = m_Result.Params.ChangedFiles;
+                m_Check.Params.LeftFiles = m_Result.Params.LeftFiles;
                 return Finding(eFailure);
             }
             std::vector<Id> Notes = m_Result.Notes;
@@ -529,6 +529,7 @@ namespace
             P.FreeMb = 120;
             P.sLauncherPath = m_sGame + L"\\System\\Deus Ex Gamepad Overhaul.exe";
             P.ChangedFiles = 2;
+            P.LeftFiles = 1;
             return P;
         }
 

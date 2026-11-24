@@ -5,13 +5,14 @@
 #include <string>
 #include <vector>
 
-// A fake folder: path -> contents, with one move set to fail.
+// A fake folder: path -> contents, with one move and one delete set to fail.
 namespace
 {
     struct CFakeDisk
     {
         std::map<std::wstring, std::string> Files;
         std::wstring sFailMoveFrom; //a move from this path fails
+        std::wstring sFailDelete;   //deleting this path fails
 
         FileSwap::Ops Ops()
         {
@@ -24,7 +25,7 @@ namespace
                 Files.erase(sFrom);
                 return true;
             };
-            O.Delete = [this](const std::wstring& s) { return Files.erase(s) > 0; };
+            O.Delete = [this](const std::wstring& s) { return s != sFailDelete && Files.erase(s) > 0; };
             return O;
         }
     };
@@ -91,6 +92,39 @@ TEST_CASE("FileSwap removes a new file already in place when a later one fails")
     CHECK(FileSwap::RollBack(Items, Disk.Ops()) == 0);
     const std::map<std::wstring, std::string> Expected = {{L"A", "old A"}};
     CHECK(Disk.Files == Expected);
+}
+
+TEST_CASE("FileSwap counts a new file it couldn't remove again as not undone")
+{
+    CFakeDisk Disk;
+    Disk.Files = {{L"A", "old A"}, {L"A.dxgo-new", "new A"}, {L"B.dxgo-new", "new B"}, {L"C.dxgo-new", "new C"}};
+    std::vector<FileSwap::Item> Items(3);
+    Items[0].sTarget = L"A";
+    Items[0].bHadOld = true;
+    Items[1].sTarget = L"B";
+    Items[2].sTarget = L"C";
+    Disk.sFailMoveFrom = L"C.dxgo-new";
+    Disk.sFailDelete = L"B"; //the new B is in place and won't go
+    CHECK_FALSE(FileSwap::Commit(Items, Disk.Ops()));
+    CHECK(FileSwap::RollBack(Items, Disk.Ops()) == 1);
+    CHECK(Disk.Files[L"A"] == "old A");
+    CHECK(Items[1].bCommitted); //marked, so Setup can name the file left behind
+    CHECK_FALSE(Items[0].bCommitted);
+}
+
+TEST_CASE("FileSwap counts a replacement it couldn't remove, even when the original then goes back over it")
+{
+    CFakeDisk Disk;
+    Disk.Files = {{L"A", "old A"}, {L"A.dxgo-new", "new A"}, {L"B.dxgo-new", "new B"}};
+    std::vector<FileSwap::Item> Items(2);
+    Items[0].sTarget = L"A";
+    Items[0].bHadOld = true;
+    Items[1].sTarget = L"B";
+    Disk.sFailMoveFrom = L"B.dxgo-new";
+    Disk.sFailDelete = L"A"; //the move back replaces it, so A still ends up as the original
+    CHECK_FALSE(FileSwap::Commit(Items, Disk.Ops()));
+    CHECK(FileSwap::RollBack(Items, Disk.Ops()) == 0);
+    CHECK(Disk.Files[L"A"] == "old A");
 }
 
 TEST_CASE("FileSwap leaves a file untouched when it can't even be moved aside")

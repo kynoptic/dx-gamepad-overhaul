@@ -228,11 +228,11 @@ namespace InstallManifest
         return Steps;
     }
 
-    Manifest Leftover(const Manifest& M, const std::vector<std::string>& FailedPaths)
+    Manifest Leftover(const Manifest& M, const std::vector<std::string>& KeepPaths)
     {
-        auto Failed = [&FailedPaths](const std::string& sPath)
+        auto Listed = [&KeepPaths](const std::string& sPath)
         {
-            return std::any_of(FailedPaths.begin(), FailedPaths.end(),
+            return std::any_of(KeepPaths.begin(), KeepPaths.end(),
                                [&sPath](const std::string& s) { return LowerAscii(s) == LowerAscii(sPath); });
         };
         Manifest Left;
@@ -241,8 +241,8 @@ namespace InstallManifest
         const std::string sBackupPrefix = BackupPathFor("");
         for (const Entry& E : M.Entries)
         {
-            const bool bKeep = E.eKind == Kind::Folder || (E.eKind == Kind::File && Failed(E.sPath)) ||
-                               (E.eKind == Kind::Backup && Failed(E.sPath.substr(sBackupPrefix.size())));
+            const bool bKeep = E.eKind == Kind::Folder || (E.eKind == Kind::File && Listed(E.sPath)) ||
+                               (E.eKind == Kind::Backup && Listed(E.sPath.substr(sBackupPrefix.size())));
             if (bKeep)
                 Left.Entries.push_back(E);
         }

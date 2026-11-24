@@ -638,10 +638,15 @@ namespace SetupInstall
             if (NotBack)
             {
                 //Keep the backups too: an original that couldn't go back still sits beside its place.
-                Report.Line(L"install: couldn't put " + std::to_wstring(NotBack) +
-                            L" original(s) back; each is beside its place as <name>.dxgo-old");
+                for (const FileSwap::Item& I : Staged)
+                {
+                    if (I.bMovedOld)
+                        Report.Line(L"install: not put back: the original " + I.sTarget + L" is at " + I.sTarget + L".dxgo-old");
+                    if (I.bCommitted)
+                        Report.Line(L"install: not removed: the new file " + I.sTarget);
+                }
                 R.Notes = {SetupFindings::Id::InstallNotRestored};
-                R.Params.ChangedFiles = NotBack;
+                R.Params.LeftFiles = NotBack;
                 return R;
             }
             for (const std::wstring& s : NewBackups)
@@ -662,8 +667,15 @@ namespace SetupInstall
             const std::string sRel = WideToUtf8(I.sRel), sHash = SetupEngine::Sha256Hex(I.sData);
             const InstallManifest::Entry* pOld = FindEntry(Old, sRel);
             std::string sCurrent;
-            const bool bExists = FileExists(sTarget) && SetupEngine::Sha256File(sTarget, sCurrent);
+            const bool bPresent = FileExists(sTarget);
+            const bool bExists = bPresent && SetupEngine::Sha256File(sTarget, sCurrent);
             const bool bOurs = pOld && pOld->eKind == InstallManifest::Kind::File;
+            //A file of someone else's that can't be read can't be backed up, so it is never moved aside.
+            if (bPresent && !bExists && !bOurs)
+            {
+                Report.Line(L"install: can't read " + I.sRel + L" to keep a backup; a program may have it open");
+                return Fail();
+            }
             if (bExists && !bOurs)
             {
                 const bool bSame = sCurrent == sHash;
@@ -772,8 +784,8 @@ namespace SetupInstall
             return R;
         }
         const std::wstring sLauncher = sGame + L"\\" + Utf8ToWide(M.sLauncher);
-        size_t Changed = 0;
-        std::vector<std::string> Failed; //files still in place, or originals not put back
+        std::vector<std::string> Changed; //left because someone changed them since the install
+        std::vector<std::string> Failed;  //files still in place, or originals not put back
         for (const InstallManifest::PlannedStep& S : InstallManifest::PlanUninstall(M, [&sGame](const std::string& sRel)
              {
                  InstallManifest::FileState State;
@@ -814,7 +826,7 @@ namespace SetupInstall
                 Failed.push_back(S.sPath);
                 break;
             case InstallManifest::Step::KeepChanged:
-                ++Changed;
+                Changed.push_back(S.sPath);
                 Report.Line(L"uninstall: left " + Utf8ToWide(S.sPath) + L", which changed since the install");
                 break;
             default:
@@ -827,15 +839,21 @@ namespace SetupInstall
         RemoveShortcutTo(ShortcutPath(FOLDERID_Desktop, sName), sLauncher, Report);
         if (SUCCEEDED(hrCom))
             CoUninitialize();
+        if (!Changed.empty())
+        {
+            R.Params.ChangedFiles = Changed.size();
+            R.Notes.push_back(SetupFindings::Id::ChangedFilesKept);
+        }
         if (!Failed.empty())
         {
-            //Keep the record, Setup's copy and the Installed apps entry, so uninstalling again finishes the job.
-            if (!SetupEngine::WriteAll(sGame + L"\\" + kszManifest, InstallManifest::Write(InstallManifest::Leftover(M, Failed))))
+            //Keep the record, Setup's copy and the Installed apps entry, so uninstalling again finishes the
+            //job. The changed files stay listed too, so that run still reports them.
+            std::vector<std::string> Keep = Failed;
+            Keep.insert(Keep.end(), Changed.begin(), Changed.end());
+            if (!SetupEngine::WriteAll(sGame + L"\\" + kszManifest, InstallManifest::Write(InstallManifest::Leftover(M, Keep))))
                 Report.Line(L"uninstall: can't update the install record");
-            R.Params.ChangedFiles = Failed.size();
-            R.Notes.push_back(SetupFindings::Id::UninstallIncomplete);
-            if (Changed)
-                Report.Line(L"uninstall: also left " + std::to_wstring(Changed) + L" file(s) that changed since the install");
+            R.Params.LeftFiles = Failed.size();
+            R.Notes.insert(R.Notes.begin(), SetupFindings::Id::UninstallIncomplete);
             Report.Line(L"uninstall: incomplete; " + std::to_wstring(Failed.size()) + L" file(s) left for another try");
             R.bOk = true;
             return R;
@@ -869,11 +887,6 @@ namespace SetupInstall
         {
             DeleteFileW(sOwnCopy.c_str());
             RemoveDirectoryW(sSetupDir.c_str());
-        }
-        if (Changed)
-        {
-            R.Params.ChangedFiles = Changed;
-            R.Notes.push_back(SetupFindings::Id::ChangedFilesKept);
         }
         Report.Line(L"uninstall: done");
         R.bOk = true;

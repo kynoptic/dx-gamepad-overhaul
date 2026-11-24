@@ -12,7 +12,8 @@
 //       Checks, builds and installs; prints the findings and the report.
 //       Exit 0: installed; 4: a stop finding; 1: the build or copy failed.
 //   /silent-uninstall <game folder>
-//       Exit 0: removed; 1: no install record there.
+//       Exit 0: removed; 5: some files were in use and are left, with the
+//       record, for another run; 1: no install record there.
 //
 // /payload reads the archive from a file instead of Setup's own resources.
 
@@ -24,6 +25,7 @@
 #include <shellapi.h>
 #pragma warning(pop)
 
+#include <algorithm>
 #include <string>
 #include <vector>
 
@@ -134,7 +136,10 @@ namespace
             Print(L"NOTE: " + SetupFindings::Describe(eId, R.Params).sTitle + L"\r\n");
         Print(Report.Text());
         SetupInstall::RemoveAfterExit(R.sRemoveOnExit);
-        return R.bOk ? 0 : 1;
+        if (!R.bOk)
+            return 1;
+        const bool bIncomplete = std::find(R.Notes.begin(), R.Notes.end(), SetupFindings::Id::UninstallIncomplete) != R.Notes.end();
+        return bIncomplete ? 5 : 0;
     }
 }
 
