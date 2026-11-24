@@ -71,7 +71,7 @@ namespace
     bool AfterAttempt(Id eId)
     {
         return eId == Id::BuildFailedVersion || eId == Id::BuildFailedOther || eId == Id::InstallFailed ||
-               eId == Id::InstallNotRestored;
+               eId == Id::InstallNotRestored || eId == Id::InstallLeftovers;
     }
 
     //More than three buttons wrap onto a second row beside the details expander.
@@ -237,9 +237,10 @@ namespace
             }
             if (!m_bInstalled)
             {
-                //The install says which: everything put back, or some originals left beside their places.
-                const Id eFailure = !m_Result.Notes.empty() && m_Result.Notes.front() == Id::InstallNotRestored ? Id::InstallNotRestored
-                                                                                                                 : Id::InstallFailed;
+                //The install says which: everything put back, some originals left beside their places, or an
+                //earlier install's set-aside files left alone.
+                const Id eFront = m_Result.Notes.empty() ? Id::InstallFailed : m_Result.Notes.front();
+                const Id eFailure = eFront == Id::InstallNotRestored || eFront == Id::InstallLeftovers ? eFront : Id::InstallFailed;
                 m_Check.Params.LeftFiles = m_Result.Params.LeftFiles;
                 return Finding(eFailure);
             }
@@ -455,7 +456,8 @@ namespace
                 {L"no-transcended", Id::NoTranscended}, {L"transcended-replaced", Id::TranscendedReplaced},
                 {L"game-running", Id::GameRunning}, {L"cant-write", Id::CantWrite}, {L"low-disk-space", Id::LowDiskSpace},
                 {L"build-failed-version", Id::BuildFailedVersion}, {L"build-failed-other", Id::BuildFailedOther},
-                {L"install-failed", Id::InstallFailed}, {L"install-not-restored", Id::InstallNotRestored}};
+                {L"install-failed", Id::InstallFailed}, {L"install-not-restored", Id::InstallNotRestored},
+                {L"install-leftovers", Id::InstallLeftovers}};
             for (const auto& F : Findings)
                 if (sName == F.pszName)
                     return Finding(F.eId);

@@ -308,11 +308,11 @@ namespace
         return Items;
     }
 
-    InstallManifest::Manifest ReadManifest(const std::wstring& sGame, bool& bFound)
+    InstallManifest::Manifest ReadManifest(const std::wstring& sGame, bool& bFound, const wchar_t* pszSuffix = L"")
     {
         InstallManifest::Manifest M;
         std::string sText, sError;
-        bFound = SetupEngine::ReadAll(sGame + L"\\" + kszManifest, sText) && InstallManifest::Read(sText, M, sError);
+        bFound = SetupEngine::ReadAll(sGame + L"\\" + kszManifest + pszSuffix, sText) && InstallManifest::Read(sText, M, sError);
         return M;
     }
 
@@ -574,8 +574,38 @@ namespace SetupInstall
         R.Params.sGameFolder = sGame;
         R.Params.sLauncherPath = sGame + L"\\" + sLauncherRel;
 
+        FileSwap::Ops Disk;
+        Disk.Move = [](const std::wstring& sFrom, const std::wstring& sTo)
+        {
+            return MoveFileExW(sFrom.c_str(), sTo.c_str(), MOVEFILE_REPLACE_EXISTING) != FALSE;
+        };
+        Disk.Delete = [](const std::wstring& sPath) { return DeleteFileW(sPath.c_str()) != FALSE; };
+        Disk.Exists = [](const std::wstring& sPath) { return FileExists(sPath); };
+        //An install that was stopped partway leaves files set aside as "<target>.dxgo-old". Each is judged before
+        //anything is staged, then put back or cleared in one pass, so the install sees the game's files as they were.
+        auto SeenAt = [](const std::wstring& sPath)
+        {
+            FileSwap::Seen S;
+            S.bExists = FileExists(sPath);
+            S.bRead = S.bExists && SetupEngine::Sha256File(sPath, S.sHash);
+            return S;
+        };
+        const std::wstring sSetupDir = sGame + L"\\" + kszSetupFolder;
+        const std::wstring sOwnCopy = sSetupDir + L"\\Setup.exe";
+        const bool bCopySelf = LowerW(OwnPath()) != LowerW(sOwnCopy);
+        const std::wstring sRecord = sGame + L"\\" + kszManifest;
+        std::vector<FileSwap::Target> Leftovers;
+        bool bOldRecordBack = false; //an update stopped before its record went in: the old record is the one to read
+        if (FileExists(sRecord + L".dxgo-old"))
+        {
+            Leftovers.push_back({sRecord, FileSwap::JudgeRecord(FileExists(sRecord), FileExists(sRecord + L".dxgo-new"))});
+            bOldRecordBack = Leftovers.back().eDo == FileSwap::Leftover::PutBack;
+        }
+        if (bCopySelf && FileExists(sOwnCopy + L".dxgo-old"))
+            Leftovers.push_back({sOwnCopy, FileSwap::JudgeOwnCopy(FileExists(sOwnCopy))});
+
         bool bHadManifest = false;
-        const InstallManifest::Manifest Old = ReadManifest(sGame, bHadManifest);
+        const InstallManifest::Manifest Old = ReadManifest(sGame, bHadManifest, bOldRecordBack ? L".dxgo-old" : L"");
         Report.Line(bHadManifest ? L"install: updating version " + Utf8ToWide(Old.sVersion) : L"install: a fresh install");
 
         Step(88, L"Preparing controller sounds");
@@ -625,12 +655,6 @@ namespace SetupInstall
         //Stage every file beside its target, then swap them all in; any failure puts everything back.
         std::vector<FileSwap::Item> Staged;
         std::vector<std::wstring> NewBackups;
-        FileSwap::Ops Disk;
-        Disk.Move = [](const std::wstring& sFrom, const std::wstring& sTo)
-        {
-            return MoveFileExW(sFrom.c_str(), sTo.c_str(), MOVEFILE_REPLACE_EXISTING) != FALSE;
-        };
-        Disk.Delete = [](const std::wstring& sPath) { return DeleteFileW(sPath.c_str()) != FALSE; };
         //Rolls back and says which page the player sees: only a full rollback leaves the game as it was.
         auto Fail = [&]() -> Result&
         {
@@ -661,6 +685,33 @@ namespace SetupInstall
             R.Notes = {SetupFindings::Id::InstallFailed};
             return R;
         };
+        for (const CItem& I : Items)
+        {
+            const std::wstring sTarget = sGame + L"\\" + I.sRel;
+            if (!FileExists(sTarget + L".dxgo-old"))
+                continue;
+            const std::string sRel = WideToUtf8(I.sRel), sBackupRel = InstallManifest::BackupPathFor(sRel);
+            const InstallManifest::Entry* pOld = FindEntry(Old, sRel);
+            const InstallManifest::Entry* pBackup = FindEntry(Old, sBackupRel);
+            FileSwap::LeftoverFacts F;
+            F.bRecordedOurs = pOld && pOld->eKind == InstallManifest::Kind::File;
+            F.sRecordedHash = F.bRecordedOurs ? pOld->sHash : std::string();
+            F.bRecordedBackup = pBackup && pBackup->eKind == InstallManifest::Kind::Backup;
+            F.sPayloadHash = SetupEngine::Sha256Hex(I.sData);
+            F.Target = SeenAt(sTarget);
+            F.Aside = SeenAt(sTarget + L".dxgo-old");
+            F.Backup = SeenAt(sGame + L"\\" + Utf8ToWide(sBackupRel));
+            Leftovers.push_back({sTarget, FileSwap::Judge(F)});
+        }
+        const std::vector<std::wstring> NotSorted = FileSwap::Recover(Leftovers, Disk);
+        if (!NotSorted.empty())
+        {
+            for (const std::wstring& s : NotSorted)
+                Report.Line(L"install: left " + s + L".dxgo-old from an earlier install as it is, and stopped");
+            R.Notes = {SetupFindings::Id::InstallLeftovers};
+            R.Params.LeftFiles = NotSorted.size();
+            return R;
+        }
         for (const CItem& I : Items)
         {
             const std::wstring sTarget = sGame + L"\\" + I.sRel;
@@ -713,10 +764,8 @@ namespace SetupInstall
         }
         //Setup's own copy, for uninstalling from Installed apps, and the install record go in with the
         //rest, so an install never lands without the record uninstall works from.
-        const std::wstring sSetupDir = sGame + L"\\" + kszSetupFolder;
-        const std::wstring sOwnCopy = sSetupDir + L"\\Setup.exe";
         std::vector<std::pair<std::wstring, std::string>> OwnFiles;
-        if (LowerW(OwnPath()) != LowerW(sOwnCopy))
+        if (bCopySelf)
         {
             std::string sSetupBytes;
             if (!SetupEngine::ReadAll(OwnPath(), sSetupBytes))
@@ -743,8 +792,12 @@ namespace SetupInstall
         {
             const DWORD dwError = GetLastError();
             const auto Stuck = std::find_if(Staged.begin(), Staged.end(), [](const FileSwap::Item& I) { return !I.bCommitted; });
-            Report.Line(L"install: can't put " + (Stuck == Staged.end() ? std::wstring(L"a file") : Stuck->sTarget) +
-                        L" in place (Windows code " + std::to_wstring(dwError) + L")");
+            //Commit refuses, with no Windows call failing, when a set-aside file it didn't make is in the way.
+            if (Stuck != Staged.end() && Stuck->bHadOld && !Stuck->bMovedOld && FileExists(Stuck->sTarget + L".dxgo-old"))
+                Report.Line(L"install: can't put " + Stuck->sTarget + L" in place: " + Stuck->sTarget + L".dxgo-old is already there");
+            else
+                Report.Line(L"install: can't put " + (Stuck == Staged.end() ? std::wstring(L"a file") : Stuck->sTarget) +
+                            L" in place (Windows code " + std::to_wstring(dwError) + L")");
             return Fail();
         }
         FileSwap::Finish(Staged, Disk);

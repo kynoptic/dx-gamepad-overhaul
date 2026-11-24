@@ -124,6 +124,19 @@ TEST_CASE("Setup says a file in the singular when there is one")
     CHECK(SetupFindings::Describe(Id::InstallNotRestored, P).sBody.find(L"1 file couldn't be put back as it was") != std::wstring::npos);
     CHECK(SetupFindings::Describe(Id::UninstallIncomplete, P).sBody.find(L"1 file was in use") != std::wstring::npos);
     CHECK(SetupFindings::Describe(Id::ChangedFilesKept, P).sBody.find(L"1 file was changed") != std::wstring::npos);
+    CHECK(SetupFindings::Describe(Id::InstallLeftovers, P).sBody.find(L"1 file with \".dxgo-old\" added to its name") != std::wstring::npos);
+}
+
+TEST_CASE("Setup says an earlier install's set-aside files stopped it, that nothing was installed, and what to do")
+{
+    const SetupFindings::Message M = SetupFindings::Describe(Id::InstallLeftovers, SampleParams());
+    CHECK(M.eTier == Tier::Stop);
+    CHECK(M.sBody.find(L"3 files with \".dxgo-old\" added to their names") != std::wstring::npos);
+    CHECK(M.sBody.find(L"installed nothing") != std::wstring::npos);
+    CHECK(M.sBody.find(L"Move them out of the game folder, keeping them") != std::wstring::npos);
+    CHECK(M.sGameState.find(L"Nothing was installed") != std::wstring::npos);
+    REQUIRE_FALSE(M.Actions.empty());
+    CHECK(M.Actions.front() == Action::OpenGameFolder);
 }
 
 TEST_CASE("Only a clean rollback tells the player the game is as it was")

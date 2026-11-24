@@ -130,6 +130,19 @@ namespace SetupFindings
                             L"its name: remove that ending to restore it. The report lists each file.",
                         L"Your game folder keeps those changes until the files are sorted.",
                         {Action::ReportProblem, Action::OpenGameFolder, Action::Cancel});
+        case Id::InstallLeftovers:
+        {
+            const bool bOne = P.LeftFiles == 1;
+            return Make(eId, L"An earlier install left files behind",
+                        L"An earlier install of the overhaul stopped partway and left " + Count(P.LeftFiles) +
+                            L" with \".dxgo-old\" added to " + (bOne ? L"its name" : L"their names") +
+                            L". I couldn't safely sort " + (bOne ? L"it" : L"them") + L" out, so I left " +
+                            (bOne ? L"it" : L"them") + L" alone and installed nothing. Move " + (bOne ? L"it" : L"them") +
+                            L" out of the game folder, keeping " + (bOne ? L"it" : L"them") +
+                            L", then try again. The report lists each file.",
+                        L"Nothing was installed, and those files are as they were.",
+                        {Action::OpenGameFolder, Action::ReportProblem, Action::Cancel});
+        }
         case Id::UninstallIncomplete:
             return Make(eId, L"Some files couldn't be removed",
                         Count(P.LeftFiles) + (P.LeftFiles == 1 ? L" was" : L" were") +

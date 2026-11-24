@@ -31,6 +31,7 @@ namespace SetupFindings
         BuildFailedOther,   //the tested Transcended, but the build still failed
         InstallFailed,      //copying the files failed; everything was rolled back
         InstallNotRestored, //copying failed, and some of it couldn't be undone
+        InstallLeftovers,   //an earlier install left files set aside that Setup couldn't sort out; nothing installed
         UninstallIncomplete, //some files couldn't be removed; the record stays for another try
         BuildUnmatched,
         PadSoundsFailed,
