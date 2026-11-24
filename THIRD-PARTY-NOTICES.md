@@ -24,6 +24,8 @@ The launcher in `launcher/` is DXController's fork of Marijn Kentie's [Deus Exe]
 
 Classes under `DeusEx/Classes/` are edited copies of Ion Storm's original classes. They are copyright Ion Storm, and no license claim is made for them.
 
+`launcher/games/DeusEx/` holds the C++ headers and `.lib` files the launcher compiles and links against, as DXController's repository includes them. They are copyright Epic Games and Ion Storm, as each file states, and no license claim is made for them.
+
 ## Transcended and Revision Framework
 
 [Transcended](https://www.moddb.com/mods/deus-ex-transcended) is by Hawkbird. This repository's changes to its classes are in `merge/DeusEx/patches/` as unified diffs against the classes exported from Transcended 1.5.6's `DeusEx.u`, as Deus Ex Community Update 3.4.1 installs it. The patches carry only the lines around each change; no Transcended class is included whole, and the build reads Transcended's package from the player's own install. Setup carries the same patches and builds `DeusEx.u` on the player's machine from their own Transcended, so no release holds Transcended's code compiled. Transcended and Revision Framework state no license, and their copyright is held by their authors.
@@ -62,7 +64,11 @@ The values the launcher sends to turn on the DualSense's speaker (`BuildSpeakerP
 
 ## Kenney Input Prompts
 
-The PlayStation button glyphs in `DXController/Textures/ps5_*.pcx` are converted from Kenney's [Input Prompts](https://kenney.nl/assets/input-prompts) pack, released under CC0 1.0 Universal.
+The PlayStation button glyphs in `DXController/Textures/ps5_*.pcx` are converted from Kenney's [Input Prompts](https://kenney.nl/assets/input-prompts) pack, released under CC0 1.0 Universal. The Xbox glyphs under `assets/XboxSeries/` are DXController's own art and carry its license.
+
+## Doctest
+
+The launcher's tests use [doctest](https://github.com/doctest/doctest), copyright Viktor Kirilov, under the MIT License. It is the single header `launcher/tests/doctest.h`, which states its terms, and it is compiled into the test program only.
 
 ## SDL3
 

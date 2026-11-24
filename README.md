@@ -28,6 +28,7 @@ Every pad SDL supports gets the rumble cues, layout, wheels and prompts. Trigger
 
 ## Requirements
 
+- Windows: Setup and the launcher are Windows programs
 - *Deus Ex: Game of the Year Edition* (Steam or GOG)
 - [Deus Ex Community Update 3.4.1](https://github.com/Defaultplayer001/Deus-Ex-Universe-Community-Update-/releases/tag/3.4.1), installed with Transcended
 - A gamepad; a DualSense for the trigger, HD haptic and speaker features
@@ -72,4 +73,4 @@ Built on DXController by dsgls, Deus Exe by Marijn Kentie, Transcended by Hawkbi
 
 ## License
 
-GPLv3 or later, as DXController is: see [the license text](LICENSE). Files modified from the original game are copyright Ion Storm and no license claim is made for them, and Transcended's classes are included only as patches.
+GPLv3 or later, as DXController is: see [the license text](LICENSE). Files modified from the original game are copyright Ion Storm and no license claim is made for them, the launcher is built on Deus Exe, which states no license, and Transcended's classes are included only as patches. [The third-party notices](THIRD-PARTY-NOTICES.md) give each part's terms.

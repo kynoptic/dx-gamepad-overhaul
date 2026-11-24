@@ -51,6 +51,7 @@ Setup takes these switches for testing, each with an optional `/payload <file>` 
 | `/build "<game>" <file>` | Builds `DeusEx.u` only and writes it to `<file>`; the release script's check. Add `/transcended "<DeusEx.u>"` to build from Transcended's original when it isn't in the game's Transcended folder |
 | `/preview <page>` | Shows one page with sample text and does nothing; `SetupUi.cpp` lists the page names |
 | `/game "<game>"` | Opens the pages for that folder instead of searching for the game |
+| `/uninstall` | Opens on the uninstall page; the Installed apps entry runs Setup's installed copy with it |
 
 Try installs on a copy of the game, never on the one you play. Setup also adds a Start menu and a desktop shortcut and an Installed apps entry, and uninstalling removes them.
 
