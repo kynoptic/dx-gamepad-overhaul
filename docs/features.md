@@ -93,7 +93,7 @@ Clicking the right stick, or pressing Triangle, while the wheel is open pins or 
 Pressing L1 while the wheel is open flips to the tools page and back. The tools page lists, in order: medkits, bioelectric cells, charged items (rebreather, ballistic armor, thermoptic camo, tech goggles, hazmat suit), binoculars, flares and fire extinguishers.
 
 - **Food and drink** appear only while a body part is below full health and you carry no medkit.
-- **Lockpicks and multitools don't appear:** interacting with a lock or device draws them, and a keypad offers Bypass on its own screen.
+- **Lockpicks and multitools don't appear:** with [contextual tools](#contextual-tools) on, interacting with a lock or device draws them; with it off, equip them from the inventory screen. A keypad offers Bypass on its own screen whenever you carry a multitool.
 - **Keys, upgrade canisters, weapon mods, cigarettes and drugs never appear.**
 - **Confirming** cells, charged gear, food, drink or flares uses them where they are, as the inventory screen's Use does, and leaves your weapon in hand. Binoculars go in hand.
 - **A medkit quick-heals:** it uses one medkit on the most damaged body part, with ties going to the head, then torso, legs and arms.
@@ -139,7 +139,7 @@ With `bContextualTools=True`:
 - **A door or container whose key is on your nanokey ring** unlocks and opens.
 - **A pickable lock or a hackable device:** the first press draws a lockpick or multitool and says how many it needs and how many you have; a second press on the same target, with the tool in hand, uses them. Firing with the tool in hand also uses it, as stock.
 - **Your weapon comes back.** The weapon you held goes back in your hand once the lock opens or the device is hacked, the tools run out, or you look away for a second; drawing something else cancels that.
-- **Keypads** always open for typing, enter a code from your notes, and offer Bypass on Triangle, which says how many multitools the keypad takes and how many you have, then closes the screen and hacks it.
+- **Keypads** still open for typing, as they do with the setting off: a code from your notes is entered for you ([Known codes](#known-codes)), and while you carry a multitool, Triangle offers Bypass, says how many multitools the keypad takes and how many you have, then closes the screen and hacks it.
 
 ## Ammo switching
 

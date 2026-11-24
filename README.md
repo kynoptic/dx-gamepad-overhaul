@@ -6,12 +6,22 @@ It is a fork of [DXController](https://github.com/dsgls/DXController), which add
 
 ## What it adds
 
-- **Haptics.** Rumble cues for shots, hits by damage type, footsteps by floor, landings, lockpicking and hacking, a heartbeat at low health and more. On a wired DualSense, HD haptics play each cue as a waveform on the pad's actuators.
+Everything here comes on top of DXController's own features. [The controls page](docs/features.md) and [the haptics page](docs/haptics.md) give the details and settings of each.
+
+- **Haptics.** Rumble cues for shots, melee, hits by damage type, footsteps by floor, landings, lockpicking and hacking, augmentations, a heartbeat at low health and more. On a wired DualSense, HD haptics play each cue as a waveform on the pad's actuators.
 - **Adaptive triggers.** A trigger wall per weapon class that breaks where the gun fires, a kick after each shot, and a trigger that goes limp while you reload.
-- **Sounds in your hand.** Reloads, dry fire, the lockpick and multitool and other held-item sounds can play from the DualSense's speaker, with on/off, volume and delay settings.
-- **Wheels.** Hold R1 for a weapon wheel with ammo switching, pins and a tools page; hold L1 for an augmentation wheel. Time slows while a wheel is open.
-- **Button prompts** for PlayStation or Xbox pads across the HUD, menus, training text and the conversation log, with an interact prompt on whatever you look at.
-- **A modern layout.** Quick heal, lean, flashlight, quick save, a curated belt with D-pad weapon roles, and inventory auto-arrange and item rotation.
+- **Sounds in your hand.** Reloads, dry fire, the lockpick and multitool and other held-item sounds can play from the DualSense's speaker, with on/off, volume and delay settings on the Sound page.
+- **A modern layout.** Square interacts with what you look at, or reloads. A Triangle tap uses a medkit on your most damaged body part, and a hold leans toward the left stick. L3 switches the flashlight, Circle crouches while held, and the touchpad quick-saves. On the pause menu, Triangle quick-saves and Square quick-loads.
+- **Weapon wheel.** Hold R1, point and let go to equip. On the wheel you step a gun's ammo type, pin items so they always show, holster, and flip with L1 to a tools page of medkits, cells, charged gear and other items you use. A quick R1 tap draws your previous weapon, and time slows while a wheel is open.
+- **Augmentation wheel.** Hold L1 for the augmentations you can switch, labelled with their F-keys, and release on one to toggle it.
+- **Curated belt.** The game fills the belt for you. The D-pad slots hold the best melee weapon, sidearm, non-lethal weapon and long gun, the other slots hold the rest, and empty or outclassed weapons stay off. The `WhyBelt` console command explains where each item went.
+- **Inventory.** Square on the inventory screen arranges the grid, a long weapon turns a quarter turn in move mode, and a pickup that doesn't fit repacks the grid to make room.
+- **Ammo switching.** When the loaded ammo runs out, the weapon loads a matching type you carry, such as shotgun sabot after shells. An optional setting draws another weapon when the gun in hand runs dry.
+- **Aim slowdown.** The right stick turns slower while your aim rests on a hostile; it never pulls toward a target.
+- **Keypads and computers.** A keypad whose code is in your notes enters it as it opens, and Triangle on the keypad screen bypasses it with multitools. A computer login fills in an account whose name and password are in your notes.
+- **Contextual tools**, off by default. Interact unlocks a door or container whose key you carry, or draws a lockpick or multitool, says how many it needs and how many you have, and uses them on a second press; your weapon comes back afterwards.
+- **Button prompts** for PlayStation or Xbox pads: D-pad glyphs on the belt, hint bars on menus and screens, pad names on the key-binding screen, and the training instructions in the InfoLink display and the conversation log. Settings → Controller → Button Prompts picks the style.
+- **Interact prompt.** Whatever you look at shows the interact button and what it does: Open, Pick lock with the tool counts, Enter known code, Take, Search, Talk, Read and more.
 
 Every pad SDL supports gets the rumble cues, layout, wheels and prompts. Trigger effects, HD haptics and the pad's speaker need a DualSense.
 
