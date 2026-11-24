@@ -36,7 +36,7 @@
   <ItemDefinitionGroup>
     <ClCompile>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
-      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);$(MSBuildProjectDirectory)\..\src;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(MSBuildProjectDirectory);$(MSBuildProjectDirectory)\..\src;$(MSBuildProjectDirectory)\..\setup;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>_USE_MATH_DEFINES;NOMINMAX;WIN32_LEAN_AND_MEAN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <WarningLevel>Level4</WarningLevel>
       <TreatWarningAsError>true</TreatWarningAsError>
@@ -83,6 +83,14 @@
     <ClCompile Include="PadNavGraphTests.cpp" />
     <ClCompile Include="PadRepeatTests.cpp" />
     <ClCompile Include="HapticsTests.cpp" />
+    <ClCompile Include="UcSourceTests.cpp" />
+    <ClCompile Include="UnrealPackageTests.cpp" />
+    <ClCompile Include="IniEditTests.cpp" />
+    <ClCompile Include="GameLocatorTests.cpp" />
+    <ClCompile Include="InstallManifestTests.cpp" />
+    <ClCompile Include="SetupFindingsTests.cpp" />
+    <ClCompile Include="PayloadArchiveTests.cpp" />
+    <ClCompile Include="FileSwapTests.cpp" />
     <ClCompile Include="..\src\FrameStats.cpp" />
     <ClCompile Include="..\src\FramePacing.cpp" />
     <ClCompile Include="..\src\CursorPolicy.cpp" />
@@ -97,6 +105,14 @@
     <ClCompile Include="..\src\PadNavGraph.cpp" />
     <ClCompile Include="..\src\PadRepeat.cpp" />
     <ClCompile Include="..\src\Haptics.cpp" />
+    <ClCompile Include="..\setup\UcSource.cpp" />
+    <ClCompile Include="..\setup\UnrealPackage.cpp" />
+    <ClCompile Include="..\setup\IniEdit.cpp" />
+    <ClCompile Include="..\setup\GameLocator.cpp" />
+    <ClCompile Include="..\setup\InstallManifest.cpp" />
+    <ClCompile Include="..\setup\SetupFindings.cpp" />
+    <ClCompile Include="..\setup\PayloadArchive.cpp" />
+    <ClCompile Include="..\setup\FileSwap.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="doctest.h" />
@@ -115,6 +131,14 @@
     <ClInclude Include="..\src\PadNavGraph.h" />
     <ClInclude Include="..\src\PadRepeat.h" />
     <ClInclude Include="..\src\Haptics.h" />
+    <ClInclude Include="..\setup\UcSource.h" />
+    <ClInclude Include="..\setup\UnrealPackage.h" />
+    <ClInclude Include="..\setup\IniEdit.h" />
+    <ClInclude Include="..\setup\GameLocator.h" />
+    <ClInclude Include="..\setup\InstallManifest.h" />
+    <ClInclude Include="..\setup\SetupFindings.h" />
+    <ClInclude Include="..\setup\PayloadArchive.h" />
+    <ClInclude Include="..\setup\FileSwap.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

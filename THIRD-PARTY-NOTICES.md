@@ -26,7 +26,7 @@ Classes under `DeusEx/Classes/` are edited copies of Ion Storm's original classe
 
 ## Transcended and Revision Framework
 
-[Transcended](https://www.moddb.com/mods/deus-ex-transcended) is by Hawkbird. This repository's changes to its classes are in `merge/DeusEx/patches/` as unified diffs against the classes exported from Transcended 1.5.6's `DeusEx.u`, as Deus Ex Community Update 3.4.1 installs it. The patches carry only the lines around each change; no Transcended class is included whole, and the build reads Transcended's package from the player's own install. Transcended and Revision Framework state no license, and their copyright is held by their authors.
+[Transcended](https://www.moddb.com/mods/deus-ex-transcended) is by Hawkbird. This repository's changes to its classes are in `merge/DeusEx/patches/` as unified diffs against the classes exported from Transcended 1.5.6's `DeusEx.u`, as Deus Ex Community Update 3.4.1 installs it. The patches carry only the lines around each change; no Transcended class is included whole, and the build reads Transcended's package from the player's own install. Setup carries the same patches and builds `DeusEx.u` on the player's machine from their own Transcended, so no release holds Transcended's code compiled. Transcended and Revision Framework state no license, and their copyright is held by their authors.
 
 ## RDR2 DualSense mod
 
@@ -66,4 +66,4 @@ The PlayStation button glyphs in `DXController/Textures/ps5_*.pcx` are converted
 
 ## SDL3
 
-The launcher links [SDL3](https://libsdl.org), under the zlib License. `launcher/fetch-sdl3.ps1` downloads the pinned version at build time; it is not stored in this repository.
+The launcher links [SDL3](https://libsdl.org), under the zlib License. `launcher/fetch-sdl3.ps1` downloads the pinned version at build time; it is not stored in this repository. Setup carries that version's `SDL3.dll` and installs it when the game has none or an older one.

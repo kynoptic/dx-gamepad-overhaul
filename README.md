@@ -4,9 +4,6 @@ DualSense haptics, adaptive triggers, weapon and augmentation wheels, PlayStatio
 
 It is a fork of [DXController](https://github.com/dsgls/DXController), which adds full gamepad support to the original game, rebuilt to run alongside Transcended. Everything DXController does still works; [DXController's README](docs/dxcontroller.md) covers it. The story, maps and balance are untouched.
 
-> [!NOTE]
-> Not released yet. There is no installer, so the only way to try it today is to [build it from source](docs/building.md).
-
 ## What it adds
 
 - **Haptics.** Rumble cues for shots, hits by damage type, footsteps by floor, landings, lockpicking and hacking, a heartbeat at low health and more. On a wired DualSense, HD haptics play each cue as a waveform on the pad's actuators.
@@ -24,6 +21,19 @@ Every pad SDL supports gets the rumble cues, layout, wheels and prompts. Trigger
 - [Deus Ex Community Update 3.4.1](https://github.com/Defaultplayer001/Deus-Ex-Universe-Community-Update-/releases/tag/3.4.1), installed with Transcended
 - A gamepad; a DualSense for the trigger, HD haptic and speaker features
 
+## Install
+
+1. Install the Community Update with its Transcended option ticked.
+2. Download `DeusExGamepadOverhaul-Setup-<version>.exe` from [the releases page](https://github.com/kynoptic/dx-gamepad-overhaul/releases) and run it.
+3. Choose **Install**, then start the game from the **Deus Ex Gamepad Overhaul** shortcut.
+
+Setup finds the game, builds the overhaul from your own copy of Transcended in about half a minute, and adds its files beside Transcended's without changing them. The Community Update's own shortcut still starts plain Transcended. To remove the overhaul, uninstall **Deus Ex Gamepad Overhaul** from Windows' Installed apps.
+
+Setup isn't code-signed, so Windows may say it protected your PC. Choose **More info**, then **Run anyway**.
+
+> [!NOTE]
+> No release is published yet. Until one is, [build Setup yourself](docs/building.md#build-a-release).
+
 ## Documentation
 
 For playing:
@@ -39,7 +49,7 @@ For building and tuning:
 | Page | What it covers |
 | --- | --- |
 | [Haptics tuning reference](docs/haptics-tuning.md) | Cue names, the recipe syntax and the tuning commands |
-| [Building the overhaul](docs/building.md) | Building, installing by hand, and editing the game scripts |
+| [Building the overhaul](docs/building.md) | Building, making a release's Setup, and editing the game scripts |
 | [The Transcended merge](docs/controller-merge.md) | Why the build merges two mods and what it verifies |
 | [How the haptics are designed](docs/haptics-design.md) | The rules a cue follows: its sources, its cadence, and what goes to the pad's speaker |
 | [Haptics sound map](docs/haptics-sound-map.md) | Which game sound plays with each haptic cue |

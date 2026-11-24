@@ -82,7 +82,7 @@ The sounds of the item in your hand play on the DualSense's own speaker instead 
 Every other sound stays on the TV, gunshots and a thrown or placed grenade's beeps included. NPCs hear these sounds as they always did. A headset in the pad's jack doesn't get them.
 
 > [!IMPORTANT]
-> The speaker stays silent until `System\PadSounds` exists. [The install steps](building.md#install-by-hand) build that folder from your own copy of the game. Without it, or over Bluetooth, every sound plays on the TV.
+> The speaker stays silent until `System\PadSounds` exists. Setup builds that folder from your own copy of the game, and tells you when it couldn't. Without it, or over Bluetooth, every sound plays on the TV.
 
 ### Speaker settings
 

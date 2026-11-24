@@ -16,8 +16,9 @@ rundown. Where `development.md` and this file disagree, this file wins.
   edited stock classes, kept untouched as the reference for three-way
   merges. This fork builds `DeusEx.u` from Transcended's export plus
   `merge/DeusEx/patches` and `merge/DeusEx/Classes`.
-- **Build with `merge/build.py` and `launcher/build-launcher.ps1`.**
-  Neither writes to a game folder. Upstream's `build.ps1`,
+- **Build with `merge/build.py` and `launcher/build-launcher.ps1`; make
+  a player's Setup with `merge/release.py`.** None writes to a game
+  folder. Upstream's `build.ps1`,
   `launcher/build.sh` and `nix run .#sync-and-build` build against the
   stock game and install into it; don't use them for this fork.
 - **"README" in `development.md` means `docs/dxcontroller.md`.** The root
@@ -34,6 +35,7 @@ rundown. Where `development.md` and this file disagree, this file wins.
 | Component | Where | Modifiable? |
 | --- | --- | --- |
 | Launcher, gamepad backend, haptics, WinDrv runtime patches | `launcher/` | yes |
+| Setup, the player's installer, and its C++ port of the `DeusEx` build | `launcher/setup/` | yes |
 | `DXController.u` classes and textures | `DXController/` | yes |
 | New `DeusEx` classes | `merge/DeusEx/Classes/` | yes |
 | Edits to Transcended's `DeusEx` classes | `merge/DeusEx/patches/`, through `merge/uc_patches.py` | yes, as patches only |
@@ -86,8 +88,27 @@ trailing whitespace.
   checks; set the value at runtime.
 - **A new variable on `DeusExPlayer` goes after every stock variable.**
   `DeusEx.dll` reads the class by offset.
-- **Package hashes differ between builds of the same source.** Compare by
-  re-export; install `DeusEx.u` and `DXController.u` as a pair.
+- **Package hashes differ between builds of the same source**, in the
+  header GUID only. Compare by re-export; install `DeusEx.u` and
+  `DXController.u` as a pair.
+- **Setup repeats `build.py`'s `DeusEx` steps in C++.** Change both
+  together; `release.py` refuses a release when their outputs differ.
+
+## Setup conventions
+
+`docs/building.md` covers Setup's switches and the installed layout.
+
+- **Every message Setup shows lives in `launcher/setup/SetupFindings.cpp`.**
+  Each says what happened, whether the game was changed, and the one
+  next step, in plain words; `SetupFindingsTests.cpp` rejects jargon.
+- **Only a problem that makes the install impossible stops it.** Anything
+  that might still work is a warning, with Install as the default.
+- **Setup replaces none of the game's files.** It adds files beside
+  Transcended's, keeps a backup of any different file in its way, and
+  records everything in its install manifest for uninstall.
+- **Try installs on a copy of the game**, with Setup's `/payload` and
+  `/silent-*` switches; an install also adds shortcuts and an Installed
+  apps entry.
 
 ## Haptics and controls conventions
 
@@ -111,9 +132,10 @@ trailing whitespace.
 
 - **Python tools:** `py -X utf8 -m unittest discover -s merge -p "test_*.py"`
   and the same with `-s tools`.
-- **Launcher:** `launcher/tests/` is a doctest suite over the launcher's
-  pure-unit layer (see `development.md` for what belongs there and how to
-  add a unit). `launcher/build-launcher.ps1` runs it. To re-run the tests
+- **Launcher:** `launcher/tests/` is a doctest suite over the
+  launcher's pure-unit layer (see `development.md` for what belongs there
+  and how to add a unit) and Setup's pure units in `launcher/setup/`.
+  `launcher/build-launcher.ps1` runs it. To re-run the tests
   alone without rebuilding: `launcher/tests/Release/tests.exe`
   (`-tc="<name>*"` filters by test case).
 
@@ -131,7 +153,7 @@ Update the relevant file as you learn things, not "eventually".
 | `docs/haptics.md` | For players: what each pad gets, cues, trigger effects, pad speaker, launcher settings |
 | `docs/haptics-tuning.md` | Cue names, recipe syntax, recorded waves, probe and console commands |
 | `docs/haptics-design.md` | The rules a cue follows, the engine behaviour behind them, and how a sound reaches the pad |
-| `docs/building.md` | Building, installing by hand, editing the scripts, traps, updating to a new upstream |
+| `docs/building.md` | Building, releases and Setup's switches, the installed layout, editing the scripts, traps, updating to a new upstream |
 | `docs/controller-merge.md` | Why the merge is built this way and what the checks rule out |
 | `docs/haptics-sound-map.md` | Which game sound plays with each cue; re-trace a row when its hook moves |
 | `THIRD-PARTY-NOTICES.md` | Every outside source and its terms |

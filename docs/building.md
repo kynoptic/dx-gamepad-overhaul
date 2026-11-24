@@ -1,6 +1,6 @@
 # Building the overhaul
 
-How to build `DeusEx.u`, `DXController.u`, the launcher and the haptics probe from this repository, install the result by hand, and change the game scripts. [The Transcended merge](controller-merge.md) covers why the build works this way.
+How to build `DeusEx.u`, `DXController.u`, the launcher, the haptics probe and the player's Setup from this repository, and how to change the game scripts. [The Transcended merge](controller-merge.md) covers why the build works this way and how Setup builds it on a player's machine.
 
 ## Prerequisites
 
@@ -22,7 +22,7 @@ py -X utf8 build.py --game-dir "C:\Games\Deus Ex" --dxc-release "C:\Mods\DXContr
 
 The build never writes to the game folder. It copies `System\` into `--work`, exports Transcended's `DeusEx.u` and the release `DXController.u` with HTK, applies `merge\DeusEx\patches` to Transcended's classes, adds the classes in `merge\DeusEx\Classes`, takes `DXController\Classes` from this repository, compiles with UCC and runs five checks. Exit code 0 means both packages compiled with `Success - 0 Errors, 0 Warnings`, their class counts match, and all five checks printed `PASS`. The packages wait in `<work>\out.unverified\` while the checks run and move to `<work>\out\` only when every check passes, so install from `out\`. UCC and export logs are in `<work>\logs\`.
 
-Once the overhaul is installed, `Optional Files\Transcended\DeusEx.u` is the merged package and the build refuses it. Keep Transcended's original beside it when you install, and pass it with `--transcended-deusex "<game>\Optional Files\Transcended\DeusEx.u.orig"`.
+Setup leaves `Optional Files\Transcended\DeusEx.u` as Transcended shipped it, so the build reads it directly. An older hand install replaced that file with the merged package, which the build refuses: pass Transcended's original, kept beside it, with `--transcended-deusex "<game>\Optional Files\Transcended\DeusEx.u.orig"`.
 
 ## Build the launcher
 
@@ -30,34 +30,47 @@ Once the overhaul is installed, `Optional Files\Transcended\DeusEx.u` is the mer
 powershell -NoProfile -ExecutionPolicy Bypass -File launcher\build-launcher.ps1
 ```
 
-It fetches the SDL3 package the launcher pins, builds `launcher.sln` and the probe, runs the launcher's unit tests, and prints the paths and SHA-256 of `launcher\Release\DeusEx.exe` and `launcher\probe\Release\hapticsprobe.exe`. It installs nothing. The repository root's `build.ps1` is upstream's script; it builds and installs straight into a game folder.
+It fetches the SDL3 package the launcher pins, builds `launcher.sln`, the probe and Setup (without a payload, so that copy only runs with `/payload`), runs the unit tests, which cover the launcher's and Setup's pure units, and prints the paths and SHA-256 of `launcher\Release\DeusEx.exe`, `launcher\probe\Release\hapticsprobe.exe` and `launcher\setup\Release\Setup.exe`. It installs nothing. The repository root's `build.ps1` is upstream's script; it builds and installs straight into a game folder.
 
-## Install by hand
+## Build a release
 
-The launcher's ini lists `Optional Files\Transcended\` before `System\` on its package paths, so:
-
-| File | Goes to | Replaces |
-| --- | --- | --- |
-| `out\DeusEx.u` | `Optional Files\Transcended\DeusEx.u` | Transcended's `DeusEx.u` (keep it as a backup) |
-| `out\DXController.u` | `System\DXController.u` | nothing |
-| `SDL3.dll` from the extracted DXController release | `System\SDL3.dll` | nothing |
-| `launcher\Release\DeusEx.exe` | `System\Deus Ex Community Update.exe` | Kentie's launcher of that name |
-| `launcher\probe\Release\hapticsprobe.exe` | `System\hapticsprobe.exe` | nothing |
-| optional: pad-speaker sounds | `System\PadSounds\` | nothing |
-
-The launcher takes its ini name from its own filename, so keeping `Deus Ex Community Update.exe` keeps the Community Update's ini, `Documents\Deus Ex\System\Deus Ex Community Update.ini`. Set `[DeusExe] SubtitleFix=False` there, or Revision Framework's replacement windows don't appear.
-
-The pad-speaker sounds come from your own install; without them, held-item sounds stay on the TV. From the repository root, with `<folder>` a new folder outside the game folder:
+`merge\release.py` makes the one file a player downloads. From the repository root, with the same inputs as `build.py` and a `--work` folder that doesn't exist yet:
 
 ```powershell
-py -X utf8 tools\extract_game_sounds.py --game "<game>" --out <folder>
+py -X utf8 merge\release.py --game-dir "C:\Games\Deus Ex" --dxc-release "C:\Mods\DXController-v1.6.1" --work "C:\Build\release" --version 0.9.0
 ```
 
-```powershell
-py -X utf8 tools\build_pad_sounds.py --sounds <folder> --out "<game>\System\PadSounds"
-```
+It runs `build.py`, then `launcher\build-launcher.ps1`, then writes Setup's payload: the patches and new classes, the built `DXController.u`, the launcher, the probe, `SDL3.dll`, the launcher's `.int`, and the hashes Setup checks against. The pins and the pad-sound list come from `build.py` and `tools\build_pad_sounds.py` themselves. It builds Setup with that payload inside, has Setup build `DeusEx.u` from this machine's game, and refuses the release unless that file is byte for byte the one `build.py` made. The result is `<work>\release\DeusExGamepadOverhaul-Setup-<version>.exe`. Pass `--transcended-deusex` as for `build.py` once the overhaul is installed by hand.
 
-The first command copies the sounds out of your install and the second fills `System\PadSounds` from them.
+Setup takes these switches for testing, each with an optional `/payload <file>` that reads the payload from a file, such as `<work>\payload\payload.bin`, instead of its own resources:
+
+| Switch | Does |
+| --- | --- |
+| `/silent-install "<game>"` | Checks, builds and installs without a window, printing the findings and the report |
+| `/silent-uninstall "<game>"` | Removes what the install record lists, without a window |
+| `/build "<game>" <file>` | Builds `DeusEx.u` only and writes it to `<file>`; the release script's check |
+| `/preview <page>` | Shows one page with sample text and does nothing; `SetupUi.cpp` lists the page names |
+| `/game "<game>"` | Opens the pages for that folder instead of searching for the game |
+
+Try installs on a copy of the game, never on the one you play. Setup also adds a Start menu and a desktop shortcut and an Installed apps entry, and uninstalling removes them.
+
+## The installed layout
+
+Setup adds files beside Transcended's and replaces none of the game's own:
+
+| File | Holds |
+| --- | --- |
+| `Optional Files\Gamepad Overhaul\DeusEx.u` | The merged `DeusEx.u`, built on the player's machine |
+| `Optional Files\Gamepad Overhaul\DXController.u` | `DXController.u` as the release built it |
+| `System\Deus Ex Gamepad Overhaul.exe` | The launcher |
+| `System\Deus Ex Gamepad Overhaul.ini` | The player's Community Update ini from Documents, or the game's own when that one names a renderer the game lacks, with the overhaul's folder first on `Paths` and `[DeusExe] SubtitleFix=False` |
+| `System\Deus Ex Gamepad Overhaul.int` | The window title and status strings, which the launcher reads under its own name |
+| `System\hapticsprobe.exe` | The haptics probe |
+| `System\SDL3.dll` | Only when the game has none, or an older one |
+| `System\PadSounds\` | The pad-speaker sounds, cut from the player's own `DeusExSounds.u` |
+| `Gamepad Overhaul\` | Setup's own copy, `install-manifest.txt`, and `backup\` |
+
+The launcher takes its ini and `.int` names from its own filename, and the ini's first `Paths` line makes the game load the overhaul's packages ahead of Transcended's. Its settings live in `Documents\Deus Ex\System\Deus Ex Gamepad Overhaul.ini` after the first run; it shares `User.ini` with the Community Update's launcher. `install-manifest.txt` lists every file with its SHA-256. Uninstall deletes the ones that still match, leaves any that changed, and puts back any file Setup kept in `backup\` because it was there before and differed.
 
 The game code works with either launcher. With DXController's release launcher it asks once every five seconds whether haptics exist, gets no answer, and sends nothing else.
 
@@ -68,7 +81,7 @@ py -X utf8 -m unittest discover -s merge -p "test_*.py"
 py -X utf8 -m unittest discover -s tools -p "test_*.py"
 ```
 
-They cover the patch tool, the texture and glyph converters, the package reader, the upstream comparison, the verification logic, the pad-sound tools and the private-file check, all on synthetic inputs, so they don't need the game installed. The launcher's own tests run inside `launcher\build-launcher.ps1`.
+They cover the patch tool, the texture and glyph converters, the package reader, the upstream comparison, the verification logic, the release script's payload writer, the pad-sound tools and the private-file check, all on synthetic inputs, so they don't need the game installed. The launcher's and Setup's own tests run inside `launcher\build-launcher.ps1`.
 
 ## Set up the commit checks
 
@@ -129,7 +142,10 @@ The check names below are the rows of [the merge page's check table](controller-
 - **A changed default on an existing DXController class fails the release check** ("defaults differ"). The check lets a changed class differ from the release in code only, so set a new value at runtime instead: in `InitWindow` before `Super.InitWindow()`, as `TranscendedMenuSettings` and `MenuScreenController` do.
 - **A default on a `transient` variable in a new class fails the re-export check.** The exporter doesn't write it back, so initialise it at runtime.
 - **The binding check can pass an import it never confirmed.** It matches each added import's last name as a bare word anywhere in the changed source, comments included, so a one-letter name such as `core.object.color.a` passes trivially. Confirm that kind by reading the code.
-- **Package hashes change between builds of the same source.** UCC's output isn't byte-reproducible. Compare builds by re-export, and install `DeusEx.u` and `DXController.u` as a pair from one build.
+- **Package hashes change between builds of the same source, in the GUID only.** UCC writes a fresh package GUID, header bytes 36 to 51, into each build; the rest is identical. Setup stamps the release's GUID into its build before comparing hashes. Compare `build.py` builds by re-export, and install `DeusEx.u` and `DXController.u` as a pair from one build.
+- **The export crashes on a long work folder.** HTK's export fails in `UObject::CacheDrivers` once the work folder's `System` path reaches 124 characters (123 works). Keep `--work` short; Setup builds under the short form of `%TEMP%`, or the system drive's root.
+- **Setup's build and `build.py` must change together.** Setup's C++ port of the build (`launcher\setup\SetupEngine.cpp`, `UcSource.cpp`, `IniEdit.cpp`) repeats `build.py`'s steps for `DeusEx.u`. A change to how `build.py` assembles or compiles `DeusEx` needs the same change there; `release.py` refuses the release when the two disagree.
+- **A script run from `pwsh` breaks `powershell.exe`.** Started from PowerShell 7, a child Windows PowerShell 5.1 inherits a `PSModulePath` that hides 5.1's own modules, and `Get-FileHash` goes missing. `release.py` clears it for the launcher build; do the same when scripting one.
 - **A bare package name resolves through the ini's `Paths`.** An export can silently read another copy of `DeusEx.u`. The build isolates the target in its work folder for that reason; when exporting by hand, do the same and confirm the class count.
 - **`ScriptText` has no `defaultproperties`.** Only an exporter (HTK or UCC) regenerates them, so a raw parse of a package is code only.
 - **The Settings menu is full.** DXController's `buttonDefaults[10]` has no free slot; Controller and Autosave took the last two.

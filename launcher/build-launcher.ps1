@@ -1,10 +1,11 @@
 <#
 .SYNOPSIS
-Builds the launcher and the haptics probe without installing anything.
+Builds the launcher, the haptics probe and Setup without installing anything.
 
 .DESCRIPTION
-Fetches the SDL3 developer package the launcher pins, builds launcher.sln and
-the haptics probe in this folder, and runs the launcher's unit tests. Unlike
+Fetches the SDL3 developer package the launcher pins, builds launcher.sln, the
+haptics probe and Setup (without its payload) in this folder, and runs the
+launcher's unit tests, which cover Setup's pure units too. Unlike
 build.ps1 at the repository root, it writes nothing to a game folder: the
 outputs stay under launcher\ and their paths and hashes are printed.
 
@@ -44,14 +45,19 @@ Invoke-Checked 'unit tests' { & (Join-Path $launcher 'tests\Release\tests.exe') 
 Invoke-Checked 'probe build' {
     & $msbuild (Join-Path $launcher 'probe\hapticsprobe.vcxproj') -p:Configuration=Release -p:Platform=Win32 -m -verbosity:minimal -nologo
 }
+# Without a payload, so it only runs with /payload <file>; merge\release.py builds the release Setup.
+Invoke-Checked 'Setup build' {
+    & $msbuild (Join-Path $launcher 'setup\setup.vcxproj') -p:Configuration=Release -p:Platform=Win32 -m -verbosity:minimal -nologo
+}
 
 $outputs = @(
     (Join-Path $launcher 'Release\DeusEx.exe'),
-    (Join-Path $launcher 'probe\Release\hapticsprobe.exe')
+    (Join-Path $launcher 'probe\Release\hapticsprobe.exe'),
+    (Join-Path $launcher 'setup\Release\Setup.exe')
 )
 foreach ($file in $outputs) {
     if (-not (Test-Path $file)) { throw "expected output missing: $file" }
     $hash = (Get-FileHash -Algorithm SHA256 -Path $file).Hash
     Write-Host ("{0}  {1} bytes  {2}" -f $hash, (Get-Item $file).Length, $file)
 }
-Write-Host 'Built. DeusEx.exe installs as System\Deus Ex Community Update.exe; hapticsprobe.exe goes beside it.'
+Write-Host 'Built. merge\release.py packs these into the player Setup; docs\building.md has the installed layout.'

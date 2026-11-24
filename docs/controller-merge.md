@@ -39,7 +39,15 @@ Default values are compared case-insensitively outside quoted strings, because U
 
 Revision Framework's startup runs inside `ControllerRootWindow`, Transcended's Settings menu shows the Controller and Autosave buttons, and Revision Framework's Load Game screen opens with controller navigation attached.
 
-The `[DeusExe] SubtitleFix` hook, in Kentie's launcher and DXController's alike, replaces the engine's window-creation function without calling Revision Framework's, so none of RF's replacement windows appear while it's on. Turning it off loses nothing, since Transcended carries its own 16:9 subtitle fix; [the install steps](building.md#install-by-hand) set it.
+The `[DeusExe] SubtitleFix` hook, in Kentie's launcher and DXController's alike, replaces the engine's window-creation function without calling Revision Framework's, so none of RF's replacement windows appear while it's on. Turning it off loses nothing, since Transcended carries its own 16:9 subtitle fix; Setup turns it off in the overhaul's own ini.
+
+## How it reaches players
+
+Transcended states no license, so no release carries its code compiled. Setup carries the same patches this repository holds and builds `DeusEx.u` on the player's machine from their own Transcended file, with the Community Update's UCC and HTK: `build.py`'s steps for `DeusEx`, without the checks, which the release script has already run on the same inputs. It stamps the release's package GUID into the result and compares its SHA-256 with the release's. On the tested Transcended the two match. A different Transcended gets a build attempt, a warning before it and a note after it, and Setup stops only when the patches don't apply or the compile fails.
+
+`DXController.u` holds none of Transcended's code, so Setup carries it as the release built it.
+
+The packages go to `Optional Files\Gamepad Overhaul\`, which the overhaul launcher's own ini lists ahead of Transcended's folder. The game started from the overhaul's launcher loads the merged `DeusEx.u`; Transcended's file stays as shipped, and the Community Update's launcher still starts plain Transcended. [The installed layout](building.md#the-installed-layout) lists every file Setup adds.
 
 ## Known gaps
 

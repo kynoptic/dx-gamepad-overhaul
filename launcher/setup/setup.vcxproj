@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="14.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <!-- Setup: the player's installer. Built on its own, not from launcher.sln.
+       Its payload (the archive merge/release.py writes) is compiled in as
+       resource 1 from $(PayloadDir)\payload.bin; without one, an empty
+       placeholder is used and Setup needs /payload <file> to do anything.
+       Static CRT, so Setup runs on a PC without the VC++ runtime. -->
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{3E8A5C47-9B21-4F6D-A0C3-7D52E1B94F08}</ProjectGuid>
+    <RootNamespace>setup</RootNamespace>
+    <Keyword>Win32Proj</Keyword>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <CharacterSet>Unicode</CharacterSet>
+    <PlatformToolset>$(DefaultPlatformToolset)</PlatformToolset>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <OutDir>$(MSBuildProjectDirectory)\$(Configuration)\</OutDir>
+    <IntDir>$(MSBuildProjectDirectory)\_work\$(Configuration)\</IntDir>
+    <TargetName>Setup</TargetName>
+    <LinkIncremental>false</LinkIncremental>
+    <PayloadDir Condition="'$(PayloadDir)'==''">$(MSBuildProjectDirectory)\_payload</PayloadDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <PreprocessorDefinitions>NDEBUG;NOMINMAX;WIN32_LEAN_AND_MEAN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <WarningLevel>Level4</WarningLevel>
+      <TreatWarningAsError>true</TreatWarningAsError>
+      <Optimization>MaxSpeed</Optimization>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+    </ClCompile>
+    <ResourceCompile>
+      <AdditionalIncludeDirectories>$(PayloadDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ResourceCompile>
+    <Link>
+      <SubSystem>Windows</SubSystem>
+      <AdditionalDependencies>bcrypt.lib;comctl32.lib;shlwapi.lib;version.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Link>
+    <Manifest>
+      <EnableDpiAwareness>PerMonitorHighDPIAware</EnableDpiAwareness>
+    </Manifest>
+    <PreBuildEvent>
+      <Command>if not exist "$(PayloadDir)\payload.bin" (mkdir "$(PayloadDir)" 2&gt;nul &amp; type nul &gt; "$(PayloadDir)\payload.bin")</Command>
+    </PreBuildEvent>
+  </ItemDefinitionGroup>
+  <PropertyGroup>
+    <!-- asInvoker: Windows elevates any program named like "Setup" unless its manifest says otherwise. -->
+    <EnableUAC>true</EnableUAC>
+    <UACExecutionLevel>AsInvoker</UACExecutionLevel>
+  </PropertyGroup>
+  <ItemGroup>
+    <ClCompile Include="SetupMain.cpp" />
+    <ClCompile Include="SetupUi.cpp" />
+    <ClCompile Include="SetupEngine.cpp" />
+    <ClCompile Include="SetupInstall.cpp" />
+    <ClCompile Include="UcSource.cpp" />
+    <ClCompile Include="UnrealPackage.cpp" />
+    <ClCompile Include="IniEdit.cpp" />
+    <ClCompile Include="GameLocator.cpp" />
+    <ClCompile Include="InstallManifest.cpp" />
+    <ClCompile Include="SetupFindings.cpp" />
+    <ClCompile Include="PayloadArchive.cpp" />
+    <ClCompile Include="FileSwap.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="SetupUi.h" />
+    <ClInclude Include="SetupEngine.h" />
+    <ClInclude Include="SetupInstall.h" />
+    <ClInclude Include="UcSource.h" />
+    <ClInclude Include="UnrealPackage.h" />
+    <ClInclude Include="IniEdit.h" />
+    <ClInclude Include="GameLocator.h" />
+    <ClInclude Include="InstallManifest.h" />
+    <ClInclude Include="SetupFindings.h" />
+    <ClInclude Include="PayloadArchive.h" />
+    <ClInclude Include="FileSwap.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="setup.rc" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>
