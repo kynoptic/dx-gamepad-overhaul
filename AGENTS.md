@@ -46,6 +46,10 @@ rundown. Where `development.md` and this file disagree, this file wins.
 
 `tools/check_public.py` runs through pre-commit on commit and push. When
 it refuses something, change the content; never weaken the check to pass.
+It checks file types, file size and personal paths, plus the patterns each
+clone keeps in its own git configuration (`docs/building.md`); a clone with
+none checks no name or host. The Transcended and other-game rules below
+are not automated, so check them by reading the diff.
 
 - **No whole Transcended class.** Transcended states no license, so its
   code goes in only as patch context.

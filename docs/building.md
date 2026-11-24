@@ -97,6 +97,14 @@ npm install
 
 The checks refuse a commit or push that carries game binaries, audio, a personal path or a file over 2 MiB (`tools\check_public.py`), a commit message that isn't in Conventional Commits form (`<type>: <description>`, 50 characters at most, body lines starting with `-`), and Markdown that fails the lint. `npm run lint:md:fix` repairs most lint findings; read its diff before committing, since it can lowercase a name in a heading.
 
+`check_public.py` carries only general patterns: a user-profile, downloads or Steam library path and a home LAN address. To have it also refuse your own name or a private host, add each as a pattern in your clone's git configuration, where it never reaches the repository:
+
+```powershell
+git config --add checkpublic.pattern "user name=<regex>"
+```
+
+The check's closing line says how many general and local patterns it read, so a clone with none shows `0 local pattern(s)`.
+
 ## Change the game scripts
 
 Where an edit goes depends on whose class it is:
