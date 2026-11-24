@@ -124,7 +124,7 @@ The settings live in `[DeusEx.HUDObjectBelt]` in the main ini (`Deus Ex Gamepad 
 | `bStockBeltPlacement` | `False` | Only with `bStockWheel=True`. `False` places each pickup in a category slot: weapons in the first empty of 1–4, grenades in 5 or 6, the lockpick in 7, the multitool in 8, the medkit in 9, then the first empty of 5–9 for each, and other items only in 5–9. `True` restores the stock first-empty-slot placement. |
 | `bKeepEmptyWeapons` | `False` | With `bStockWheel=True`, `False` dims an empty gun on the belt and makes next/previous belt item skip it. `True` restores stock. |
 | `bSwitchOnEmpty` | `False` | `True` draws another weapon when the gun in hand runs dry (its loaded type is out and no matching type is left), once the last shot or dry reload finishes: the weapon you held before if it can fire, else the best pistol, long gun, then melee weapon. It never draws heavy weapons, grenades or throwing knives, and keeps the dry gun when nothing qualifies. Drawing a dry gun yourself doesn't trigger it. |
-| `bContextualTools` | `False` | `True` makes the interact button help with locks and devices; see [Contextual tools](#contextual-tools). |
+| `bContextualTools` | `True` | `True` makes the interact button help with locks and devices; see [Contextual tools](#contextual-tools). Settings → Game Options → Contextual Tools switches it. |
 | `WheelTimeScale` | `0` | Game speed while a wheel is open. `0` means `0.25`; `1` turns the slowdown off. |
 | `AimSlowScale` | `0` | How fast the right stick turns while a ranged weapon's line of fire rests on a living hostile, as a fraction of normal. `0` means `0.6`; `1` turns the slowdown off. It only slows the stick and never pulls toward a target; the mouse is never slowed. |
 | `bNoPickupRepack` | `False` | `False` repacks the inventory grid when a pickup doesn't fit, takes the item if that made room, and puts every item back where it was if it didn't. `True` restores stock, which refuses the pickup. |
@@ -134,7 +134,7 @@ The settings live in `[DeusEx.HUDObjectBelt]` in the main ini (`Deus Ex Gamepad 
 
 ### Contextual tools
 
-With `bContextualTools=True`:
+With Contextual Tools on (Settings → Game Options, or `bContextualTools`, on by default):
 
 - **A door or container whose key is on your nanokey ring** unlocks and opens.
 - **A pickable lock or a hackable device:** the first press draws a lockpick or multitool and says how many it needs and how many you have; a second press on the same target, with the tool in hand, uses them. Firing with the tool in hand also uses it, as stock.

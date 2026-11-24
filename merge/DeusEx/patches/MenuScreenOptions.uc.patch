@@ -1,0 +1,30 @@
+--- a/MenuScreenOptions.uc
++++ b/MenuScreenOptions.uc
+@@ -2,6 +2,9 @@
+ // MenuScreenOptions
+ //=============================================================================
+ 
++// Controller merge: one more row, Contextual Tools, with the rows 32 pixels
++// apart instead of 36 so the last one clears the help text. It goes above
++// Log Timeout Value, which lands back on the background's slider plate.
+ class MenuScreenOptions extends MenuUIScreenWindow;
+ 
+ // ----------------------------------------------------------------------
+@@ -19,6 +22,7 @@
+ 
+ defaultproperties
+ {
++     choiceVerticalGap=32
+      choices(0)=Class'DeusEx.MenuChoice_ObjectNames'
+      choices(1)=Class'DeusEx.MenuChoice_WeaponAutoReload'
+      choices(2)=Class'DeusEx.MenuChoice_GoreLevel'
+@@ -27,7 +31,8 @@
+      choices(5)=Class'DeusEx.MenuChoice_HUDAugDisplay'
+      choices(6)=Class'DeusEx.MenuChoice_UIBackground'
+      choices(7)=Class'DeusEx.MenuChoice_HeadBob'
+-     choices(8)=Class'DeusEx.MenuChoice_LogTimeoutValue'
++     choices(8)=Class'DeusEx.MenuChoice_ContextualTools'
++     choices(9)=Class'DeusEx.MenuChoice_LogTimeoutValue'
+      actionButtons(0)=(Align=HALIGN_Right,Action=AB_Cancel)
+      actionButtons(1)=(Align=HALIGN_Right,Action=AB_OK)
+      actionButtons(2)=(Action=AB_Reset)

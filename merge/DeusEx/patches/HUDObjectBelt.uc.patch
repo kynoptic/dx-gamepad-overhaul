@@ -1001,3 +1001,11 @@
  // GetObjectFromBelt()
  // ----------------------------------------------------------------------
  
+@@ -407,6 +1373,7 @@
+ 
+ defaultproperties
+ {
++     bContextualTools=True
+      texBackgroundLeft=Texture'DeusExUI.UserInterface.HUDObjectBeltBackground_Left'
+      texBackgroundRight=Texture'DeusExUI.UserInterface.HUDObjectBeltBackground_Right'
+      texBorder(0)=Texture'DeusExUI.UserInterface.HUDObjectBeltBorder_1'
