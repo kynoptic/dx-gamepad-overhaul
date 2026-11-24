@@ -88,7 +88,7 @@ They cover the patch tool, the texture and glyph converters, the package reader,
 
 ## Set up the commit checks
 
-Before your first commit, turn on the repository's checks. They need [pre-commit](https://pre-commit.com) (`pip install pre-commit`), Node.js for the Markdown lint, and Git for Windows, whose bash runs the commit-message check:
+Before your first commit, turn on the repository's checks. They need [pre-commit](https://pre-commit.com) (`pip install pre-commit`), Node.js for the Markdown lint, [git-secrets](https://github.com/awslabs/git-secrets) on your `PATH` for the credential scan, and Git for Windows, whose bash runs that scan and the commit-message check:
 
 ```powershell
 pre-commit install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push
@@ -98,7 +98,7 @@ pre-commit install --hook-type pre-commit --hook-type commit-msg --hook-type pre
 npm install
 ```
 
-The checks refuse a commit or push that carries game binaries, audio, a personal path or a file over 2 MiB (`tools\check_public.py`), a commit message that isn't in Conventional Commits form (`<type>: <description>`, 50 characters at most, body lines starting with `-`), and Markdown that fails the lint. `npm run lint:md:fix` repairs most lint findings; read its diff before committing, since it can lowercase a name in a heading.
+The checks refuse a commit or push that carries game binaries, audio, a personal path or a file over 2 MiB (`tools\check_public.py`), an access token, private key or 1Password reference (`build-tools\quality-checks\scan-secrets.sh`, which holds the patterns and fails when git-secrets is missing), a commit message that isn't in Conventional Commits form (`<type>: <description>`, 50 characters at most, body lines starting with `-`), and Markdown that fails the lint. `npm run lint:md:fix` repairs most lint findings; read its diff before committing, since it can lowercase a name in a heading.
 
 `check_public.py` carries only general patterns: a user-profile, downloads or Steam library path and a home LAN address. To have it also refuse your own name or a private host, add each as a pattern in your clone's git configuration, where it never reaches the repository:
 

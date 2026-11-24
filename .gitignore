@@ -28,5 +28,10 @@ gamedir
 __pycache__/
 /merge/work/
 
+# Local environment files, which hold credentials
+.env
+.env.*
+!.env.example
+
 # Markdown lint (dev-only Node tooling)
 /node_modules/

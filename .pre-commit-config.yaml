@@ -18,6 +18,13 @@ repos:
         pass_filenames: false
         always_run: true
         stages: [pre-push]
+      - id: scan-secrets
+        name: No credentials in the commit
+        language: script
+        entry: build-tools/quality-checks/scan-secrets.sh --pre_commit_hook
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
       - id: commit-body-format
         name: Commit body bullet format
         language: script

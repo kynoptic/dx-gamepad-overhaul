@@ -72,8 +72,8 @@ npm install
 pre-commit install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push
 ```
 
-Commits are checked for private files and for Conventional Commits
-format; Markdown is linted against `markdownlint-styleguide`. Run
+Commits are checked for private files, for credentials and for
+Conventional Commits format; Markdown is linted against `markdownlint-styleguide`. Run
 `npm run lint:md:fix` to auto-fix findings, and read its diff: it can
 lowercase a name in a heading. Upstream's own Markdown files are left out
 of the lint (`.markdownlint-cli2.jsonc`), and the whitespace hooks skip
