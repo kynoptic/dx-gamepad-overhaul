@@ -1260,7 +1260,7 @@ UBOOL CLauncher::Exec(const TCHAR * Cmd, FOutputDevice & Ar)
     else if (ParseCommand(&Cmd, TEXT("GamepadReload")))
     {
         m_Gamepad.Reload(m_pEngine, m_pViewPort);
-        Ar.Logf(TEXT("Gamepad: settings reloaded from [DXController.ControllerSettings], [DXController.GamepadButtonMap] and [DXController.GamepadAxisMap]; pad sensors re-applied"));
+        Ar.Logf(TEXT("Gamepad: settings reloaded from [DXController.ControllerSettings], [DXController.GamepadButtonMap], [DXController.GamepadAxisMap], [DXController.Haptics] and [DXController.HapticRecipes]; pad sensors re-applied"));
         return TRUE;
     }
     else if (ParseCommand(&Cmd, TEXT("GamepadSampleCurve")))
@@ -1287,6 +1287,31 @@ UBOOL CLauncher::Exec(const TCHAR * Cmd, FOutputDevice & Ar)
     else if (ParseCommand(&Cmd, TEXT("GamepadGetInfo")))
     {
         Ar.Logf(TEXT("%s"), m_Gamepad.GetInfo());
+        return TRUE;
+    }
+    else if (ParseCommand(&Cmd, TEXT("GamepadFeel")))
+    {
+        m_Gamepad.HapticsFeel(Cmd, Ar);
+        return TRUE;
+    }
+    else if (ParseCommand(&Cmd, TEXT("GamepadTriggerKick")))
+    {
+        m_Gamepad.HapticsKick(Cmd, Ar);
+        return TRUE;
+    }
+    else if (ParseCommand(&Cmd, TEXT("GamepadTrigger")))
+    {
+        m_Gamepad.HapticsTrigger(Cmd, Ar);
+        return TRUE;
+    }
+    else if (ParseCommand(&Cmd, TEXT("GamepadHaptics")))
+    {
+        m_Gamepad.HapticsCommand(Cmd, Ar);
+        return TRUE;
+    }
+    else if (ParseCommand(&Cmd, TEXT("GamepadSound")))
+    {
+        m_Gamepad.HapticsSound(Cmd, Ar);
         return TRUE;
     }
     else if (ParseCommand(&Cmd, TEXT("GetFrameStats")))

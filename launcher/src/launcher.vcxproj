@@ -110,6 +110,8 @@
     <ClCompile Include="PadActivity.cpp" />
     <ClCompile Include="PadNavGraph.cpp" />
     <ClCompile Include="PadRepeat.cpp" />
+    <ClCompile Include="Haptics.cpp" />
+    <ClCompile Include="HapticsAudio.cpp" />
     <ClCompile Include="FancyTreeView.cpp" />
     <ClCompile Include="FixApp.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Use</PrecompiledHeader>
@@ -181,6 +183,8 @@
     <ClInclude Include="FixAppNavTable.h" />
     <ClInclude Include="PadNavGraph.h" />
     <ClInclude Include="PadRepeat.h" />
+    <ClInclude Include="Haptics.h" />
+    <ClInclude Include="HapticsAudio.h" />
     <ClInclude Include="FancyTreeView.h" />
     <ClInclude Include="FixApp.h" />
     <ClInclude Include="FreeSpaceFix.h" />

@@ -96,6 +96,18 @@ function CreateChoices()
 
 event InitWindow()
 {
+    // The Button Prompts button is set here rather than in defaultproperties,
+    // the way TranscendedMenuSettings sets its buttons, so the class keeps
+    // the release defaults the merge build verifies. Super.InitWindow builds
+    // the bar from actionButtons[]. OK moves to slot 1 because ActionBarNav
+    // treats slot 1 as the bar's primary, the button D-pad Down lands on.
+    actionButtons[0].align  = HALIGN_Left;
+    actionButtons[0].action = AB_Other;
+    actionButtons[0].text   = "Button Prompts";
+    actionButtons[0].key    = "PROMPTS";
+    actionButtons[1].align  = HALIGN_Right;
+    actionButtons[1].action = AB_OK;
+
     Super.InitWindow();
     RepackLayout();
 }
@@ -200,6 +212,17 @@ function OnCurveTypeChanged(byte stickIdx)
 function OnCurveParamChanged(byte stickIdx)
 {
     if (stickIdx == 0) vizLeft.Refresh(); else vizRight.Refresh();
+}
+
+// The bottom bar's Button Prompts button opens the glyph settings page.
+// It lives here because the Settings menu's ten button slots are all taken,
+// and this page has no room for more rows (its backgrounds top out at 12).
+function ProcessAction(String actionKey)
+{
+    if (actionKey == "PROMPTS")
+        root.InvokeMenuScreen(Class'MenuScreenButtonPrompts');
+    else
+        Super.ProcessAction(actionKey);
 }
 
 event bool VirtualKeyPressed(EInputKey key, bool bRepeat)

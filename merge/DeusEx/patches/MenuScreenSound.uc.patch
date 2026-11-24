@@ -1,0 +1,29 @@
+--- a/MenuScreenSound.uc
++++ b/MenuScreenSound.uc
+@@ -2,6 +2,8 @@
+ // MenuScreenSound
+ //=============================================================================
+ 
++// Controller merge: three more rows, Controller Speaker, its volume and its delay,
++// with the rows 27 pixels apart instead of 36 so the last one clears the help text.
+ class MenuScreenSound extends MenuUIScreenWindow;
+ 
+ // ----------------------------------------------------------------------
+@@ -19,6 +21,7 @@
+ 
+ defaultproperties
+ {
++     choiceVerticalGap=27
+      choices(0)=Class'DeusEx.MenuChoice_MusicVolume'
+      choices(1)=Class'DeusEx.MenuChoice_SoundVolume'
+      choices(2)=Class'DeusEx.MenuChoice_SpeechVolume'
+@@ -28,6 +31,9 @@
+      choices(6)=Class'DeusEx.MenuChoice_ReverseStereo'
+      choices(7)=Class'DeusEx.MenuChoice_SurroundSound'
+      choices(8)=Class'DeusEx.MenuChoice_Use3DHardware'
++     choices(9)=Class'DeusEx.MenuChoice_PadSpeaker'
++     choices(10)=Class'DeusEx.MenuChoice_PadSpeakerVolume'
++     choices(11)=Class'DeusEx.MenuChoice_PadSpeakerDelay'
+      actionButtons(0)=(Align=HALIGN_Right,Action=AB_Cancel)
+      actionButtons(1)=(Align=HALIGN_Right,Action=AB_OK)
+      actionButtons(2)=(Action=AB_Reset)

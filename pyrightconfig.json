@@ -1,0 +1,4 @@
+{
+  "extraPaths": ["merge", "merge/tools", "tools"],
+  "exclude": ["launcher", "assets", "node_modules", "**/__pycache__"]
+}

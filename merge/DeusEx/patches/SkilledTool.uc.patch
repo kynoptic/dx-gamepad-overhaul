@@ -1,0 +1,43 @@
+--- a/SkilledTool.uc
++++ b/SkilledTool.uc
+@@ -111,7 +111,9 @@
+ Begin:
+ 	if (( Level.NetMode != NM_Standalone ) && ( Owner != None ))
+ 		SetLocation( Owner.Location );		
+-	AmbientSound = useSound;
++	// Controller merge: the tool's rattle loops on the pad's speaker when it has one
++	if (!class'PadSound'.static.Loop(Owner, 1, useSound))
++		AmbientSound = useSound;
+ 	PlayAnim('UseBegin',, 0.1);
+ 	FinishAnim();
+ 	LoopAnim('UseLoop',, 0.1);
+@@ -128,6 +130,7 @@
+ 
+ Begin:
+ 	AmbientSound = None;
++	class'PadSound'.static.StopLoop(Self, 1);		// Controller merge
+ 	PlayAnim('UseEnd',, 0.1);
+ 	FinishAnim();
+ 	GotoState('Idle', 'DontPlaySelect');
+@@ -144,6 +147,7 @@
+ 
+ Begin:
+ 	AmbientSound = None;
++	class'PadSound'.static.StopLoop(Self, 1);		// Controller merge
+ 	bHidden = False;		// make sure we can see the animation
+ 	PlayAnim('Down',, 0.1);
+ 	FinishAnim();
+@@ -154,6 +158,13 @@
+ //
+ //
+ //
++// Controller merge: a tool used up mid-pick is destroyed without StopIt, so its loop stops here.
++function Destroyed()
++{
++	class'PadSound'.static.StopLoop(Self, 1);
++	Super.Destroyed();
++}
++
+ simulated function PreBeginPlay()
+ {
+ 	Super.PreBeginPlay();

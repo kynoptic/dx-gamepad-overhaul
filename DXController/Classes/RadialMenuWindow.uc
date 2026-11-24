@@ -21,6 +21,18 @@ const WM_None      = 0;
 const WM_Weapon    = 1;
 const WM_Aug       = 2;
 const WM_BeltAssign = 3;
+// Controller merge: the curated tools and consumables page, reached by
+// tapping L1 while the weapon wheel is open
+const WM_Tools     = 4;
+
+// Controller merge: a Triangle press opens the weapon wheel at once; a
+// release sooner than this (in the game's speed before the wheel slowed
+// it) with nothing highlighted is a tap, which draws the previous weapon
+// instead. R2 past this pressure
+// confirms a latched wheel; it mirrors DeusExPlayer.GamepadTriggerThreshold,
+// which UnrealScript can't read from another class.
+const TriangleHoldSeconds     = 0.3;
+const ConfirmTriggerThreshold = 0.3;
 
 const StickDeadzone     = 10.0;     // near-zero: the launcher's gamepad backend already applies the user's stick deadzone. Keeping a large gate here locked out low-sensitivity players whose full deflection never crossed it.
 const DegreesPerRadian  = 57.2957795;
@@ -74,11 +86,34 @@ var float lastFocusTime;
 // child order is logged once at paint time as well as at Open.
 var bool  bLogOrderOnDraw;
 
+// Controller merge: the weapon, tools and augmentation wheels slow game time while
+// open; the level's speed before opening, restored on every close
+var bool  bSlowed;
+var float savedDilation;
+
+// Controller merge: the weapon wheel latches open on a Triangle press and
+// stays open while it is held: the right stick points, and the highlight
+// stays on the last entry pointed at. Releasing the hold, Cross or R2
+// confirms; Circle cancels (ControllerConsole). A confirm with nothing
+// highlighted closes without a change. bLatched marks that mode.
+// bRTWaitRelease keeps R2 from confirming, or firing after a confirm,
+// until it has been released once.
+var bool  bLatched;
+var bool  bRTWaitRelease;
+var bool  bTriangleDown;
+var float triangleDownTime;
+
+// Controller merge: an ammo type picked with Square on the weapon page,
+// loaded when the wheel closes on that gun
+var DeusExWeapon chosenAmmoWeapon;
+var int   chosenAmmoIndex;
+
 function Open(int newMode, optional Inventory item, optional bool bStickyMode, optional Window sourceScreen)
 {
     if (bOpen)
         return;
     bOpen = true;
+    bLatched = false;
     mode = newMode;
     stickX = 0.0;
     stickY = 0.0;
@@ -101,7 +136,257 @@ function Open(int newMode, optional Inventory item, optional bool bStickyMode, o
 
     if (mode == WM_Aug)
         PopulateAugSlots();
+    if (mode == WM_Tools)
+        BuildTools();
+    if (mode == WM_Weapon || mode == WM_Tools || mode == WM_Aug)
+        SlowTime();
+    chosenAmmoWeapon = None;
     class'DXControllerDebug'.static.NavLog("DXC-WHEEL OPEN mode=" $ string(newMode));
+}
+
+// ----------------------------------------------------------------------
+// Controller merge: curated wheels
+// ----------------------------------------------------------------------
+
+// Triangle pressed in play: open the weapon wheel at once and start timing
+// the press, so its release can tell a tap from a hold.
+function BeginTriangleHold()
+{
+    if (bOpen || player == None)
+        return;
+    bTriangleDown = true;
+    triangleDownTime = player.Level.TimeSeconds;
+    OpenLatched();
+}
+
+// Triangle released. A release with an entry highlighted equips it; one
+// with nothing highlighted closes without a change. Returns True when the
+// release was a tap (sooner than TriangleHoldSeconds, nothing highlighted),
+// so the console draws the previous weapon. A wheel Circle already closed
+// returns False.
+function bool EndTriangleHold()
+{
+    local float held;
+
+    if (!bTriangleDown)
+        return false;
+    bTriangleDown = false;
+    if (!bOpen || !bLatched || player == None)
+        return false;
+    if (highlightedSlot >= 0)
+    {
+        Close(true);
+        return false;
+    }
+    // Level.TimeSeconds runs slowed while the wheel is open; measure the
+    // press at the speed the game ran before it opened
+    held = player.Level.TimeSeconds - triangleDownTime;
+    if (bSlowed && player.Level.TimeDilation > 0.0)
+        held *= savedDilation / player.Level.TimeDilation;
+    Close(false);
+    return held < TriangleHoldSeconds;
+}
+
+function CancelTriangleHold()
+{
+    bTriangleDown = false;
+}
+
+// Opens the weapon wheel latched. A trigger already held for firing stops
+// firing and has to be released before it can confirm.
+function OpenLatched()
+{
+    if (player == None)
+        return;
+    bRTWaitRelease = player.bGamepadRightTriggerHeld;
+    if (bRTWaitRelease)
+        player.OnGamepadRightTrigger(0.0);
+    Open(WM_Weapon);
+    bLatched = true;
+}
+
+// R2 axis while the wheel is latched or just confirmed. Returns True when
+// the trigger is consumed: past the threshold it confirms once, and it
+// stays consumed until released, so the confirm never fires the weapon.
+function bool HandleConfirmTrigger(float value)
+{
+    if (bOpen && bLatched)
+    {
+        if (value < ConfirmTriggerThreshold)
+            bRTWaitRelease = false;
+        else if (!bRTWaitRelease)
+        {
+            bRTWaitRelease = true;
+            Close(true);
+        }
+        return true;
+    }
+    if (bRTWaitRelease)
+    {
+        if (value < ConfirmTriggerThreshold)
+            bRTWaitRelease = false;
+        return true;
+    }
+    return false;
+}
+
+// Slows the level to HUDObjectBelt's WheelTimeScale (0.25 when unset).
+// Single-player only; never stacks.
+function SlowTime()
+{
+    local float scale;
+
+    if (bSlowed || player == None || player.Level.NetMode != NM_Standalone)
+        return;
+    scale = class'HUDObjectBelt'.default.WheelTimeScale;
+    if (scale <= 0.0)
+        scale = 0.25;
+    if (scale >= 1.0)
+        return;
+    savedDilation = player.Level.TimeDilation;
+    player.Level.TimeDilation = savedDilation * scale;
+    bSlowed = true;
+}
+
+function RestoreTime()
+{
+    if (!bSlowed)
+        return;
+    bSlowed = false;
+    if (player != None)
+        player.Level.TimeDilation = savedDilation;
+}
+
+function HUDObjectBelt GetBelt()
+{
+    local DeusExRootWindow root;
+
+    root = DeusExRootWindow(GetRootWindow());
+    if (root == None || root.hud == None)
+        return None;
+    return root.hud.belt;
+}
+
+function BuildTools()
+{
+    local HUDObjectBelt belt;
+
+    belt = GetBelt();
+    if (belt != None && player != None)
+        belt.BuildToolList(player);
+}
+
+// The item under the highlight on the weapon or tools page, or None.
+// Slot 0 of the weapon page is the nanokey ring's and never counts.
+function Inventory HighlightedItem()
+{
+    local HUDObjectBelt belt;
+
+    if (highlightedSlot < 0)
+        return None;
+    belt = GetBelt();
+    if (belt == None)
+        return None;
+    if (mode == WM_Weapon && highlightedSlot > 0)
+        return belt.objects[highlightedSlot].GetItem();
+    if (mode == WM_Tools)
+        return belt.toolItems[highlightedSlot];
+    return None;
+}
+
+// L1 tapped while the weapon wheel is open: swap between the weapon and
+// tools pages. The highlight resets so a stale slot isn't dispatched.
+function FlipPage()
+{
+    if (!bOpen || bSticky)
+        return;
+    if (mode == WM_Weapon)
+    {
+        mode = WM_Tools;
+        BuildTools();
+    }
+    else if (mode == WM_Tools)
+        mode = WM_Weapon;
+    else
+        return;
+    chosenAmmoWeapon = None;
+    highlightedSlot = -1;
+    lastFocusedSlot = -1;
+    lastFocusTime = 0.0;
+    class'DXControllerDebug'.static.NavLog("DXC-WHEEL FLIP mode=" $ string(mode));
+}
+
+// Controller merge: items the tools page uses without putting them in
+// hand, by the inventory screen's rule for Use: stackable activatable
+// pickups (cells, food, drink, flares) and charged gear (armour, camo,
+// goggles, hazmat suit, rebreather). Binoculars and multitools go in hand.
+function bool UsesInPlace(Inventory inv)
+{
+    local DeusExPickup pk;
+
+    pk = DeusExPickup(inv);
+    return ((pk != None && pk.bActivatable && pk.bCanHaveMultipleCopies)
+            || ChargedPickup(inv) != None);
+}
+
+// Square or the D-pad on the weapon page: step the highlighted gun to its
+// next ammo type with rounds (bBack: the previous one), any type including
+// explosives, since this is a manual choice. Applied when the wheel closes
+// on that gun.
+function CycleHighlightedAmmo(optional bool bBack)
+{
+    local HUDObjectBelt belt;
+    local DeusExWeapon w;
+    local int cur, i, n, k, count;
+
+    if (mode != WM_Weapon || highlightedSlot <= 0)
+        return;
+    belt = GetBelt();
+    if (belt != None)
+        w = DeusExWeapon(belt.objects[highlightedSlot].GetItem());
+    if (w == None)
+        return;
+
+    cur = -1;
+    if (w == chosenAmmoWeapon)
+        cur = chosenAmmoIndex;
+    else
+        for (i = 0; i < ArrayCount(w.AmmoNames); i++)
+            if (w.AmmoNames[i] != None && w.AmmoNames[i] == w.AmmoName)
+                cur = i;
+    if (cur < 0)
+        return;
+
+    count = ArrayCount(w.AmmoNames);
+    for (n = 1; n < count; n++)
+    {
+        if (bBack)
+            k = (cur - n + count) % count;
+        else
+            k = (cur + n) % count;
+        if (w.AmmoNames[k] != None && w.AmmoAvailable(k) > 0)
+        {
+            chosenAmmoWeapon = w;
+            chosenAmmoIndex = k;
+            PlaySound(Sound'Menu_Press', 0.25);
+            return;
+        }
+    }
+}
+
+// Right-stick click while the wheel is open: pin or unpin the
+// highlighted item's type.
+function TogglePinHighlighted()
+{
+    local Inventory inv;
+    local bool bNow;
+
+    inv = HighlightedItem();
+    if (inv == None)
+        return;
+    bNow = class'HUDObjectBelt'.static.TogglePin(inv);
+    class'DXControllerDebug'.static.NavLog("DXC-WHEEL PIN item=" $ string(inv.Class)
+        $ " pinned=" $ string(bNow));
 }
 
 // Diagnostic (bNavDebugLog): dump the root's direct children top-down.
@@ -140,24 +425,27 @@ function PopulateAugSlots()
     // Clear the cache.
     for (i = 0; i < 10; i++)
         augSlots[i] = None;
+    i = 0;
 
     if (player == None || player.AugmentationSystem == None)
         return;
 
-    // Place augs by hotkey so slot i is always aug F(i+3). HotKeyNum 3..12
-    // are the activatable range (AugmentationManager.ActivateAugByKey
-    // rejects keyNum outside 0..9). Anything outside that range is
-    // silently dropped — a missing hotkey leaves a labelled-but-empty gap.
-    aug = player.AugmentationSystem.FirstAug;
-    while (aug != None)
+    // Controller merge: installed augs that can be toggled, packed from
+    // slot 0 in hotkey order (F3 first), so the wheel holds only what
+    // can be picked. Each slot is labelled with its aug's F-key.
+    // HotKeyNum 3..12 is the activatable range.
+    for (idx = 3; idx <= 12; idx++)
     {
-        if (aug.bHasIt && !aug.bAlwaysActive)
+        aug = player.AugmentationSystem.FirstAug;
+        while (aug != None)
         {
-            idx = aug.HotKeyNum - 3;
-            if (idx >= 0 && idx < 10)
-                augSlots[idx] = aug;
+            if (aug.bHasIt && !aug.bAlwaysActive && aug.HotKeyNum == idx && i < 10)
+            {
+                augSlots[i] = aug;
+                i++;
+            }
+            aug = aug.next;
         }
-        aug = aug.next;
     }
 }
 
@@ -172,6 +460,10 @@ function Close(bool bApply)
 
     if (!bOpen)
         return;
+
+    // Controller merge: back to normal speed before anything else, so the
+    // view-lock grace below is measured in normal time
+    RestoreTime();
 
     actionLog = "cancel";
 
@@ -195,6 +487,11 @@ function Close(bool bApply)
         }
     }
 
+    // Controller merge: a latched wheel confirms the last slot pointed at,
+    // however long ago the stick returned to centre
+    if (bLatched && bApply && highlightedSlot < 0 && lastFocusedSlot >= 0)
+        highlightedSlot = lastFocusedSlot;
+
     // Grace fallback: if the stick is in the deadzone at close time but
     // a slot was recently focused, dispatch that slot. Covers the
     // recentre-then-release muscle pattern.
@@ -212,16 +509,59 @@ function Close(bool bApply)
             if (root != None && root.hud != None && root.hud.belt != None && player != None)
             {
                 belt = root.hud.belt;
+                // Controller merge: slot 0 of the weapon page is Holster; an
+                // empty slot changes nothing, so a stray flick early in the
+                // game doesn't put the gun away
                 inv = belt.objects[highlightedSlot].GetItem();
-                if (inv != None)
+                if (highlightedSlot == 0)
+                {
+                    player.PutInHand(None);
+                    actionLog = "holster";
+                }
+                else if (inv != None)
                 {
                     player.ActivateBelt(highlightedSlot);
                     actionLog = "equip";
+                    if (inv == chosenAmmoWeapon
+                        && chosenAmmoWeapon.AmmoNames[chosenAmmoIndex] != chosenAmmoWeapon.AmmoName)
+                    {
+                        if (player.inHand == chosenAmmoWeapon && !player.bInHandTransition)
+                            chosenAmmoWeapon.LoadAmmo(chosenAmmoIndex);
+                        else
+                            belt.QueueAmmoLoad(player, chosenAmmoWeapon, chosenAmmoIndex);
+                        actionLog = "equip+ammo:" $ string(chosenAmmoIndex);
+                    }
+                }
+                else
+                    actionLog = "empty-slot";
+            }
+        }
+        else if (mode == WM_Tools)
+        {
+            inv = HighlightedItem();
+            if (inv != None && player != None)
+            {
+                // A medkit heals at once: one kit on the worst body part
+                if (inv.IsA('MedKit'))
+                {
+                    if (player.QuickHeal())
+                        actionLog = "quick-heal";
+                    else
+                        player.ClientMessage("Quick heal: no damage to treat");
+                }
+                else if (UsesInPlace(inv))
+                {
+                    // Used where it is, as the inventory screen's Use does,
+                    // so the weapon in hand stays
+                    if (player.inHandPending == inv)
+                        player.SetInHandPending(None);
+                    inv.Activate();
+                    actionLog = "use-in-place";
                 }
                 else
                 {
-                    player.PutInHand(None);
-                    actionLog = "unequip";
+                    player.PutInHand(inv);
+                    actionLog = "use-tool";
                 }
             }
         }
@@ -275,6 +615,7 @@ function Close(bool bApply)
         $ " action=" $ actionLog);
 
     bOpen = false;
+    bLatched = false;
     highlightedSlot = -1;
     if (player != None)
         viewLockUntil = player.Level.TimeSeconds + ViewLockGrace;
@@ -330,7 +671,9 @@ function UpdateStick(float x, float y)
     mag = Sqrt(x*x + y*y);
     if (mag < StickDeadzone)
     {
-        highlightedSlot = -1;
+        // Controller merge: a latched wheel keeps the last slot pointed at
+        if (!bLatched)
+            highlightedSlot = -1;
     }
     else
     {
@@ -347,6 +690,10 @@ function UpdateStick(float x, float y)
     {
         lastFocusedSlot = highlightedSlot;
     }
+
+    // Controller merge: a detent as the highlight moves to a new slot
+    if (highlightedSlot >= 0 && highlightedSlot != oldSlot && player != None)
+        class'PadHaptics'.static.Feel(player, "ui_tick", 1.0);
     else if (oldSlot >= 0 && player != None)
     {
         // Transition from a real slot into the deadzone — start the
@@ -447,8 +794,30 @@ event DrawWindow(GC gc)
         for (i = 0; i < 10; i++)
         {
             inv = belt.objects[i].GetItem();
+            if (mode == WM_Weapon && i == 0)
+            {
+                DrawHolsterSlot(gc, cx, cy);
+                continue;
+            }
             DrawSlot(gc, i, cx, cy, inv);
             DrawSlotNumber(gc, cx, cy, i, string(i));
+            if (mode == WM_Weapon && i > 0 && class'HUDObjectBelt'.static.IsPinned(inv))
+                DrawPinMark(gc, i, cx, cy);
+            if (mode == WM_Weapon)
+                DrawAmmoLabel(gc, i, cx, cy, DeusExWeapon(inv));
+        }
+    }
+    else if (mode == WM_Tools)
+    {
+        if (root.hud == None || root.hud.belt == None)
+            return;
+        belt = root.hud.belt;
+        for (i = 0; i < 10; i++)
+        {
+            inv = belt.toolItems[i];
+            DrawSlot(gc, i, cx, cy, inv);
+            if (class'HUDObjectBelt'.static.IsPinned(inv))
+                DrawPinMark(gc, i, cx, cy);
         }
     }
     else if (mode == WM_Aug)
@@ -461,7 +830,8 @@ event DrawWindow(GC gc)
             else
                 tintAug = colAugInactive;
             DrawAugSlot(gc, i, cx, cy, aug, tintAug);
-            DrawSlotNumber(gc, cx, cy, i, string(i + 3));
+            if (aug != None)
+                DrawSlotNumber(gc, cx, cy, i, "F" $ string(aug.HotKeyNum));
         }
     }
 
@@ -667,6 +1037,66 @@ function DrawSlotNumber(GC gc, float cx, float cy, int slotIdx, string label)
     gc.DrawText(sx - boxW * 0.5, sy - boxH * 0.5, boxW, boxH, label);
 }
 
+// Controller merge: a pushpin at the icon's upper-right corner, tinted
+// the HUD theme's accent colour, marks a pinned item. PinIcon is a 16x16
+// masked texture: white glyph (takes the tint), black outline.
+function DrawPinMark(GC gc, int slotIdx, float cx, float cy)
+{
+    local float angleRad, sx, sy;
+
+    angleRad = (slotIdx * 36.0) / DegreesPerRadian;
+    sx = cx + WheelRadius * Sin(angleRad);
+    sy = cy - WheelRadius * Cos(angleRad);
+
+    gc.SetStyle(DSTY_Masked);
+    gc.SetTileColor(ColorAlpha(colBorder.R, colBorder.G, colBorder.B, 255));
+    gc.DrawStretchedTexture(sx + IconSize * 0.5 - 12, sy - IconSize * 0.5 - 4, 16, 16,
+                            0, 0, 16, 16, Texture'DXController.PinIcon');
+}
+
+// Controller merge: the weapon page's slot 0, which puts the weapon in
+// hand away. The nanokey ring stays in belt slot 0 for the 0 key.
+function DrawHolsterSlot(GC gc, float cx, float cy)
+{
+    gc.SetStyle(DSTY_Masked);
+    gc.SetTextColor(ColorAlpha(200, 210, 220, 255));
+    gc.SetFont(Font'DeusExUI.FontMenuSmall');
+    gc.SetAlignments(HALIGN_Center, VALIGN_Center);
+    gc.DrawText(cx - 40, cy - WheelRadius - 7, 80, 14, "HOLSTER");
+}
+
+// Controller merge: the loaded ammo type and its count under a gun's
+// icon, such as "SABOT 12". Weapons that don't reload show nothing.
+function DrawAmmoLabel(GC gc, int slotIdx, float cx, float cy, DeusExWeapon w)
+{
+    local float angleRad, sx, sy;
+
+    local string label;
+
+    if (w == None || w.ReloadCount == 0 || w.AmmoType == None)
+        return;
+    angleRad = (slotIdx * 36.0) / DegreesPerRadian;
+    sx = cx + WheelRadius * Sin(angleRad);
+    sy = cy - WheelRadius * Cos(angleRad);
+
+    // An ammo choice made on the wheel shows in the theme accent until it closes
+    if (w == chosenAmmoWeapon && w.AmmoNames[chosenAmmoIndex] != w.AmmoName)
+    {
+        label = w.AmmoNames[chosenAmmoIndex].default.beltDescription $ " "
+              $ string(w.AmmoAvailable(chosenAmmoIndex));
+        gc.SetTextColor(ColorAlpha(colBorder.R, colBorder.G, colBorder.B, 255));
+    }
+    else
+    {
+        label = w.AmmoType.beltDescription $ " " $ string(w.AmmoType.AmmoAmount);
+        gc.SetTextColor(ColorAlpha(200, 210, 220, 255));
+    }
+    gc.SetStyle(DSTY_Masked);
+    gc.SetFont(Font'DeusExUI.FontMenuSmall');
+    gc.SetAlignments(HALIGN_Center, VALIGN_Top);
+    gc.DrawText(sx - 40, sy + IconSize * 0.5 + 1, 80, 12, label);
+}
+
 // Empty-slot marker: a thin dim outline box with a "+" inside, drawn at
 // the slot's icon position. The "+" is two thin filled rectangles —
 // GC has no DrawLine primitive, and a thin DrawPattern rect is the
@@ -718,7 +1148,12 @@ function DrawCentreReadout(GC gc, float cx, float cy, Color tintText)
             return;
         belt = root.hud.belt;
         inv = belt.objects[highlightedSlot].GetItem();
-        if (inv == None)
+        if (highlightedSlot == 0)
+        {
+            nameLine   = "Holster";
+            statusLine = "";
+        }
+        else if (inv == None)
         {
             nameLine   = "(empty)";
             statusLine = "";
@@ -732,6 +1167,25 @@ function DrawCentreReadout(GC gc, float cx, float cy, Color tintText)
                            $ " / " $ string(dxWeapon.AmmoType.MaxAmmo);
             else
                 statusLine = "";
+        }
+    }
+    else if (mode == WM_Tools)
+    {
+        inv = HighlightedItem();
+        if (inv == None)
+        {
+            nameLine   = "(empty)";
+            statusLine = "";
+        }
+        else
+        {
+            nameLine = inv.ItemName;
+            if (DeusExPickup(inv) != None && DeusExPickup(inv).NumCopies > 1)
+                statusLine = "x" $ string(DeusExPickup(inv).NumCopies);
+            if (inv.IsA('MedKit'))
+                statusLine = "Quick heal  " $ statusLine;
+            else if (UsesInPlace(inv))
+                statusLine = "Use  " $ statusLine;
         }
     }
     else if (mode == WM_Aug)
@@ -770,6 +1224,16 @@ function DrawCentreReadout(GC gc, float cx, float cy, Color tintText)
                 statusLine = "";
             }
         }
+    }
+
+    // Controller merge: name pinned items in the status line
+    if ((mode == WM_Weapon || mode == WM_Tools)
+        && class'HUDObjectBelt'.static.IsPinned(HighlightedItem()))
+    {
+        if (statusLine == "")
+            statusLine = "PINNED";
+        else
+            statusLine = statusLine $ "  PINNED";
     }
 
     // The readout text sits on the small readout plate baked into the

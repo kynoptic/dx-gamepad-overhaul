@@ -22,6 +22,20 @@ const STRIP_PADY   = 6.0;    // vertical padding inside the veil
 const STRIP_H      = 16.0;   // hint row height (== ControllerButtonHint.ICON_SIZE)
 const STRIP_MARGIN = 8.0;    // gap below the active screen's bottom edge
 
+// The overlay lives for the whole session, so its Tick keeps
+// ControllerButtonHint's pad family current for every hint drawer (this
+// strip and the on-screen keyboard footer).
+event InitWindow()
+{
+    Super.InitWindow();
+    bTickEnabled = True;
+}
+
+event Tick(float deltaSeconds)
+{
+    class'ControllerButtonHint'.static.RefreshPadFamily(player);
+}
+
 event DrawWindow(GC gc)
 {
     local ControllerRootWindow root;

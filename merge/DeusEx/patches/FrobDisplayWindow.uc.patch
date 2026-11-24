@@ -1,0 +1,104 @@
+--- a/FrobDisplayWindow.uc
++++ b/FrobDisplayWindow.uc
+@@ -26,6 +26,15 @@
+ var Color colBackground;
+ var Color colBorder;
+ var Color colText;
++
++// Controller merge: the interact prompt under the target's box, cached
++// so DeusExPlayer.FrobPrompt runs a few times a second, not every frame
++var Actor promptTarget;
++var float promptTime;
++var string promptText;
++var byte promptButton;
++
++const PromptGlyphSize = 14;
+ 
+ // ----------------------------------------------------------------------
+ // InitWindow()
+@@ -429,8 +438,85 @@
+ 				gc.SetTileColor(colBackground);
+ 				gc.DrawBox(infoX+1, infoY+1, infoW-2, infoH-2, 0, 0, 1, Texture'Solid');
+ 			}
++
++			// Controller merge: what the interact button does to this target
++			DrawPadPrompt(gc, frobTarget, infoX, infoY, infoH, boxTLX, boxTLY);
+ 		}
+ 	}
++}
++
++// ----------------------------------------------------------------------
++// DrawPadPrompt()
++//
++// Controller merge: while gamepad prompts are on (PadPrompts.Active),
++// draws the interact button's glyph and what it does to the target
++// ("Pick lock: needs 2, you have 4") in a box under the target's info
++// box, or where that box would be when the target has none. A line that
++// only explains why pressing does nothing gets no glyph.
++// ----------------------------------------------------------------------
++
++function DrawPadPrompt(GC gc, Actor target, float infoX, float infoY, float infoH,
++                       float boxTLX, float boxTLY)
++{
++	local float now, x, y, w, h, textW, textH, glyphW;
++	local Texture glyph;
++
++	if (!class'PadPrompts'.static.Active(Self))
++		return;
++
++	now = target.Level.TimeSeconds;
++	if ((target != promptTarget) || (now < promptTime) || (now - promptTime > 0.25))
++	{
++		promptTarget = target;
++		promptTime = now;
++		promptText = player.FrobPrompt(target, promptButton);
++	}
++	if (promptText == "")
++		return;
++
++	if (promptButton != 0)
++		glyph = class'PadPrompts'.default.interactGlyph;
++	if (glyph != None)
++		glyphW = PromptGlyphSize + 3;
++
++	gc.SetFont(Font'FontMenuSmall_DS');
++	gc.GetTextExtent(0, textW, textH, promptText);
++	w = textW + glyphW + 8;
++	h = FMax(textH, PromptGlyphSize) + 6;
++
++	if (infoH > 0)
++	{
++		x = infoX;
++		y = infoY + infoH + 2;
++	}
++	else
++	{
++		x = boxTLX + 10;
++		y = boxTLY + 10;
++	}
++	x = FClamp(x, 10, width - 10 - w);
++	y = FClamp(y, 10, height - 10 - h);
++
++	// dark background, as the info box has
++	gc.SetStyle(DSTY_Modulated);
++	gc.SetTileColorRGB(0, 0, 0);
++	gc.DrawPattern(x, y, w, h, 0, 0, Texture'ConWindowBackground');
++
++	if (glyph != None)
++	{
++		gc.SetStyle(DSTY_Masked);
++		gc.SetTileColor(class'PadPrompts'.static.GlyphColor(colText));
++		gc.DrawStretchedTexture(x + 4, y + (h - PromptGlyphSize) / 2, PromptGlyphSize, PromptGlyphSize,
++		                        0, 0, 64, 64, glyph);
++	}
++
++	gc.SetAlignments(HALIGN_Left, VALIGN_Top);
++	gc.SetTextColor(colText);
++	gc.DrawText(x + 4 + glyphW, y + (h - textH) / 2, textW, textH, promptText);
++
++	gc.SetStyle(DSTY_Translucent);
++	gc.SetTileColor(colBorder);
++	gc.DrawBox(x, y, w, h, 0, 0, 1, Texture'Solid');
+ }
+ 
+ // ----------------------------------------------------------------------

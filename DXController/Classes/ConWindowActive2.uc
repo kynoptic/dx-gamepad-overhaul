@@ -3,7 +3,42 @@
 //
 // Used for third-person, interactive conversations with the PC involved.
 //=============================================================================
-class ConWindowActive2 extends ConWindowActive;
+// Controller merge: rebased from ConWindowActive onto Revision
+// Framework's RFConWindowActive, so the window keeps RF's credits window
+// and keypress handling. The launcher swaps DeusEx.ConWindowActive for
+// this class, and ControllerRootWindow.MutateNewChild swaps RF's
+// RFConWindowActive for it, so this class is the conversation window
+// whichever native hook runs.
+class ConWindowActive2 extends RFConWindowActive;
+
+// ----------------------------------------------------------------------
+// VirtualKeyPressed()
+//
+// Controller merge: RFConWindowActive.VirtualKeyPressed replaces the stock
+// handler without calling Super and returns True for every key it doesn't
+// recognise, which swallows the gamepad slots that DXController's
+// ConWindowActive patch bubbles to the root. Return False for those slots
+// (the same set ControllerConsole.IsGamepadKey accepts) so
+// ControllerRootWindow.VirtualKeyPressed can route them to
+// ConversationNavController. Every other key, and the restricted-input,
+// forced-play and interactive-camera modes, behave as in RFConWindowActive.
+// ----------------------------------------------------------------------
+
+event bool VirtualKeyPressed(EInputKey key, bool bRepeat)
+{
+	local int k;
+
+	k = key;
+	if (!bRestrictInput && !bForcePlay && !conPlay.interactiveCamera)
+	{
+		if ((k >= 0xC8 && k <= 0xD7)      // IK_Joy1..IK_Joy16
+			|| (k >= 0xF0 && k <= 0xF3)   // D-pad slots
+			|| (k >= 0xE0 && k <= 0xE3)   // JoyX/Y/Z/R (sticks + triggers)
+			|| k == 0xE8 || k == 0xE9)    // JoyU/JoyV (right stick)
+			return False;
+	}
+	return Super.VirtualKeyPressed(key, bRepeat);
+}
 
 function CalculateWindowSizes()
 {

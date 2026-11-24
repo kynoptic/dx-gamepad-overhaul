@@ -23,3 +23,10 @@ gamedir
 /launcher/src/version_generated.h
 *.vcxproj.user
 *.suo
+
+# Python caches and the merge build's patched working copies (uc_patches.py apply)
+__pycache__/
+/merge/work/
+
+# Markdown lint (dev-only Node tooling)
+/node_modules/

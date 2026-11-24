@@ -1,10 +1,14 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
+#include <set>
 #include <string>
 #include <vector>
 
 #include "AxisMapParse.h"
+#include "Haptics.h"
+#include "HapticsAudio.h"
 #include "PadActivity.h"
 #include "StickResponse.h"
 
@@ -130,6 +134,26 @@ public:
     void GetActivePadNameAndGuid(wchar_t* const pszOutName, const size_t iNameCap,
                                   wchar_t* const pszOutGuid, const size_t iGuidCap) const;
 
+    //Haptics. The three exec handlers take the rest of the console command.
+    //GamepadFeel <recipe> [strength 0..2] [pan -1..1] starts a named recipe
+    //on HD output, or on the rumble mixer without it. GamepadTrigger
+    //<L|R|both> <effect> sets a DualSense
+    //adaptive trigger effect (see Haptics::ParseTrigger). GamepadHaptics
+    //<verb> is the service command (HapticsCommand lists the verbs);
+    //"caps" is how UScript learns this launcher has haptics at all.
+    void HapticsFeel(const wchar_t* pszArgs, FOutputDevice& Ar);
+    void HapticsTrigger(const wchar_t* pszArgs, FOutputDevice& Ar);
+    //GamepadTriggerKick <L|R|both> <kick> plays a short stepped vibration on
+    //a trigger after a shot (see Haptics::ParseKick), then restores that
+    //trigger's resting effect.
+    void HapticsKick(const wchar_t* pszArgs, FOutputDevice& Ar);
+    void HapticsCommand(const wchar_t* pszArgs, FOutputDevice& Ar);
+    //GamepadSound <play <sound> [volume 0..2] [pitch] [delay ms] | loop <slot> <sound>
+    //[volume] [delay ms] | stop <slot>> plays a game sound (Package.Group.Name, from
+    //System\PadSounds) on the pad's speaker. play and loop reply "pad" when
+    //the pad will play it; any other reply means UScript plays it as usual.
+    void HapticsSound(const wchar_t* pszArgs, FOutputDevice& Ar);
+
 private:
     //One opened SDL gamepad. iId is the SDL_JoystickID (SDL's instance id,
     //never 0 for a real device, so 0 doubles as "no active pad"). The
@@ -221,6 +245,79 @@ private:
     float m_fLeftStickRawMag;   //Most recent raw (pre-deadzone, pre-curve) left-stick magnitude, normalized to [0, 1]. Read by GetRawStickMags().
     float m_fRightStickRawMag;  //Same for right stick.
     PadActivity::SState m_Activity;
+
+    //---- Haptics ----------------------------------------------------------
+    struct SNamedRecipe
+    {
+        std::wstring     sText;
+        Haptics::SRecipe Recipe;
+    };
+
+    UBOOL m_bHapticsEnabled  = 1;    //[DXController.Haptics] Enabled
+    float m_fRumbleStrength  = 1.0f; //RumbleStrength, 0..2
+    UBOOL m_bTriggerEffects  = 1;    //TriggerEffects
+    float m_fTriggerStrength = 1.0f; //TriggerStrength, 0..1
+    UBOOL m_bHDHaptics       = 1;    //HDHaptics: play recipes as waveforms when the pad has its audio device
+    float m_fHDStrength      = 1.0f; //HDStrength, 0..2
+    UBOOL m_bHDRecipes       = 1;    //HDRecipes: the HD versions of the recipes on HD output, else the rumble ones
+    UBOOL m_bHDSamples       = 0;    //HDSamples: recorded waves from System\HapticSamples where a recipe has one; off by default, since a shared install has no waves to play
+    UBOOL m_bPadSpeaker      = 1;    //PadSpeaker: held-item sounds on the pad's speaker when its audio device is open
+    float m_fPadSpeakerVolume = 1.0f; //PadSpeakerVolume, 0..2
+
+    std::map<std::wstring, SNamedRecipe> m_Recipes; //built-ins, then [DXController.HapticRecipes] overrides
+    std::map<std::wstring, SNamedRecipe> m_HDRecipes; //HD built-ins, then [DXController.HDRecipes] overrides
+    Haptics::CSampleBank m_Samples;                   //System\HapticSamples, by recipe name
+    std::map<std::wstring, size_t> m_SampleLast;      //the take each name played last
+    //System\PadSounds, by sound name, read on first use; null marks a name with no usable file.
+    std::map<std::wstring, std::shared_ptr<const Haptics::SSample>> m_PadSounds;
+    std::shared_ptr<const Haptics::SSample> PadSound(const std::wstring& sName);
+    std::set<std::wstring> m_LoggedPadSounds; //sounds (and refusals) already logged once
+    std::uint32_t m_uSampleSeed = 0x2545F491u;
+    std::set<std::wstring> m_LoggedUnknownRecipes;
+    Haptics::CMixer m_Mixer;
+    //HD output. While it runs, recipes play there and the rumble mixer gets
+    //nothing: a waveform and rumble on the same actuators mute each other.
+    Haptics::CAudioOut m_HD;
+    Haptics::CAudioOut::EState m_eHDLast = Haptics::CAudioOut::EState::Closed;
+    std::uint64_t m_iHDRetryMs = 0;
+    std::wstring  m_sHDLastError;
+
+    //The effect UScript last asked for on each trigger, as text, so a
+    //strength change or a reload can re-derive the block.
+    std::wstring      m_sTriggerRight = L"off";
+    std::wstring      m_sTriggerLeft  = L"off";
+    Haptics::STrigger m_TriggerRight  = Haptics::TriggerOff();
+    Haptics::STrigger m_TriggerLeft   = Haptics::TriggerOff();
+    bool m_bTriggerRightDirty = false; //wanted effect not yet on the pad
+    bool m_bTriggerLeftDirty  = false;
+    bool m_bTriggersLive      = false; //the pad holds effects this launcher sent
+    bool m_bHapticsSilenced   = true;  //outputs are zeroed (no focus, disabled, or not started)
+    bool m_bLoggedRumbleFail  = false;
+    bool m_bLoggedTriggerFail = false;
+    bool m_bLoggedScriptHello = false;
+    bool m_bRumbleNudge       = false;
+    int  m_iLastRumbleLow     = 0;     //last strengths sent, 0..255; -1 forces a resend
+    int  m_iLastRumbleHigh    = 0;
+    std::uint64_t m_iLastRumbleSendMs = 0;
+
+    struct SActiveKick
+    {
+        Haptics::SKick Kick;
+        double dStartMs   = 0.0;
+        int    iLastLevel = -1; //strength last sent, so a step goes out once
+        bool   bActive    = false;
+    };
+    SActiveKick m_KickRight;
+    SActiveKick m_KickLeft;
+
+    void LoadHaptics();
+    void LoadHapticSamples();
+    void TickKick(SDL_Gamepad* pPad, SActiveKick& Kick, bool bRight, double dNowMs);
+    void RebuildTriggers();
+    void HapticsTick(SDL_Gamepad* pPad, bool bHasFocus);
+    void HDTick(SDL_Gamepad* pPad);
+    void HapticsSilence(SDL_Gamepad* pPad);
+    int  TriggerThresholdFor(bool bRight) const;
 
     //Helpers
 
@@ -325,5 +422,5 @@ private:
     //(when fOut is zero but fPrev is non-zero). Caller passes the previous
     //tick's cached value as fPrev and SDL's 0..32767 trigger value as iRaw.
     float EmitTriggerAxis(UEngine* pEngine, UViewport* pViewport,
-                          int iRaw, float fPrev, EInputKey eKey);
+                          int iRaw, int iThreshold, float fPrev, EInputKey eKey);
 };

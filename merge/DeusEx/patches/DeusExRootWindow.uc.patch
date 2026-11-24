@@ -1,0 +1,76 @@
+--- a/DeusExRootWindow.uc
++++ b/DeusExRootWindow.uc
+@@ -149,7 +149,17 @@
+ 	}
+ 
+ 	if ( IsKeyDown( IK_Alt ) || IsKeyDown( IK_Shift ) || IsKeyDown( IK_Ctrl ))
++	{
++		// DXController diagnostic, unconditional: this gate swallowing Escape
++		// is the visible symptom of a stuck modifier in keyDownMap ("Esc does
++		// nothing"), and the line names the stuck entry. Esc-while-modifier-
++		// held is rare enough to log every non-repeat occurrence.
++		if ( key == IK_Escape && !bRepeat )
++			Log("DXC-KEYGATE Escape rejected alt=" $ IsKeyDown(IK_Alt)
++				$ " shift=" $ IsKeyDown(IK_Shift)
++				$ " ctrl=" $ IsKeyDown(IK_Ctrl));
+ 		return False;
++	}
+ 
+ 	// When player dies in multiplayer...
+ 	if ((Player != None) && (Player.Health <= 0) && (Player.Level.NetMode != NM_Standalone))
+@@ -1080,6 +1090,55 @@
+ }
+ 
+ 
++// === DXController additions: BEGIN ===
++// Hook for the DXController gamepad on-screen keyboard. Base impl is a
++// no-op; ControllerRootWindow overrides it to dismiss an open keyboard.
++// ComputerUIWindow calls this on IK_Escape so a physical-keyboard Esc
++// dismisses the keyboard instead of closing the terminal screen.
++// Returns true if a keyboard was open and has now been closed.
++function bool CloseGamepadKeyboard()
++{
++    return false;
++}
++
++// Hook for the DXController nav debug log ([DXController.DXControllerDebug]
++// bNavDebugLog). Base impl is a no-op; ControllerRootWindow overrides it to
++// forward to DXControllerDebug.NavLog. DeusEx-side classes must route nav
++// diagnostics through this hook — DeusEx.u builds before DXController.u, so
++// they cannot reference the DXController package directly.
++function GamepadNavLog(coerce string msg)
++{
++}
++
++// Same hook for the input-layer tier (bGamepadDebugLog); forwards to
++// DXControllerDebug.DebugLog.
++function GamepadDebugLog(coerce string msg)
++{
++}
++
++// Hook for the DXController cursor-mode policy. Base impl says "not in
++// gamepad cursor mode" so vanilla cursor behaviour is unchanged;
++// ControllerRootWindow overrides it to report its live cursor mode.
++// ConWindowActive gates its ShowCursor() calls on this at call time —
++// a stateful flag set at nav attach/detach goes stale during the
++// conversation window's mid-dialog Hide/Show cycles.
++function bool IsGamepadCursorMode()
++{
++    return false;
++}
++
++// Hook fired by DeusExPlayer.PreTravel() when a ClientTravel has been
++// scheduled. Base impl is a no-op; ControllerRootWindow overrides it to
++// close the radial wheel and drop its cached Augmentation actor refs.
++// DeusEx's travel code hard-deletes the player's aug/skill actors and
++// then paints this window tree one final time for the loading screen,
++// and nothing nulls window-held refs to deleted actors — a window that
++// still draws from such a ref dereferences freed memory.
++function PreTravelNotify()
++{
++}
++// === DXController additions: END ===
++
+ // ----------------------------------------------------------------------
+ // ----------------------------------------------------------------------
+ 

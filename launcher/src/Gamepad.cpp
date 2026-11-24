@@ -5,6 +5,8 @@
 #include "ButtonMapResolve.h"
 
 #include <SDL3/SDL.h>
+#include <algorithm>
+#include <cwctype>
 #include <string>
 
 namespace
@@ -188,6 +190,15 @@ CGamepad::~CGamepad()
 {
     if (m_bInitialized)
     {
+        //A trigger effect outlives the process that set it, and the next game
+        //would inherit a stiff trigger. The effect and rumble reports go out
+        //on SDL's own thread, so give them a moment before the pad closes.
+        SDL_Gamepad* const pActive = GetActivePad();
+        if (pActive && (m_bTriggersLive || m_iLastRumbleLow != 0 || m_iLastRumbleHigh != 0))
+        {
+            HapticsSilence(pActive);
+            SDL_Delay(40);
+        }
         for (const SOpenPad& Pad : m_OpenPads)
         {
             SDL_CloseGamepad(Pad.pPad);
@@ -422,6 +433,8 @@ void CGamepad::LoadSettings()
     {
         GConfig->Flush(FALSE);
     }
+
+    LoadHaptics();
 }
 
 void CGamepad::LoadButtonMap()
@@ -973,9 +986,9 @@ void CGamepad::EmitStickAxes(UEngine* const pEngine, UViewport* const pViewport,
 }
 
 float CGamepad::EmitTriggerAxis(UEngine* const pEngine, UViewport* const pViewport,
-                                const int iRaw, const float fPrev, const EInputKey eKey)
+                                const int iRaw, const int iThreshold, const float fPrev, const EInputKey eKey)
 {
-    const float fOut = StickResponse::Trigger(iRaw, m_iTriggerThreshold);
+    const float fOut = StickResponse::Trigger(iRaw, iThreshold);
     EmitAxisOrZeroEdge(pEngine, pViewport, eKey, fOut, fPrev);
     return fOut;
 }
@@ -1219,6 +1232,7 @@ void CGamepad::SetActivePad(UEngine* const pEngine, UViewport* const pViewport, 
     //Everything the outgoing pad still holds is released before the switch, so
     //a mid-hold change of hands can't leave a stuck button or axis behind.
     ReleaseAll(pEngine, pViewport);
+    HapticsSilence(GetActivePad());
     m_iActivePadId = iPadId;
     GLog->Logf(L"Gamepad: active controller changed to %s", OpenPadDesc(iPadId));
 }
@@ -1329,6 +1343,10 @@ void CGamepad::Poll(UEngine* const pEngine, UViewport* const pViewport, const bo
     //fresh without a separate SDL_UpdateGamepads.
     ProcessEvents(pEngine, pViewport);
 
+    //Before the focus early-out: losing focus is exactly when the pad has to
+    //go quiet, so the mouse layer or an overlay isn't left on a buzzing pad.
+    HapticsTick(GetActivePad(), bHasFocus);
+
     if (!bHasFocus)
     {
         ReleaseAll(pEngine, pViewport);
@@ -1399,8 +1417,8 @@ void CGamepad::Poll(UEngine* const pEngine, UViewport* const pViewport, const bo
                   m_RightStickCurve, m_fRightStickScale,
                   IK_JoyU, IK_JoyV,
                   m_fPrevRightStickX, m_fPrevRightStickY);
-    m_fPrevLeftTrigger  = EmitTriggerAxis(pEngine, pViewport, iLeftTrig,  m_fPrevLeftTrigger,  IK_JoyZ);
-    m_fPrevRightTrigger = EmitTriggerAxis(pEngine, pViewport, iRightTrig, m_fPrevRightTrigger, IK_JoyR);
+    m_fPrevLeftTrigger  = EmitTriggerAxis(pEngine, pViewport, iLeftTrig,  TriggerThresholdFor(false), m_fPrevLeftTrigger,  IK_JoyZ);
+    m_fPrevRightTrigger = EmitTriggerAxis(pEngine, pViewport, iRightTrig, TriggerThresholdFor(true),  m_fPrevRightTrigger, IK_JoyR);
 
     //Only the touchpad/joyaxis entries report activity here -- see EmitAxisMap.
     bool bAxisMapActivity = false;
@@ -1431,4 +1449,795 @@ bool CGamepad::IsMouseActive() const
 void CGamepad::NotifyMouseActivity(const int iDeltaX, const int iDeltaY)
 {
     PadActivity::NotifyMouseActivity(m_Activity, iDeltaX, iDeltaY, m_iMouseActivityPx, GetTickCount64());
+}
+
+//=============================================================================
+// Haptics
+//=============================================================================
+
+namespace
+{
+    constexpr int kRumbleKeepAliveMs = 200; //refresh a held strength this often
+    constexpr int kRumbleHoldMs      = 400; //SDL stops the rumble itself this long after the last refresh
+
+    bool IsDualSense(SDL_Gamepad* const pPad)
+    {
+        return pPad && SDL_GetRealGamepadType(pPad) == SDL_GAMEPAD_TYPE_PS5;
+    }
+
+    std::wstring LowerCopy(std::wstring s)
+    {
+        for (wchar_t& c : s)
+        {
+            c = static_cast<wchar_t>(std::towlower(c));
+        }
+        return s;
+    }
+
+    //Splits off the first whitespace-delimited word; sRest keeps the remainder
+    //with its leading whitespace removed.
+    std::wstring TakeWord(const wchar_t* psz, std::wstring& sRest)
+    {
+        std::wstring s = psz ? psz : L"";
+        size_t i = 0;
+        while (i < s.size() && std::iswspace(s[i])) ++i;
+        const size_t iStart = i;
+        while (i < s.size() && !std::iswspace(s[i])) ++i;
+        const std::wstring sWord = s.substr(iStart, i - iStart);
+        while (i < s.size() && std::iswspace(s[i])) ++i;
+        sRest = s.substr(i);
+        return sWord;
+    }
+}
+
+void CGamepad::LoadHaptics()
+{
+    assert(GConfig);
+    static const wchar_t* const kSection = L"DXController.Haptics";
+    static const wchar_t* const kRecipes = L"DXController.HapticRecipes";
+
+    const bool bMissEnabled  = !GConfig->GetBool(kSection,  L"Enabled",         m_bHapticsEnabled);
+    const bool bMissRumble   = !GConfig->GetFloat(kSection, L"RumbleStrength",  m_fRumbleStrength);
+    const bool bMissTriggers = !GConfig->GetBool(kSection,  L"TriggerEffects",  m_bTriggerEffects);
+    const bool bMissTrigStr  = !GConfig->GetFloat(kSection, L"TriggerStrength", m_fTriggerStrength);
+    const bool bMissHD       = !GConfig->GetBool(kSection,  L"HDHaptics",       m_bHDHaptics);
+    const bool bMissHDStr    = !GConfig->GetFloat(kSection, L"HDStrength",      m_fHDStrength);
+    const bool bMissHDRec    = !GConfig->GetBool(kSection,  L"HDRecipes",       m_bHDRecipes);
+    const bool bMissHDSmp    = !GConfig->GetBool(kSection,  L"HDSamples",       m_bHDSamples);
+    const bool bMissSpeaker  = !GConfig->GetBool(kSection,  L"PadSpeaker",      m_bPadSpeaker);
+    const bool bMissSpkVol   = !GConfig->GetFloat(kSection, L"PadSpeakerVolume", m_fPadSpeakerVolume);
+
+    if (!(m_fRumbleStrength >= 0.0f))  m_fRumbleStrength = 0.0f;  //also catches NaN
+    if (m_fRumbleStrength > 2.0f)      m_fRumbleStrength = 2.0f;
+    if (!(m_fTriggerStrength >= 0.0f)) m_fTriggerStrength = 0.0f;
+    if (m_fTriggerStrength > 1.0f)     m_fTriggerStrength = 1.0f;
+    if (!(m_fHDStrength >= 0.0f))      m_fHDStrength = 0.0f;
+    if (m_fHDStrength > 2.0f)          m_fHDStrength = 2.0f;
+    if (!(m_fPadSpeakerVolume >= 0.0f)) m_fPadSpeakerVolume = 0.0f;
+    if (m_fPadSpeakerVolume > 2.0f)    m_fPadSpeakerVolume = 2.0f;
+
+    bool bAnyMissing = false;
+    if (bMissEnabled)  { GConfig->SetBool(kSection,  L"Enabled",         m_bHapticsEnabled);  bAnyMissing = true; }
+    if (bMissRumble)   { GConfig->SetFloat(kSection, L"RumbleStrength",  m_fRumbleStrength);  bAnyMissing = true; }
+    if (bMissTriggers) { GConfig->SetBool(kSection,  L"TriggerEffects",  m_bTriggerEffects);  bAnyMissing = true; }
+    if (bMissTrigStr)  { GConfig->SetFloat(kSection, L"TriggerStrength", m_fTriggerStrength); bAnyMissing = true; }
+    if (bMissHD)       { GConfig->SetBool(kSection,  L"HDHaptics",       m_bHDHaptics);       bAnyMissing = true; }
+    if (bMissHDStr)    { GConfig->SetFloat(kSection, L"HDStrength",      m_fHDStrength);      bAnyMissing = true; }
+    if (bMissHDRec)    { GConfig->SetBool(kSection,  L"HDRecipes",       m_bHDRecipes);       bAnyMissing = true; }
+    if (bMissHDSmp)    { GConfig->SetBool(kSection,  L"HDSamples",       m_bHDSamples);       bAnyMissing = true; }
+    if (bMissSpeaker)  { GConfig->SetBool(kSection,  L"PadSpeaker",      m_bPadSpeaker);      bAnyMissing = true; }
+    if (bMissSpkVol)   { GConfig->SetFloat(kSection, L"PadSpeakerVolume", m_fPadSpeakerVolume); bAnyMissing = true; }
+    if (bAnyMissing)
+    {
+        GConfig->Flush(FALSE);
+    }
+
+    //Recipes: the built-ins, each replaced by a same-named key in
+    //[DXController.HapticRecipes] when that key parses. Nothing is written
+    //back -- the section exists only once someone tunes a recipe.
+    m_Recipes.clear();
+    for (size_t i = 0; i < Haptics::BuiltinCount(); ++i)
+    {
+        SNamedRecipe Named;
+        Named.sText = Haptics::BuiltinText(i);
+        std::wstring sErr;
+        if (!Haptics::ParseRecipe(Named.sText.c_str(), &Named.Recipe, &sErr))
+        {
+            //Unreachable while the unit tests pass; never fatal in the field.
+            GLog->Logf(L"Haptics: built-in recipe '%s' is malformed (%s)", Haptics::BuiltinName(i), sErr.c_str());
+            continue;
+        }
+
+        TCHAR szOverride[512];
+        if (GConfig->GetString(kRecipes, Haptics::BuiltinName(i), szOverride, ARRAY_COUNT(szOverride)) && szOverride[0])
+        {
+            Haptics::SRecipe Override;
+            if (Haptics::ParseRecipe(szOverride, &Override, &sErr))
+            {
+                Named.sText  = szOverride;
+                Named.Recipe = Override;
+            }
+            else
+            {
+                GLog->Logf(L"Haptics: [DXController.HapticRecipes] %s ignored (%s); using the built-in", Haptics::BuiltinName(i), sErr.c_str());
+            }
+        }
+        m_Recipes[Haptics::BuiltinName(i)] = Named;
+    }
+
+    //HD recipes the same way, from the HD built-ins and [DXController.HDRecipes].
+    static const wchar_t* const kHDRecipes = L"DXController.HDRecipes";
+    m_HDRecipes.clear();
+    for (size_t i = 0; i < Haptics::HDBuiltinCount(); ++i)
+    {
+        const wchar_t* const pszName = Haptics::HDBuiltinName(i);
+        SNamedRecipe Named;
+        Named.sText = Haptics::HDBuiltinText(pszName);
+        std::wstring sErr;
+        if (!Haptics::ParseRecipe(Named.sText.c_str(), &Named.Recipe, &sErr))
+        {
+            GLog->Logf(L"Haptics: HD built-in recipe '%s' is malformed (%s)", pszName, sErr.c_str());
+            continue;
+        }
+        TCHAR szOverride[512];
+        if (GConfig->GetString(kHDRecipes, pszName, szOverride, ARRAY_COUNT(szOverride)) && szOverride[0])
+        {
+            Haptics::SRecipe Override;
+            if (Haptics::ParseRecipe(szOverride, &Override, &sErr))
+            {
+                Named.sText  = szOverride;
+                Named.Recipe = Override;
+            }
+            else
+            {
+                GLog->Logf(L"Haptics: [DXController.HDRecipes] %s ignored (%s); using the built-in", pszName, sErr.c_str());
+            }
+        }
+        m_HDRecipes[pszName] = Named;
+    }
+    m_LoggedUnknownRecipes.clear();
+    LoadHapticSamples();
+
+    RebuildTriggers();
+}
+
+void CGamepad::LoadHapticSamples()
+{
+    //Recorded waves sit beside the launcher in System\HapticSamples. The
+    //folder is optional and never shipped: it holds the player's own waves.
+    m_Samples.clear();
+    m_SampleLast.clear();
+    m_PadSounds.clear(); //the speaker's sounds are read again on next use
+    wchar_t szDir[MAX_PATH] = {};
+    if (GetModuleFileNameW(NULL, szDir, static_cast<DWORD>(ARRAY_COUNT(szDir))) == 0 ||
+        !PathRemoveFileSpecW(szDir) ||
+        !PathAppendW(szDir, L"HapticSamples") ||
+        !PathIsDirectoryW(szDir))
+    {
+        return;
+    }
+    std::vector<std::wstring> Notes;
+    m_Samples = Haptics::LoadSampleFolder(szDir, &Notes);
+    size_t nTakes = 0;
+    size_t nUnused = 0;
+    for (const auto& Entry : m_Samples)
+    {
+        nTakes += Entry.second.size();
+        if (m_Recipes.find(Entry.first) == m_Recipes.end())
+        {
+            GLog->Logf(L"Haptics: HapticSamples has '%s', which no cue plays", Entry.first.c_str());
+            ++nUnused;
+        }
+    }
+    for (const std::wstring& sNote : Notes)
+    {
+        GLog->Logf(L"Haptics: HapticSamples: %s", sNote.c_str());
+    }
+    GLog->Logf(L"Haptics: %d recorded waves for %d recipes in %s",
+        static_cast<int>(nTakes), static_cast<int>(m_Samples.size() - nUnused), szDir);
+}
+
+void CGamepad::RebuildTriggers()
+{
+    //A stored effect string always parsed once already; a failure here would
+    //mean the strength scale broke it, so fall back to off.
+    if (!Haptics::ParseTrigger(m_sTriggerRight.c_str(), m_fTriggerStrength, &m_TriggerRight, nullptr))
+    {
+        m_TriggerRight = Haptics::TriggerOff();
+    }
+    if (!Haptics::ParseTrigger(m_sTriggerLeft.c_str(), m_fTriggerStrength, &m_TriggerLeft, nullptr))
+    {
+        m_TriggerLeft = Haptics::TriggerOff();
+    }
+    m_bTriggerRightDirty = true;
+    m_bTriggerLeftDirty  = true;
+}
+
+int CGamepad::TriggerThresholdFor(const bool bRight) const
+{
+    //An effect with a break (the weapon effect) names the pull at which the
+    //game should see the press, so the shot lands on the break and not
+    //before it. Only while that effect is really on the pad.
+    const Haptics::STrigger& Trigger = bRight ? m_TriggerRight : m_TriggerLeft;
+    if (m_bTriggersLive && !m_bHapticsSilenced && Trigger.iFireRaw >= 0)
+    {
+        return Trigger.iFireRaw;
+    }
+    return m_iTriggerThreshold;
+}
+
+void CGamepad::HapticsSilence(SDL_Gamepad* const pPad)
+{
+    m_Mixer.Clear();
+    m_HD.Clear();
+    if (pPad && m_bInitialized)
+    {
+        if (m_iLastRumbleLow != 0 || m_iLastRumbleHigh != 0)
+        {
+            SDL_RumbleGamepad(pPad, 0, 0, 0);
+        }
+        if (m_bTriggersLive && IsDualSense(pPad))
+        {
+            const Haptics::STrigger Off = Haptics::TriggerOff();
+            const auto Packet = Haptics::BuildTriggerPacket(&Off, &Off);
+            SDL_SendGamepadEffect(pPad, Packet.data(), static_cast<int>(Packet.size()));
+        }
+    }
+    m_iLastRumbleLow  = 0;
+    m_iLastRumbleHigh = 0;
+    m_bTriggersLive   = false;
+    m_bHapticsSilenced = true;
+    m_KickRight.bActive = false;
+    m_KickLeft.bActive  = false;
+    //Whatever was wanted goes back on the pad when the silence ends.
+    m_bTriggerRightDirty = true;
+    m_bTriggerLeftDirty  = true;
+}
+
+void CGamepad::HDTick(SDL_Gamepad* const pPad)
+{
+    using EState = Haptics::CAudioOut::EState;
+    constexpr std::uint64_t kRetryMs = 5000;
+    const bool bWant = m_bHapticsEnabled && m_bHDHaptics && pPad && IsDualSense(pPad);
+    if (!bWant)
+    {
+        if (m_HD.State() != EState::Closed)
+        {
+            m_HD.Close();
+        }
+    }
+    else
+    {
+        //Opening runs on the output's own thread, so a pad without an audio
+        //device (Bluetooth) costs a cheap retry every few seconds, not a hitch.
+        const EState eNow = m_HD.State();
+        const std::uint64_t iNowMs = SDL_GetTicks();
+        if ((eNow == EState::Closed || eNow == EState::Failed) && iNowMs >= m_iHDRetryMs)
+        {
+            m_HD.OpenAsync(L"DualSense");
+            m_iHDRetryMs = iNowMs + kRetryMs;
+        }
+    }
+    const EState eNow = m_HD.State();
+    if (eNow != m_eHDLast)
+    {
+        if (eNow == EState::Running)
+        {
+            GLog->Logf(L"Haptics: HD haptics on '%s'; recipes play as waveforms, rumble stays off", m_HD.Device().c_str());
+            //The pad's speaker is off until told otherwise; held-item sounds need it.
+            if (m_bPadSpeaker && pPad)
+            {
+                const auto Packet = Haptics::BuildSpeakerPacket(0x64);
+                const bool bSent = SDL_SendGamepadEffect(pPad, Packet.data(), static_cast<int>(Packet.size()));
+                GLog->Logf(L"Haptics: pad speaker %hs", bSent ? "on" : SDL_GetError());
+            }
+            m_Mixer.Clear();
+            m_sHDLastError.clear();
+        }
+        else if (eNow == EState::Failed)
+        {
+            const std::wstring sErr = m_HD.Error();
+            if (sErr != m_sHDLastError)
+            {
+                GLog->Logf(L"Haptics: no HD haptics (%s); recipes play as rumble", sErr.c_str());
+                m_sHDLastError = sErr;
+            }
+        }
+        else if (eNow == EState::Closed && m_eHDLast == EState::Running)
+        {
+            GLog->Logf(L"Haptics: HD haptics stopped; recipes play as rumble");
+        }
+        m_eHDLast = eNow;
+    }
+}
+
+void CGamepad::HapticsTick(SDL_Gamepad* const pPad, const bool bHasFocus)
+{
+    HDTick(pPad);
+    if (!pPad || !bHasFocus || !m_bHapticsEnabled)
+    {
+        if (!m_bHapticsSilenced)
+        {
+            HapticsSilence(pPad);
+        }
+        m_Mixer.Clear();
+        return;
+    }
+    m_bHapticsSilenced = false;
+
+    //Kicks first: a kick that just ended marks its trigger dirty, so the
+    //resting effect goes back out below in the same tick.
+    const double dNowMs = static_cast<double>(SDL_GetTicksNS()) / 1.0e6;
+    TickKick(pPad, m_KickRight, true, dNowMs);
+    TickKick(pPad, m_KickLeft, false, dNowMs);
+
+    //Triggers next: an effect report carries no rumble bits, which hands the
+    //actuators back from the pad's rumble emulation, so the rumble below is
+    //re-sent after one. A trigger mid-kick keeps its dirty flag until the
+    //kick ends.
+    const bool bRightDue = m_bTriggerRightDirty && !m_KickRight.bActive;
+    const bool bLeftDue  = m_bTriggerLeftDirty && !m_KickLeft.bActive;
+    if (bRightDue || bLeftDue)
+    {
+        const bool bWanted = m_bTriggerEffects &&
+            (m_TriggerRight.Block[0] != 0x05 || m_TriggerLeft.Block[0] != 0x05);
+        if (IsDualSense(pPad) && (bWanted || m_bTriggersLive))
+        {
+            const Haptics::STrigger Off = Haptics::TriggerOff();
+            const Haptics::STrigger* const pRight = m_bTriggerEffects ? &m_TriggerRight : &Off;
+            const Haptics::STrigger* const pLeft  = m_bTriggerEffects ? &m_TriggerLeft  : &Off;
+            const auto Packet = Haptics::BuildTriggerPacket(bRightDue ? pRight : nullptr,
+                                                            bLeftDue  ? pLeft  : nullptr);
+            if (SDL_SendGamepadEffect(pPad, Packet.data(), static_cast<int>(Packet.size())))
+            {
+                m_bTriggersLive  = bWanted;
+                m_iLastRumbleLow = -1;
+            }
+            else if (!m_bLoggedTriggerFail)
+            {
+                GLog->Logf(L"Haptics: trigger effect not sent: %hs", SDL_GetError());
+                m_bLoggedTriggerFail = true;
+            }
+        }
+        if (bRightDue) m_bTriggerRightDirty = false;
+        if (bLeftDue)  m_bTriggerLeftDirty  = false;
+    }
+
+    const std::uint64_t iNowMs = SDL_GetTicks();
+    const Haptics::SRumble Mix = m_Mixer.Evaluate(static_cast<double>(SDL_GetTicksNS()) / 1.0e6);
+    const int iLow  = Haptics::ToRumble16(Mix.fLow  * m_fRumbleStrength) >> 8;
+    const int iHigh = Haptics::ToRumble16(Mix.fHigh * m_fRumbleStrength) >> 8;
+
+    const bool bForce     = m_iLastRumbleLow < 0;
+    const bool bChanged   = iLow != m_iLastRumbleLow || iHigh != m_iLastRumbleHigh;
+    const bool bSounding  = iLow != 0 || iHigh != 0;
+    const bool bKeepAlive = bSounding && (iNowMs - m_iLastRumbleSendMs) >= static_cast<std::uint64_t>(kRumbleKeepAliveMs);
+    if ((bForce && bSounding) || (bChanged && !bForce) || bKeepAlive)
+    {
+        //SDL skips the device write when both 16-bit strengths repeat, so a
+        //forced re-send flips the lowest bit, far below what the pad resolves.
+        std::uint16_t iLow16  = static_cast<std::uint16_t>(iLow * 257);
+        std::uint16_t iHigh16 = static_cast<std::uint16_t>(iHigh * 257);
+        if (bForce || bKeepAlive)
+        {
+            m_bRumbleNudge = !m_bRumbleNudge;
+            if (m_bRumbleNudge)
+            {
+                iLow16  ^= 1;
+                iHigh16 ^= 1;
+            }
+        }
+        if (!SDL_RumbleGamepad(pPad, iLow16, iHigh16, bSounding ? kRumbleHoldMs : 0) && !m_bLoggedRumbleFail)
+        {
+            GLog->Logf(L"Haptics: rumble not sent: %hs", SDL_GetError());
+            m_bLoggedRumbleFail = true;
+        }
+        m_iLastRumbleSendMs = iNowMs;
+    }
+    m_iLastRumbleLow  = iLow;
+    m_iLastRumbleHigh = iHigh;
+}
+
+void CGamepad::HapticsFeel(const wchar_t* const pszArgs, FOutputDevice& Ar)
+{
+    std::wstring sRest;
+    const std::wstring sName = LowerCopy(TakeWord(pszArgs, sRest));
+    if (sName.empty())
+    {
+        Ar.Logf(L"GamepadFeel <recipe> [strength 0..2] [pan -1..1]");
+        return;
+    }
+    //Silenced covers no focus, disabled and no pad: nothing would play, and
+    //queuing would release a burst of stale effects when the silence ends.
+    if (!m_bInitialized || m_bHapticsSilenced || !m_bHapticsEnabled)
+    {
+        return;
+    }
+    const auto It = m_Recipes.find(sName);
+    if (It == m_Recipes.end())
+    {
+        if (m_LoggedUnknownRecipes.insert(sName).second)
+        {
+            GLog->Logf(L"Haptics: no recipe named '%s'", sName.c_str());
+        }
+        return;
+    }
+    float fStrength = 1.0f;
+    float fPan = 0.0f;
+    std::wstring sAfter;
+    const std::wstring sStrength = TakeWord(sRest.c_str(), sAfter);
+    if (!sStrength.empty())
+    {
+        fStrength = static_cast<float>(_wtof(sStrength.c_str()));
+        const std::wstring sPan = TakeWord(sAfter.c_str(), sRest);
+        if (!sPan.empty())
+        {
+            fPan = static_cast<float>(_wtof(sPan.c_str()));
+        }
+    }
+    if (m_HD.IsRunning())
+    {
+        //HD output plays, in order of preference: a recorded wave for the cue,
+        //the cue's HD recipe, then its rumble recipe. The HD recipe still
+        //supplies a wave's flags (combat, ambient, alternate) and its ref.
+        const SNamedRecipe* pHD = &It->second;
+        if (m_bHDRecipes)
+        {
+            const auto HD = m_HDRecipes.find(sName);
+            if (HD != m_HDRecipes.end())
+            {
+                pHD = &HD->second;
+            }
+        }
+        const auto Takes = m_bHDSamples ? m_Samples.find(sName) : m_Samples.end();
+        if (Takes != m_Samples.end() && !Takes->second.empty())
+        {
+            //The size the strength reaches, then a random take of it, never the
+            //same one twice running.
+            m_uSampleSeed = m_uSampleSeed * 1664525u + 1013904223u;
+            const auto Last = m_SampleLast.find(sName);
+            const size_t iTake = Haptics::PickTake(Takes->second, fStrength, m_uSampleSeed >> 8,
+                                                   Last != m_SampleLast.end() ? Last->second : SIZE_MAX);
+            m_SampleLast[sName] = iTake;
+            m_HD.StartSample(Takes->second[iTake].pSample, pHD->Recipe, fStrength, fPan, m_fHDStrength);
+        }
+        else
+        {
+            m_HD.Start(pHD->Recipe, fStrength, fPan, m_fHDStrength);
+        }
+    }
+    else
+    {
+        m_Mixer.Start(It->second.Recipe, fStrength, fPan, static_cast<double>(SDL_GetTicksNS()) / 1.0e6);
+    }
+}
+
+void CGamepad::TickKick(SDL_Gamepad* const pPad, SActiveKick& Kick, const bool bRight, const double dNowMs)
+{
+    if (!Kick.bActive)
+    {
+        return;
+    }
+    const int iLevel = (m_bTriggerEffects && IsDualSense(pPad))
+        ? Haptics::KickLevelAt(Kick.Kick, dNowMs - Kick.dStartMs, m_fTriggerStrength)
+        : -1;
+    if (iLevel < 0)
+    {
+        Kick.bActive = false;
+        (bRight ? m_bTriggerRightDirty : m_bTriggerLeftDirty) = true;
+        return;
+    }
+    if (iLevel == Kick.iLastLevel)
+    {
+        return;
+    }
+    const Haptics::STrigger Buzz = Haptics::TriggerVibration(0, iLevel, Kick.Kick.iHz);
+    const auto Packet = Haptics::BuildTriggerPacket(bRight ? &Buzz : nullptr, bRight ? nullptr : &Buzz);
+    if (SDL_SendGamepadEffect(pPad, Packet.data(), static_cast<int>(Packet.size())))
+    {
+        Kick.iLastLevel  = iLevel;
+        m_bTriggersLive  = true;
+        m_iLastRumbleLow = -1;
+    }
+    else
+    {
+        //Don't retry every frame; let the resting effect go back on.
+        Kick.bActive = false;
+        (bRight ? m_bTriggerRightDirty : m_bTriggerLeftDirty) = true;
+    }
+}
+
+void CGamepad::HapticsKick(const wchar_t* const pszArgs, FOutputDevice& Ar)
+{
+    std::wstring sRest;
+    const std::wstring sSide = LowerCopy(TakeWord(pszArgs, sRest));
+    const bool bRight = sSide == L"r" || sSide == L"both";
+    const bool bLeft  = sSide == L"l" || sSide == L"both";
+    Haptics::SKick Kick;
+    std::wstring sErr;
+    if ((!bRight && !bLeft) || !Haptics::ParseKick(sRest.c_str(), &Kick, &sErr))
+    {
+        Ar.Logf(L"GamepadTriggerKick <L|R|both> <hz> <step ms> <strength> [...]: %s",
+                sErr.empty() ? L"name a side" : sErr.c_str());
+        return;
+    }
+    if (!m_bInitialized || m_bHapticsSilenced || !m_bHapticsEnabled || !m_bTriggerEffects)
+    {
+        return;
+    }
+    const double dNowMs = static_cast<double>(SDL_GetTicksNS()) / 1.0e6;
+    for (SActiveKick* const pKick : { bRight ? &m_KickRight : nullptr, bLeft ? &m_KickLeft : nullptr })
+    {
+        if (pKick)
+        {
+            pKick->Kick       = Kick;
+            pKick->dStartMs   = dNowMs;
+            pKick->iLastLevel = -1;
+            pKick->bActive    = true;
+        }
+    }
+}
+
+void CGamepad::HapticsTrigger(const wchar_t* const pszArgs, FOutputDevice& Ar)
+{
+    std::wstring sEffect;
+    const std::wstring sSide = LowerCopy(TakeWord(pszArgs, sEffect));
+    const bool bRight = sSide == L"r" || sSide == L"both";
+    const bool bLeft  = sSide == L"l" || sSide == L"both";
+    Haptics::STrigger Parsed;
+    std::wstring sErr;
+    if ((!bRight && !bLeft) || !Haptics::ParseTrigger(sEffect.c_str(), m_fTriggerStrength, &Parsed, &sErr))
+    {
+        Ar.Logf(L"GamepadTrigger <L|R|both> <effect>: %s", sErr.empty() ? L"name a side" : sErr.c_str());
+        return;
+    }
+    if (bRight && sEffect != m_sTriggerRight)
+    {
+        m_sTriggerRight = sEffect;
+        m_TriggerRight  = Parsed;
+        m_bTriggerRightDirty = true;
+    }
+    if (bLeft && sEffect != m_sTriggerLeft)
+    {
+        m_sTriggerLeft = sEffect;
+        m_TriggerLeft  = Parsed;
+        m_bTriggerLeftDirty = true;
+    }
+}
+
+std::shared_ptr<const Haptics::SSample> CGamepad::PadSound(const std::wstring& sName)
+{
+    const auto Found = m_PadSounds.find(sName);
+    if (Found != m_PadSounds.end())
+    {
+        return Found->second;
+    }
+    //Names are Package.Group.Name: letters, digits, dots and underscores only,
+    //so a name can't reach outside the folder.
+    std::shared_ptr<const Haptics::SSample> pSample;
+    const bool bSafe = !sName.empty() && sName.size() < 128 &&
+        std::all_of(sName.begin(), sName.end(), [](const wchar_t ch) { return iswalnum(ch) || ch == L'.' || ch == L'_'; }) &&
+        sName.find(L"..") == std::wstring::npos;
+    wchar_t szPath[MAX_PATH] = {};
+    if (bSafe && GetModuleFileNameW(NULL, szPath, static_cast<DWORD>(ARRAY_COUNT(szPath))) != 0 &&
+        PathRemoveFileSpecW(szPath) && PathAppendW(szPath, L"PadSounds") && PathAppendW(szPath, (sName + L".wav").c_str()))
+    {
+        const HANDLE hFile = CreateFileW(szPath, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (hFile != INVALID_HANDLE_VALUE)
+        {
+            LARGE_INTEGER Size = {};
+            std::vector<std::uint8_t> Bytes;
+            DWORD dwRead = 0;
+            if (GetFileSizeEx(hFile, &Size) && Size.QuadPart > 0 && Size.QuadPart < 16 * 1024 * 1024)
+            {
+                Bytes.resize(static_cast<size_t>(Size.QuadPart));
+                if (!ReadFile(hFile, Bytes.data(), static_cast<DWORD>(Bytes.size()), &dwRead, nullptr) || dwRead != Bytes.size())
+                {
+                    Bytes.clear();
+                }
+            }
+            CloseHandle(hFile);
+            auto pNew = std::make_shared<Haptics::SSample>();
+            std::wstring sErr;
+            if (!Bytes.empty() && Haptics::ParseWav(Bytes.data(), Bytes.size(), pNew.get(), &sErr))
+            {
+                pSample = pNew;
+            }
+            else
+            {
+                GLog->Logf(L"Haptics: PadSounds\\%s.wav: %s", sName.c_str(), sErr.empty() ? L"can't read it" : sErr.c_str());
+            }
+        }
+    }
+    m_PadSounds[sName] = pSample;
+    return pSample;
+}
+
+void CGamepad::HapticsSound(const wchar_t* const pszArgs, FOutputDevice& Ar)
+{
+    std::wstring sRest;
+    const std::wstring sVerb = LowerCopy(TakeWord(pszArgs, sRest));
+    std::wstring sAfter;
+    if (sVerb == L"stop")
+    {
+        m_HD.StopSound(_wtoi(TakeWord(sRest.c_str(), sAfter).c_str()));
+        return;
+    }
+    int iSlot = 0;
+    if (sVerb == L"loop")
+    {
+        iSlot = _wtoi(TakeWord(sRest.c_str(), sAfter).c_str());
+        sRest = sAfter;
+        if (iSlot <= 0)
+        {
+            return;
+        }
+    }
+    else if (sVerb != L"play")
+    {
+        Ar.Logf(L"GamepadSound <play <sound> [volume] [pitch] [delay ms] | loop <slot> <sound> [volume] [delay ms] | stop <slot>>");
+        return;
+    }
+    //No reply unless the pad will play it: the speaker setting is on, the
+    //pad's audio device is open, and the sound has a file. UScript then plays
+    //it on the TV.
+    const std::wstring sName = TakeWord(sRest.c_str(), sAfter);
+    const wchar_t* pszWhyNot = !m_bInitialized ? L"no pad" : !m_bPadSpeaker ? L"PadSpeaker is off" :
+                               m_bHapticsSilenced ? L"haptics are silenced" : !m_HD.IsRunning() ? L"the pad's audio device isn't open" : nullptr;
+    const auto pSample = pszWhyNot ? nullptr : PadSound(sName);
+    if (!pSample && !pszWhyNot)
+    {
+        pszWhyNot = L"no usable file in System\\PadSounds";
+    }
+    if (pszWhyNot)
+    {
+        //Once per sound and reason, so the log says why a sound stayed on the TV.
+        if (m_LoggedPadSounds.insert(sName + L"|" + pszWhyNot).second)
+        {
+            GLog->Logf(L"Haptics: pad speaker: '%s' plays on the TV: %s", sName.c_str(), pszWhyNot);
+        }
+        return;
+    }
+    if (m_LoggedPadSounds.insert(sName).second)
+    {
+        GLog->Logf(L"Haptics: pad speaker: playing '%s'", sName.c_str());
+    }
+    const std::wstring sVolume = TakeWord(sAfter.c_str(), sRest);
+    const float fVolume = (sVolume.empty() ? 1.0f : static_cast<float>(_wtof(sVolume.c_str()))) * m_fPadSpeakerVolume;
+    //A play takes a pitch and then a delay; a loop takes the delay straight
+    //after its volume. The delay holds the sound back so it lands with the
+    //TV's slower audio path (the game's Controller Speaker Delay setting).
+    float fPitch = 1.0f;
+    std::wstring sDelay;
+    if (iSlot > 0)
+    {
+        sDelay = TakeWord(sRest.c_str(), sAfter);
+    }
+    else
+    {
+        const std::wstring sPitch = TakeWord(sRest.c_str(), sAfter);
+        fPitch = sPitch.empty() ? 1.0f : static_cast<float>(_wtof(sPitch.c_str()));
+        sDelay = TakeWord(sAfter.c_str(), sRest);
+    }
+    const float fDelayMs = sDelay.empty() ? 0.0f : static_cast<float>(_wtof(sDelay.c_str()));
+    if (iSlot > 0)
+    {
+        m_HD.LoopSound(iSlot, pSample, fVolume, fDelayMs);
+    }
+    else
+    {
+        m_HD.StartSound(pSample, fVolume, fPitch, fDelayMs);
+    }
+    Ar.Logf(L"pad");
+}
+
+void CGamepad::HapticsCommand(const wchar_t* const pszArgs, FOutputDevice& Ar)
+{
+    std::wstring sRest;
+    const std::wstring sVerb = LowerCopy(TakeWord(pszArgs, sRest));
+    if (sVerb == L"caps")
+    {
+        //The whole reply is the token UScript compares against.
+        Ar.Logf(L"DXCHaptics1");
+        if (!m_bLoggedScriptHello)
+        {
+            GLog->Logf(L"Haptics: game script connected (enabled=%d, rumble %.2f, trigger effects=%d at %.2f, %d recipes)",
+                m_bHapticsEnabled ? 1 : 0, m_fRumbleStrength, m_bTriggerEffects ? 1 : 0, m_fTriggerStrength,
+                static_cast<int>(m_Recipes.size()));
+            m_bLoggedScriptHello = true;
+        }
+    }
+    else if (sVerb == L"status")
+    {
+        SDL_Gamepad* const pPad = m_bInitialized ? GetActivePad() : nullptr;
+        Ar.Logf(L"Haptics: enabled=%d rumble=%.2f triggers=%d triggerStrength=%.2f pad=%s dualsense=%d silenced=%d voices=%d R='%s' L='%s' recipes=%d",
+            m_bHapticsEnabled ? 1 : 0, m_fRumbleStrength, m_bTriggerEffects ? 1 : 0, m_fTriggerStrength,
+            pPad ? L"yes" : L"no", IsDualSense(pPad) ? 1 : 0, m_bHapticsSilenced ? 1 : 0,
+            static_cast<int>(m_Mixer.VoiceCount()), m_sTriggerRight.c_str(), m_sTriggerLeft.c_str(),
+            static_cast<int>(m_Recipes.size()));
+        static const wchar_t* const kStates[] = { L"closed", L"opening", L"running", L"failed" };
+        Ar.Logf(L"Haptics: hd=%s hdEnabled=%d hdStrength=%.2f hdRecipes=%d hdSamples=%d waves=%d device='%s' error='%s'",
+            kStates[static_cast<int>(m_HD.State())], m_bHDHaptics ? 1 : 0, m_fHDStrength,
+            m_bHDRecipes ? 1 : 0, m_bHDSamples ? 1 : 0, static_cast<int>(m_Samples.size()),
+            m_HD.Device().c_str(), m_HD.Error().c_str());
+    }
+    else if (sVerb == L"stop")
+    {
+        m_Mixer.Clear();
+        m_HD.Clear();
+        m_sTriggerRight = L"off";
+        m_sTriggerLeft  = L"off";
+        RebuildTriggers();
+    }
+    else if (sVerb == L"list")
+    {
+        for (const auto& Entry : m_Recipes)
+        {
+            Ar.Logf(L"%s=%s", Entry.first.c_str(), Entry.second.sText.c_str());
+        }
+    }
+    else if (sVerb == L"listhd")
+    {
+        for (const auto& Entry : m_HDRecipes)
+        {
+            const auto Takes = m_Samples.find(Entry.first);
+            Ar.Logf(L"%s=%s%s", Entry.first.c_str(), Entry.second.sText.c_str(),
+                Takes != m_Samples.end() ? L"  [recorded wave]" : L"");
+        }
+    }
+    else if (sVerb == L"samples")
+    {
+        LoadHapticSamples();
+        Ar.Logf(L"Haptics: %d recipes have recorded waves", static_cast<int>(m_Samples.size()));
+    }
+    else if (sVerb == L"hdsource")
+    {
+        //Source switch for comparing by feel: "samples", "hd" (HD recipes only) or "classic" (rumble recipes as waveforms).
+        std::wstring sAfter;
+        const std::wstring sWhich = LowerCopy(TakeWord(sRest.c_str(), sAfter));
+        if (sWhich == L"samples")      { m_bHDSamples = 1; m_bHDRecipes = 1; }
+        else if (sWhich == L"hd")      { m_bHDSamples = 0; m_bHDRecipes = 1; }
+        else if (sWhich == L"classic") { m_bHDSamples = 0; m_bHDRecipes = 0; }
+        else
+        {
+            Ar.Logf(L"GamepadHaptics hdsource <samples|hd|classic>");
+            return;
+        }
+        Ar.Logf(L"Haptics: HD output plays %s for this session", sWhich.c_str());
+    }
+    else if (sVerb == L"set")
+    {
+        std::wstring sText;
+        const std::wstring sName = LowerCopy(TakeWord(sRest.c_str(), sText));
+        SNamedRecipe Named;
+        std::wstring sErr;
+        if (sName.empty() || !Haptics::ParseRecipe(sText.c_str(), &Named.Recipe, &sErr))
+        {
+            Ar.Logf(L"GamepadHaptics set <recipe> <text>: %s", sErr.empty() ? L"name a recipe" : sErr.c_str());
+            return;
+        }
+        Named.sText = sText;
+        m_Recipes[sName] = Named;
+        m_LoggedUnknownRecipes.erase(sName);
+        Ar.Logf(L"Haptics: %s set for this session; put it under [DXController.HapticRecipes] to keep it", sName.c_str());
+    }
+    else if (sVerb == L"sethd")
+    {
+        std::wstring sText;
+        const std::wstring sName = LowerCopy(TakeWord(sRest.c_str(), sText));
+        SNamedRecipe Named;
+        std::wstring sErr;
+        if (sName.empty() || m_Recipes.find(sName) == m_Recipes.end() || !Haptics::ParseRecipe(sText.c_str(), &Named.Recipe, &sErr))
+        {
+            Ar.Logf(L"GamepadHaptics sethd <recipe> <text>: %s", sErr.empty() ? L"name a known recipe" : sErr.c_str());
+            return;
+        }
+        Named.sText = sText;
+        m_HDRecipes[sName] = Named;
+        Ar.Logf(L"Haptics: HD %s set for this session; put it under [DXController.HDRecipes] to keep it", sName.c_str());
+    }
+    else
+    {
+        Ar.Logf(L"GamepadHaptics <caps|status|stop|list|listhd|samples|hdsource <samples|hd|classic>|set <recipe> <text>|sethd <recipe> <text>>");
+    }
 }

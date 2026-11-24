@@ -1,0 +1,45 @@
+{
+  // Recommended configuration for markdownlint-styleguide
+  // Inherits all rules from the recommended preset
+  "globs": ["**/*.md"],
+  "ignores": [
+    // Upstream DXController's own files stay as their author wrote them
+    "development.md",
+    "HOWTO-native-code-extensions.md",
+    "todo.md",
+    "docs/dxcontroller.md",
+    "launcher/**",
+    "assets/**",
+    "node_modules/**",
+    // Templates: their angle-bracket placeholders are the format, not prose defects
+    ".github/**",
+    "**/*-template.md"
+  ],
+  "gitignore": true,
+  "customRules": [
+    "markdownlint-styleguide"
+  ],
+  "config": {
+    "extends": "markdownlint-styleguide/recommended-config.jsonc",
+    // Add repo-specific overrides below this line
+
+    // The docs write each paragraph as one physical line, which a line-length
+    // cap penalizes. The preset sets this too, but its false value does not
+    // reach the effective config, so it is repeated here.
+    "MD013": false,
+    // Names this repo's headings and bold list leads use. The preset's own
+    // lists are repeated here because a child config replaces the arrays.
+    "sentence-case-heading": {
+      "acronyms": ["LLM", "NAS", "PDF", "UX", "NOTE", "GOTY", "RDR2", "SDL3", "UE1", "HD", "PCX"],
+      "properNouns": [
+        "Windows", "Deus Ex", "Deus Exe", "DXController", "Transcended", "Revision Framework",
+        "Community Update", "PlayStation", "DualSense", "Kenney", "Input Prompts", "Settings",
+        "Python", "Visual Studio", "Build Tools", "Xbox"
+      ]
+    },
+    // Units, versions and plain words the backtick rule mistakes for code.
+    "backtick-code-elements": {
+      "ignoredTerms": ["dB", "v1.6.1", "import still"]
+    }
+  }
+}

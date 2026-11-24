@@ -1,0 +1,181 @@
+# Controls and settings
+
+The pad layout, wheels, belt, inventory and button prompts Deus Ex Gamepad Overhaul adds on top of DXController, and the settings that control them. Rumble, trigger effects and the pad's speaker are on [the haptics page](haptics.md). DXController's own features and settings are in [DXController's README](dxcontroller.md).
+
+Buttons are named as on a DualSense. On an Xbox pad, Cross is A, Circle is B, Square is X, Triangle is Y, L1 and R1 are LB and RB, L2 and R2 are LT and RT, L3 and R3 are the stick clicks, and Create and Options are View and Menu.
+
+## Pad layout
+
+The layout is fixed in code. The launcher rewrites its pad bindings in `User.ini` on every start, so an edit there doesn't last.
+
+| Button (DualSense) | In play | Weapon wheel open (R1 held) |
+| --- | --- | --- |
+| Cross | Jump | Confirm |
+| Circle | Crouch while held | Close without a change |
+| Square | Interact with what you look at, or put down a carried body or crate; otherwise reload | Step the highlighted gun's ammo type |
+| Triangle | Tap: quick heal, one medkit on the most damaged part. Hold past 0.25 s: lean, toward the side the left stick points; you stand still while leaning | Pin or unpin |
+| R2 / L2 | Fire / scope or laser | Confirm / scope or laser |
+| L1 | Augmentation wheel while held; Circle closes it without a change | Flip weapons and tools |
+| R1 | Press: open the weapon wheel. Tap under 0.3 s with nothing highlighted: previous weapon (on release) | Release: equip the highlighted entry, or close without a change when nothing is highlighted |
+| L3 | Flashlight (Light augmentation) on or off | Nothing |
+| R3 | Nothing | Pin or unpin |
+| D-pad | Belt slots 1-4 ([roles below](#belt-roles)) | Step the highlighted gun's ammo type: right or down forward, up or left back; never a belt slot |
+| Create / Options | Inventory and persona screens / main menu | Same |
+| Touchpad press | Quick save | Nothing |
+
+Walk and run follow the left stick: under 60% deflection you walk, above it you run (DXController's `GamepadWalkRunThreshold`). Lean pushes the stick past half its travel for a full lean, as the keyboard lean keys do.
+
+On the in-game pause menu, Triangle quick-saves and Square quick-loads, through the game's own load confirmation; each closes the menu first. The title screen and the settings menus don't offer them.
+
+While a screen owns the foreground (a keypad, terminal or conversation), Cross, Circle, Square, Triangle and the stick clicks reach the screen unchanged, so Circle backs out and Triangle is the keypad's Bypass.
+
+Compared with DXController, R1 and Triangle trade places only in play and on the weapon wheel. Screens and menus keep the stock buttons: Triangle is still the keypad's Bypass, the inventory's move mode and the pause menu's quick-save, and R1 still steps to the next tab.
+
+### Interact prompt
+
+While HUD prompts are on ([Button prompts](#button-prompts)), the target you look at shows the interact button and what it does, under its info box: Open or Close, Unlock with key, `Pick lock: needs 2, you have 4`, Bypass with the multitool counts, Enter code or Enter known code on a keypad, Take, Search or Carry on a body, Talk, Read, Lift, or Use. A line that only says why a press does nothing useful (no tools, or "Holster to lift" with something in hand) has no button beside it.
+
+## Curated belt
+
+In single-player the game decides what is on the belt, and the weapon wheel (hold R1), the number keys and the D-pad all follow it. Slot 0 stays the nanokey ring's. An item you assign to the belt yourself is replaced by the next curation pass, so [pin the item](#pins) instead. `bStockWheel` in [the belt and wheel settings](#belt-and-wheel-settings) turns curation off.
+
+### Belt roles
+
+Slots 1–4 are the D-pad's, pressed without looking, so each holds a role and stays put. Each holds the best usable weapon for its role, or stays empty; a gun with no usable ammo never takes a role.
+
+| Slot | D-pad | Role | Holds |
+| --- | --- | --- | --- |
+| 1 | up | melee | Dragon's Tooth, else crowbar, sword, combat knife |
+| 2 | left | sidearm | the pistol you held last, so a chosen silenced pistol sticks; else the one that hits harder per shot, the 10mm pistol over the stealth pistol |
+| 3 | right | non-lethal | the mini-crossbow while you carry tranquilizer darts, loading them when the slot draws it; else a riot prod with charge, else baton, else pepper spray |
+| 4 | down | long gun | the long gun you held last, else sniper rifle, assault shotgun, sawed-off shotgun, assault rifle |
+
+### Other weapons
+
+Slots 5–9 hold the other weapons in this order:
+
+| Order | Weapons |
+| --- | --- |
+| Melee | Dragon's Tooth, crowbar, sword, combat knife |
+| Pistols | stealth pistol, pistol, PS20 |
+| Crossbow | mini-crossbow |
+| Non-lethal | riot prod, baton, pepper spray |
+| Long guns | sniper rifle, assault shotgun, sawed-off shotgun, assault rifle |
+| Heavy | GEP gun, LAW, plasma rifle, flamethrower |
+| Other | any other weapon |
+| Grenades | LAM, gas, EMP, scramble, then throwing knives |
+
+- **Empty guns stay off.** A gun is empty when it has no rounds of any ammo type it takes, counting the loaded clip, and it returns when you pick up ammo it takes. Melee weapons, grenades and other weapons that don't reload are never empty.
+- **Superseded weapons stay off.** The crowbar while you carry a Dragon's Tooth, and the baton while you carry a riot prod with charge. A weapon with any mod applied is never superseded. Both pistols stay, since the 10mm pistol hits harder than the stealth pistol.
+- **Pins override hiding.** A pinned item always shows, even when it is empty, superseded or food while you're healthy.
+- **More than five other weapons:** pinned ones keep their place, then the order above decides which make slots 5–9.
+
+## Weapon wheel
+
+Pressing R1 opens the weapon wheel at once, and it stays open while you hold R1: the right stick points, and letting go of R1 equips the highlighted entry. Cross or R2 confirms it too without waiting for the release, and Circle closes the wheel without a change.
+
+- **The highlight stays.** The wheel keeps the last entry you pointed at after the stick returns to centre, so letting go of a recentred stick still equips it. A release with nothing highlighted, because you never pointed at an entry on this page, closes the wheel without a change.
+- **R2 never fires from the wheel.** R2 held for fire when the wheel opens stops firing and has to be released before it can confirm, and an R2 confirm never fires.
+- **A tap draws the previous weapon.** An R1 tap shorter than 0.3 seconds with nothing highlighted draws the weapon you held before, on release. The wheel still flashes up, and the game slows, for the length of the tap.
+- **Holster.** Slot 0 of the weapon page is Holster, which puts away what's in your hand; the nanokey ring stays in belt slot 0 for the 0 key. Confirming an empty slot changes nothing.
+- **Time slows.** While any wheel is open, game time runs at a quarter of normal speed.
+
+### Ammo on the wheel
+
+On the weapon page, Square or D-pad right or down steps the highlighted gun to its next ammo type you carry rounds for, and D-pad up or left to the previous one, any type including explosives, shown in the accent colour under its icon; confirming that gun draws it with that type loaded. The D-pad steps ammo with the right thumb still pointing, and never draws a belt slot while the wheel is open. This is the only way to change ammo on a pad. Every gun on the weapon page shows its loaded type and count under its icon.
+
+### Pins
+
+Clicking the right stick, or pressing Triangle, while the wheel is open pins or unpins the highlighted item's type. A pinned item always makes the cut while it is usable, and it shows a pushpin on its icon in the wheel and `PINNED` in the centre readout. Pins are saved at once and apply to every save.
+
+### Tools page
+
+Pressing L1 while the wheel is open flips to the tools page and back. The tools page lists, in order: medkits, bioelectric cells, charged items (rebreather, ballistic armor, thermoptic camo, tech goggles, hazmat suit), binoculars, flares and fire extinguishers.
+
+- **Food and drink** appear only while a body part is below full health and you carry no medkit.
+- **Lockpicks and multitools don't appear:** interacting with a lock or device draws them, and a keypad offers Bypass on its own screen.
+- **Keys, upgrade canisters, weapon mods, cigarettes and drugs never appear.**
+- **Confirming** cells, charged gear, food, drink or flares uses them where they are, as the inventory screen's Use does, and leaves your weapon in hand. Binoculars go in hand.
+- **A medkit quick-heals:** it uses one medkit on the most damaged body part, with ties going to the head, then torso, legs and arms.
+
+### Augmentation wheel
+
+The augmentation wheel (hold L1) shows only installed augmentations you can switch, packed in hotkey order and labelled with their F-keys. Releasing L1 on one toggles it; Circle closes it without a change.
+
+## Where the settings live
+
+With the Community Update, the game's ini files are in `Documents\Deus Ex\System\`. Edit them with the game closed.
+
+| File | Holds |
+| --- | --- |
+| `Deus Ex Community Update.ini` (the main ini, named after the launcher) | `[DeusEx.HUDObjectBelt]`, the stick settings, and the launcher's `[DXController.Haptics]` |
+| `DeusEx.ini` | `[DXController.ControllerGlyphs]` |
+| `User.ini` | The pad-speaker switch, volume and delay |
+
+`ControllerSettings` stores the stick settings in the main ini, where the launcher reads them. Only game code reads the glyph section, so it stays in `DeusEx.ini`.
+
+## Belt and wheel settings
+
+The settings live in `[DeusEx.HUDObjectBelt]` in the main ini (`Deus Ex Community Update.ini`):
+
+| Key | Default | Effect |
+| --- | --- | --- |
+| `bStockWheel` | `False` | `True` turns belt curation off. Pickups are then placed by `bStockBeltPlacement`; the tools page still works. |
+| `bStockBeltPlacement` | `False` | Only with `bStockWheel=True`. `False` places each pickup in a category slot: weapons in the first empty of 1–4, grenades in 5 or 6, the lockpick in 7, the multitool in 8, the medkit in 9, then the first empty of 5–9 for each, and other items only in 5–9. `True` restores the stock first-empty-slot placement. |
+| `bKeepEmptyWeapons` | `False` | With `bStockWheel=True`, `False` dims an empty gun on the belt and makes next/previous belt item skip it. `True` restores stock. |
+| `bSwitchOnEmpty` | `False` | `True` draws another weapon when the gun in hand runs dry (its loaded type is out and no matching type is left), once the last shot or dry reload finishes: the weapon you held before if it can fire, else the best pistol, long gun, then melee weapon. It never draws heavy weapons, grenades or throwing knives, and keeps the dry gun when nothing qualifies. Drawing a dry gun yourself doesn't trigger it. |
+| `bContextualTools` | `False` | `True` makes the interact button help with locks and devices; see [Contextual tools](#contextual-tools). |
+| `WheelTimeScale` | `0` | Game speed while a wheel is open. `0` means `0.25`; `1` turns the slowdown off. |
+| `AimSlowScale` | `0` | How fast the right stick turns while a ranged weapon's line of fire rests on a living hostile, as a fraction of normal. `0` means `0.6`; `1` turns the slowdown off. It only slows the stick and never pulls toward a target; the mouse is never slowed. |
+| `bNoPickupRepack` | `False` | `False` repacks the inventory grid when a pickup doesn't fit, takes the item if that made room, and puts every item back where it was if it didn't. `True` restores stock, which refuses the pickup. |
+| `bNoHapticSteps` | `False` | `True` turns the footstep cue off. Every other haptic setting belongs to the launcher; see [the haptics page's launcher settings](haptics.md#launcher-settings). |
+| `bHapticDetect` | `False` | `True` adds a pulse that quickens while a security camera that has seen you counts down to its alarm. Off by default because the stock game gives no such warning. |
+| `PinnedItems[0]`–`[15]` | empty | Pinned item types by class name, such as `DeusEx.WeaponGEPGun`. Pinning on the wheel writes them. |
+
+### Contextual tools
+
+With `bContextualTools=True`:
+
+- **A door or container whose key is on your nanokey ring** unlocks and opens.
+- **A pickable lock or a hackable device:** the first press draws a lockpick or multitool and says how many it needs and how many you have; a second press on the same target, with the tool in hand, uses them. Firing with the tool in hand also uses it, as stock.
+- **Your weapon comes back.** The weapon you held goes back in your hand once the lock opens or the device is hacked, the tools run out, or you look away for a second; drawing something else cancels that.
+- **Keypads** always open for typing, enter a code from your notes, and offer Bypass on Triangle, which says how many multitools the keypad takes and how many you have, then closes the screen and hacks it.
+
+## Ammo switching
+
+When the loaded ammo type runs out and you carry rounds of a type that behaves the same way, the weapon loads that type and reloads, with the game's "now loaded" message. It happens at the end of a magazine and on a dry trigger pull, with auto-reload on (`bAutoReload`, the stock default), and skips empty types without a message.
+
+| Weapon | Switches automatically | Never switches automatically |
+| --- | --- | --- |
+| Assault shotgun, sawed-off shotgun | shells and sabot, either way | |
+| Assault rifle | | into 20mm HE |
+| GEP gun | | between rockets and white phosphorus rockets |
+| Mini-crossbow | | between tranquilizer and regular darts, or into flare darts |
+
+Square on the weapon wheel, or the keyboard's change-ammo key, still loads any type by hand. The stock game switched only away from a weapon's secondary types, and into any of them, explosives included.
+
+## Known codes
+
+A keypad whose code appears in your notes, as a whole word, enters and checks it the moment it opens, through the same path a hacked keypad uses. A computer login fills in the first account whose user name and password both appear in your notes; you still press Login. Notes include datacubes, emails and conversations the game recorded.
+
+## Inventory arrange and rotation
+
+On the inventory screen, Square repacks the grid. Items are laid out first-fit from the top-left, weapons before other items and larger items first within each group. If that order can't fit everything, a plain largest-first order is tried. If neither fits, every item stays where it was and a message appears when you leave the screen. Arrange keeps each weapon's rotation.
+
+In move mode (Triangle), Square turns the held weapon a quarter turn when its footprint isn't square: the crowbar, sword, sawed-off shotgun, sniper rifle, LAW, Dragon's Tooth, GEP gun, flamethrower and plasma rifle. Circle restores both the original cell and the original orientation. The rotation survives saves and level changes.
+
+## Button prompts
+
+Button prompts follow `[DXController.ControllerGlyphs]` in `DeusEx.ini`. In game, Settings → Controller → Button Prompts (the bottom-bar button) edits all three keys and applies them immediately. All three are optional:
+
+| Key | Values | Default | Effect |
+| --- | --- | --- | --- |
+| `GlyphStyle` | `Auto`, `PlayStation`, `Xbox` | `Auto` | `Auto` uses PlayStation glyphs and names when the launcher reports a PS3, PS4 or PS5 pad, and Xbox for any other pad. It keeps the last answer while no pad is connected. |
+| `bTintPlayStationGlyphs` | `True`, `False` | `True` | Tints the white PlayStation glyphs to the text beside them. The Xbox glyphs keep their own colours. |
+| `bHUDPrompts` | `True`, `False` | `True` | `False` keeps the HUD's belt numbers and augmentation F-keys, and the training text, on their keyboard labels even with a pad connected. |
+
+The key-binding screen names gamepad keys in the configured style whether or not a pad is connected, and DXController's menu hints use it whenever they draw. The HUD's belt glyphs and hidden augmentation F-keys, and the rewritten training text, in the InfoLink display and the Conversations log, appear only while `bHUDPrompts` is on, a pad is connected and DXController is in gamepad mode.
+
+## Belt diagnostics
+
+Type `WhyBelt` in the console to list every carried item with where it is and why: its belt slot or tools-page entry, the reason it's hidden (no ammo, superseded, food while healthy), a full page, or that the wheels never offer its kind. The lines appear on screen and in the game log, `Documents\Deus Ex\System\Deus Ex Community Update.log`, tagged `WhyBelt`.

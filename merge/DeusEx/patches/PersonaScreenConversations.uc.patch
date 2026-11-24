@@ -1,0 +1,31 @@
+--- a/PersonaScreenConversations.uc
++++ b/PersonaScreenConversations.uc
+@@ -173,6 +173,10 @@
+ // DisplayHistory()
+ //
+ // Displays the history passed in in the Conversation History Window
++//
++// Swaps the training mission's keyboard and mouse instructions for pad
++// buttons while PadPrompts.Active() holds, as the InfoLink display does
++// when they are first spoken; the history keeps the original text.
+ // ----------------------------------------------------------------------
+ 
+ function DisplayHistory(ConHistory history)
+@@ -180,6 +184,8 @@
+ 	local ConHistoryEvent event;
+ 	local PersonaHeaderTextWindow txtName;
+ 	local PersonaNormalTextWindow txtSpeech;
++
++	class'PadPrompts'.static.Refresh(player);
+ 
+ 	// First clear out any existing windows in the tile window
+ 	conWindow.DestroyAllChildren();
+@@ -198,7 +204,7 @@
+ 		// Now create a window for the text
+ 		txtSpeech = PersonaNormalTextWindow(conWindow.NewChild(Class'PersonaNormalTextWindow'));
+ 		txtSpeech.SetTextMargins(10, 2);
+-		txtSpeech.SetText(event.speech);
++		txtSpeech.SetText(class'PadPrompts'.static.TrainingText(Self, event.speech));
+ 
+ 		// If there's another event, create an empty window for spacing
+ 		if (event.next != None)

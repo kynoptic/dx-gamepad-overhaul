@@ -13,7 +13,10 @@
 // D-pad up/down: moves focus to the next sensitive winButtons[i] slot,
 //                wrapping at edges.
 // D-pad L/R:     consumed, no-op (MenuUIMenuButtonWindow has no cycle).
-// X / Y / R-stick: consumed, no-op.
+// X / Y / R-stick: consumed, no-op, except on the in-game pause menu
+//                (controller merge): Y (Triangle) quick-saves and X
+//                (Square) quick-loads, through the game's own load
+//                confirmation, each closing the menu first.
 //
 // SetFocus on each focus update drives the vanilla yellow-text cue on
 // the focused MenuUIMenuButtonWindow (engine-focus-driven via
@@ -116,8 +119,39 @@ function bool HandleDPad(int dx, int dy)
     return true;            // no sensitive slot found — consume anyway
 }
 
+// The pause menu over a level in play, as opposed to the title screen or
+// the settings and difficulty menus, which share this controller.
+function bool IsInGamePauseMenu()
+{
+    local DeusExLevelInfo info;
+
+    if (MenuMain(screen) == None || DeusExBaseWindow(screen).player == None)
+        return false;
+    info = DeusExBaseWindow(screen).player.GetLevelInfo();
+    return (info != None && Caps(info.mapName) != "DX" && Caps(info.mapName) != "DXONLY");
+}
+
 function bool HandleActivate(byte button)
 {
+    local DeusExPlayer p;
+    local DeusExRootWindow root;
+
+    // Controller merge: quick save and load on the in-game pause menu
+    if ((button == 203 || button == 202) && IsInGamePauseMenu())
+    {
+        p = DeusExBaseWindow(screen).player;
+        root = DeusExRootWindow(screen.GetRootWindow());
+        if (p != None && root != None)
+        {
+            root.ClearWindowStack();
+            if (button == 203)
+                p.QuickSave();
+            else
+                p.QuickLoad();
+        }
+        return true;
+    }
+
     // A button — IK_Joy1 = 0xC8 = 200. EInputKey is not reachable from
     // Object scope, so compare against the literal byte value. See
     // CLAUDE.md "EInputKey is not in scope from controllers".
@@ -137,6 +171,11 @@ function bool HandleActivate(byte button)
 function BuildHints()
 {
     AddHint("a", "Select");
+    if (IsInGamePauseMenu())
+    {
+        AddHint("y", "Quick save");
+        AddHint("x", "Quick load");
+    }
     AddHint("b", "Back");
 }
 

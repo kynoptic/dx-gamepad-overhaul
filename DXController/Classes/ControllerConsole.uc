@@ -8,8 +8,18 @@
 //
 // Engine-routed via [Engine.Engine] Console=DXController.ControllerConsole
 // in DeusEx.ini.
+//
+// Controller merge: rebased from Console onto Revision Framework's
+// RFConsole. The launcher forces this class name as the console, so
+// inheriting keeps RFConsole's behavior; KeyEvent and PostRender, the
+// two functions both classes override, already call Super.
 //=============================================================================
-class ControllerConsole extends Console;
+class ControllerConsole extends RFConsole;
+
+// Controller merge: whether the last press of Triangle (Joy4) or R1 (Joy6)
+// was swapped for the other button (SwapPlayButton), so its release matches.
+var transient bool bTriangleSwapped;
+var transient bool bR1Swapped;
 
 // True if Key is one of the gamepad slots fed by the launcher's gamepad backend:
 // buttons IK_Joy1..16 (0xC8-0xD7), D-pad (0xF0-0xF3), and the stick /
@@ -68,6 +78,42 @@ event PostRender(Canvas C)
     }
 }
 
+// Controller merge: R1 and Triangle trade their actions in play and on the
+// weapon wheel. R1 opens the weapon wheel on a press and closes it on the
+// release, and a tap swaps to the previous weapon; Triangle leans while held and pins the
+// highlighted entry on the wheel, and L1 flips the wheel between weapons and
+// tools. Screens keep the stock buttons (keypad
+// Bypass and the inventory's move mode on Triangle, the next tab on R1), so a
+// press is swapped only while no UI screen owns the foreground; the pause
+// menu's quick-save is the Menuing state's and never comes here. A release
+// or repeat follows its press, so a screen opening or closing mid-press
+// can't leave a lean or a wheel hold stuck.
+function EInputKey SwapPlayButton(EInputKey Key, EInputAction Action, DeusExPlayer p)
+{
+    local ControllerRootWindow root;
+    local bool bSwap;
+
+    if (Action == IST_Press)
+    {
+        root = ControllerRootWindow(p.rootWindow);
+        bSwap = (root != None) && !root.IsAnyUIForeground();
+        if (Key == IK_Joy4)
+            bTriangleSwapped = bSwap;
+        else
+            bR1Swapped = bSwap;
+    }
+    else if (Key == IK_Joy4)
+        bSwap = bTriangleSwapped;
+    else
+        bSwap = bR1Swapped;
+
+    if (!bSwap)
+        return Key;
+    if (Key == IK_Joy4)
+        return IK_Joy6;
+    return IK_Joy4;
+}
+
 event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
 {
     local DeusExPlayer p;
@@ -77,6 +123,9 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
         p = DeusExPlayer(Viewport.Actor);
     if (p == None)
         return Super.KeyEvent(Key, Action, Delta);
+
+    if (Key == IK_Joy4 || Key == IK_Joy6)
+        Key = SwapPlayButton(Key, Action, p);
 
     // Notify root window so it can flip from CM_Mouse → CM_Gamepad —
     // but ONLY for genuine gamepad events. KeyEvent also carries mouse
@@ -145,6 +194,10 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
             // Same nav-controller intercept as IK_JoyZ above.
             if (root != None && root.activeNav != None
                 && root.activeNav.HandleTrigger(1, Delta))
+                return true;
+            // Controller merge: R2 confirms a latched weapon wheel, and
+            // stays swallowed until released so the confirm never fires
+            if (root != None && root.radial != None && root.radial.HandleConfirmTrigger(Delta))
                 return true;
             if (root != None && root.IsAnyUIForeground())
                 p.OnGamepadRightTrigger(0.0);
@@ -226,48 +279,119 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
             }
         }
     }
-    else if (Key == IK_Joy9)
+    else if (Key == IK_Joy1 || Key == IK_Joy2 || Key == IK_Joy3 || Key == IK_Joy4
+             || Key == IK_Joy9 || Key == IK_Joy10)
     {
+        // Controller merge: face buttons and stick clicks in play. These
+        // replace the launcher's Joy1-4/9/10 bindings, which it rewrites
+        // into User.ini on every start.
+        //   Cross     jump (the launcher binding), or confirm a latched wheel
+        //   Circle    crouch while held, or cancel a wheel
+        //   Square    interact with what you look at, else reload; in the
+        //             weapon wheel, step the highlighted gun's ammo
+        //   Triangle  press: open the weapon wheel; release equips the
+        //             highlighted entry, and a tap with nothing highlighted
+        //             draws the previous weapon
+        //   L3        flashlight (Light augmentation)
+        //   R3        nothing in play; in the wheel, pin or unpin
+        // In play and on the wheel, Joy4 is the physical R1 and Joy6 the
+        // physical Triangle (SwapPlayButton); "Triangle" below means Joy4.
+        // While a screen owns the foreground (keypad, terminal,
+        // conversation) every one of them falls through to the screen. A
+        // Circle release always ends the crouch, so a screen opening
+        // mid-press can't leave it stuck.
+        root = ControllerRootWindow(p.rootWindow);
+        if (Key == IK_Joy2 && Action == IST_Release)
+            p.OnGamepadCrouchRelease();
+        if (root == None || root.radial == None || root.IsAnyUIForeground())
+        {
+            if (root != None && root.radial != None && Key == IK_Joy4)
+                root.radial.CancelTriangleHold();
+            return Super.KeyEvent(Key, Action, Delta);
+        }
+
+        // Triangle release: equips the wheel's highlighted entry, or closes
+        // the wheel without a change; a tap with nothing highlighted swaps
+        // weapons (RadialMenuWindow.EndTriangleHold)
+        if (Key == IK_Joy4 && Action == IST_Release)
+        {
+            if (root.radial.EndTriangleHold())
+                p.SwitchToPreviousWeapon();
+            return true;
+        }
+
+        // Weapon or tools wheel latched open
+        if (root.radial.bOpen && root.radial.bLatched)
+        {
+            if (Action == IST_Press)
+            {
+                if (Key == IK_Joy1)
+                    root.radial.Close(true);
+                else if (Key == IK_Joy2 || Key == IK_Joy4)
+                    root.radial.Close(false);
+                else if (Key == IK_Joy3 && root.radial.mode == root.radial.WM_Weapon)
+                    root.radial.CycleHighlightedAmmo();
+                else if (Key == IK_Joy10)
+                    root.radial.TogglePinHighlighted();
+            }
+            return true;
+        }
+
+        // Augmentation wheel held on L1: Circle cancels; the other buttons
+        // keep their in-play actions
+        if (root.radial.bOpen && root.radial.mode == root.radial.WM_Aug
+            && Key == IK_Joy2 && Action == IST_Press)
+        {
+            root.radial.Close(false);
+            return true;
+        }
+
+        if (Key == IK_Joy1)
+            return Super.KeyEvent(Key, Action, Delta);
         if (Action == IST_Press)
         {
-            p.OnGamepadCrouchPress();
-            return true;
+            if (Key == IK_Joy2)
+                p.OnGamepadCrouchPress();
+            else if (Key == IK_Joy3)
+                p.InteractOrReload();
+            else if (Key == IK_Joy4)
+            {
+                if (!p.RestrictInput() && !root.radial.bOpen)
+                    root.radial.BeginTriangleHold();
+            }
+            else if (Key == IK_Joy9)
+                p.ToggleFlashlight();
         }
-        if (Action == IST_Release)
-        {
-            p.OnGamepadCrouchRelease();
-            return true;
-        }
+        return true;
     }
     else if (Key == IK_Joy5)
     {
+        // Controller merge: L1 holds the augmentation wheel, and
+        // bGamepadLBHeld
+        // tracks the hold.
+        root = ControllerRootWindow(p.rootWindow);
+        // With the R1 wheel latched open, L1 flips between the weapons and
+        // tools pages instead.
+        if (root != None && root.radial != None && root.radial.bOpen && root.radial.bLatched
+            && !root.IsAnyUIForeground())
+        {
+            if (Action == IST_Press)
+                root.radial.FlipPage();
+            return true;
+        }
         if (Action == IST_Press)
         {
-            // Block wheel-open while any UI screen owns the foreground
-            // (conversation, datacube, persona menu, etc.) — otherwise
-            // the wheel opens *behind* the UI and the synthesised
-            // release on close fires an unintended equip.
-            root = ControllerRootWindow(p.rootWindow);
-            if (!p.bGamepadLBHeld && !p.bGamepadRBHeld && !p.RestrictInput()
-                && root != None && !root.IsAnyUIForeground())
+            if (!p.bGamepadLBHeld && !p.RestrictInput() && root != None && root.radial != None
+                && !root.radial.bOpen && !root.IsAnyUIForeground())
             {
                 p.OnGamepadWeaponWheel(true);
-                if (root.radial != None)
-                    root.radial.Open(root.radial.WM_Weapon);
+                root.radial.CancelTriangleHold();
+                root.radial.Open(root.radial.WM_Aug);
                 return true;
             }
-            // A UI screen owns the foreground: LB is not the weapon
-            // wheel here — it belongs to the active nav controller
-            // (e.g. network-terminal LB/RB pane cycling, read in
-            // ControllerRootWindow.VirtualKeyPressed). Terminals are
-            // pushed bNoPause=True, so the console stays out of
-            // state Menuing and this class-scoped handler — not the
-            // Menuing override — is what runs; an unconditional
-            // return true would consume LB before the window system
-            // ever sees it. Fall through to Super.KeyEvent so it
-            // reaches VirtualKeyPressed, exactly as A (IK_Joy1) does.
-            // (Restricted input / a wheel already held still consume —
-            // no nav use there.)
+            // A UI screen owns the foreground: L1 belongs to its nav
+            // controller (terminal pane cycling). Fall through so it
+            // reaches VirtualKeyPressed, as Cross does.
             if (root != None && root.IsAnyUIForeground())
                 return Super.KeyEvent(Key, Action, Delta);
             return true;
@@ -276,16 +400,12 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
         {
             if (p.bGamepadLBHeld)
             {
-                root = ControllerRootWindow(p.rootWindow);
                 p.OnGamepadWeaponWheel(false);
-                if (root != None && root.radial != None)
+                if (root != None && root.radial != None && root.radial.bOpen
+                    && root.radial.mode == root.radial.WM_Aug)
                     root.radial.Close(true);
                 return true;
             }
-            // No weapon wheel was open (UI foreground gated it off).
-            // Mirror the press: pass the release through so press and
-            // release stay symmetric for the window system.
-            root = ControllerRootWindow(p.rootWindow);
             if (root != None && root.IsAnyUIForeground())
                 return Super.KeyEvent(Key, Action, Delta);
             return true;
@@ -293,21 +413,23 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
     }
     else if (Key == IK_Joy6)
     {
+        // Controller merge: Joy6 is a quick heal on a tap and lean while held
+        // (DeusExPlayer.OnGamepadAugWheel and PlayerInput), and pins or unpins the
+        // highlighted entry in the latched weapon wheel, whose page flip is L1. In play it arrives from
+        // the physical Triangle (SwapPlayButton); on a screen it is R1.
+        root = ControllerRootWindow(p.rootWindow);
         if (Action == IST_Press)
         {
-            // Same UI-foreground gate as Joy5 — see comment above.
-            root = ControllerRootWindow(p.rootWindow);
-            if (!p.bGamepadLBHeld && !p.bGamepadRBHeld && !p.RestrictInput()
-                && root != None && !root.IsAnyUIForeground())
+            if (root != None && root.radial != None && root.radial.bOpen && root.radial.bLatched)
             {
-                p.OnGamepadAugWheel(true);
-                if (root.radial != None)
-                    root.radial.Open(root.radial.WM_Aug);
+                root.radial.TogglePinHighlighted();   // L1 flips the page
                 return true;
             }
-            // UI foreground: RB belongs to the active nav controller,
-            // not the aug wheel — fall through. See the Joy5 press
-            // comment for the full rationale.
+            if (!p.bGamepadRBHeld && !p.RestrictInput() && root != None && !root.IsAnyUIForeground())
+            {
+                p.OnGamepadAugWheel(true);
+                return true;
+            }
             if (root != None && root.IsAnyUIForeground())
                 return Super.KeyEvent(Key, Action, Delta);
             return true;
@@ -316,16 +438,40 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
         {
             if (p.bGamepadRBHeld)
             {
-                root = ControllerRootWindow(p.rootWindow);
                 p.OnGamepadAugWheel(false);
-                if (root != None && root.radial != None)
-                    root.radial.Close(true);
                 return true;
             }
-            // No aug wheel was open — mirror the press, pass through.
-            root = ControllerRootWindow(p.rootWindow);
             if (root != None && root.IsAnyUIForeground())
                 return Super.KeyEvent(Key, Action, Delta);
+            return true;
+        }
+    }
+    else if (Key == IK_Joy16)
+    {
+        // Controller merge: the touchpad press quick-saves in play. A screen
+        // in front (menus, inventory, keypad) gets it as before, and an open
+        // wheel swallows it.
+        root = ControllerRootWindow(p.rootWindow);
+        if (root == None || root.IsAnyUIForeground())
+            return Super.KeyEvent(Key, Action, Delta);
+        if (Action == IST_Press && !p.RestrictInput() && (root.radial == None || !root.radial.bOpen))
+            p.QuickSave();
+        return true;
+    }
+    else if (Key == IK_UnknownF0 || Key == IK_UnknownF1 || Key == IK_UnknownF2 || Key == IK_UnknownF3)
+    {
+        // Controller merge: the D-pad (up, down, left, right; Console's
+        // stale EInputKey names them IK_UnknownF0-F3, see
+        // ControllerRootWindow). While the R1 wheel is latched open it steps
+        // the highlighted gun's ammo, right and down forward, up and left
+        // back, and never reaches its belt-slot bindings. On the tools page
+        // it does nothing.
+        root = ControllerRootWindow(p.rootWindow);
+        if (root != None && root.radial != None && root.radial.bOpen && root.radial.bLatched
+            && !root.IsAnyUIForeground())
+        {
+            if (Action == IST_Press && root.radial.mode == root.radial.WM_Weapon)
+                root.radial.CycleHighlightedAmmo(Key == IK_UnknownF0 || Key == IK_UnknownF2);
             return true;
         }
     }

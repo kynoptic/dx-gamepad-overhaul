@@ -1,0 +1,14 @@
+--- a/HUDActiveAug.uc
++++ b/HUDActiveAug.uc
+@@ -17,6 +17,11 @@
+ 
+ function DrawHotKey(GC gc)
+ {
++	// A pad player reaches augmentations through DXController's wheel, so
++	// the F-key label means nothing while PadPrompts.Active() holds.
++	if (class'PadPrompts'.static.Active(Self))
++		return;
++
+ 	gc.SetAlignments(HALIGN_Right, VALIGN_Top);
+ 	gc.SetFont(Font'FontTiny');
+ 	

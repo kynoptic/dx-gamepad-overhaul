@@ -1,0 +1,40 @@
+--- a/ComputerScreenLogin.uc
++++ b/ComputerScreenLogin.uc
+@@ -100,6 +100,37 @@
+ 	SetFocusWindow(editUserName);
+ 
+ 	SetLogo(Computers(compOwner).GetNodeTexture());
++
++	FillKnownLogin();
++}
++
++// ----------------------------------------------------------------------
++// FillKnownLogin()
++//
++// Controller merge: fills in the first account on this computer whose
++// user name and password both appear in the player's notes. The player
++// still presses Login.
++// ----------------------------------------------------------------------
++
++function FillKnownLogin()
++{
++	local Computers comp;
++	local int i;
++
++	comp = Computers(compOwner);
++	if ((comp == None) || (player == None))
++		return;
++
++	for (i=0; i<comp.NumUsers(); i++)
++	{
++		if (player.NotesMention(comp.GetUserName(i)) && player.NotesMention(comp.GetPassword(i)))
++		{
++			editUserName.SetText(comp.GetUserName(i));
++			editPassword.SetText(comp.GetPassword(i));
++			EnableButtons();
++			return;
++		}
++	}
+ }
+ 
+ // ----------------------------------------------------------------------

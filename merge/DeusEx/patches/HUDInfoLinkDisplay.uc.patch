@@ -1,0 +1,33 @@
+--- a/HUDInfoLinkDisplay.uc
++++ b/HUDInfoLinkDisplay.uc
+@@ -145,7 +145,7 @@
+ 
+ function DisplayText(String newText)
+ {
+-	winText.Print(newText, False);
++	winText.Print(PadText(newText), False);
+ }
+ 
+ // ----------------------------------------------------------------------
+@@ -154,7 +154,20 @@
+ 
+ function AppendText(String newText)
+ {
+-	winText.Print(NewText, False);
++	winText.Print(PadText(NewText), False);
++}
++
++// ----------------------------------------------------------------------
++// PadText()
++//
++// Swaps the training mission's keyboard and mouse instructions for pad
++// buttons while PadPrompts.Active() holds.
++// ----------------------------------------------------------------------
++
++function String PadText(String newText)
++{
++	class'PadPrompts'.static.Refresh(player);
++	return class'PadPrompts'.static.TrainingText(Self, newText);
+ }
+ 
+ // ----------------------------------------------------------------------

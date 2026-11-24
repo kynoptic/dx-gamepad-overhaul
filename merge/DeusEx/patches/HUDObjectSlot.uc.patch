@@ -1,0 +1,89 @@
+--- a/HUDObjectSlot.uc
++++ b/HUDObjectSlot.uc
+@@ -49,6 +49,7 @@
+ var int			slotIconY;
+ var int			slotNumberX;
+ var int			slotNumberY;
++var int			padGlyphSize;	// edge of the D-pad glyph that replaces the number
+ 
+ // Used by DrawWindow()
+ var int itemTextPosY;
+@@ -88,6 +89,9 @@
+ 	itemTextPosY = slotFillHeight - 8 + slotIconY;
+ 
+ 	StyleChanged();
++
++	// Tick refreshes PadPrompts for the D-pad glyphs
++	bTickEnabled = True;
+ }
+ 
+ // ----------------------------------------------------------------------
+@@ -195,6 +199,8 @@
+ 
+ event DrawWindow(GC gc)
+ {
++	local Texture glyph;
++
+ 	// First draw the background
+    DrawHUDBackground(gc);
+ 
+@@ -262,16 +268,46 @@
+       }
+    }
+ 	
+-	// Draw the Object Slot Number in upper-right corner
+-	gc.SetAlignments(HALIGN_Right, VALIGN_Center);
+-	gc.SetTextColor(colObjectNum);
+-	gc.DrawText(slotNumberX - 1, slotNumberY, 6, 7, objectNum);
++	// Draw the Object Slot Number in upper-right corner, or the D-pad
++	// direction bound to this slot while PadPrompts.Active() holds
++	glyph = None;
++	if ((objectNum >= 0) && (objectNum <= 9) && class'PadPrompts'.static.Active(Self))
++		glyph = class'PadPrompts'.default.beltGlyphs[objectNum];
++
++	if (glyph != None)
++	{
++		gc.SetStyle(DSTY_Masked);
++		gc.SetTileColor(class'PadPrompts'.static.GlyphColor(colObjectNum));
++		gc.DrawStretchedTexture(slotNumberX - 7, slotNumberY - 2, padGlyphSize, padGlyphSize,
++		                        0, 0, 64, 64, glyph);
++	}
++	else
++	{
++		gc.SetAlignments(HALIGN_Right, VALIGN_Center);
++		gc.SetTextColor(colObjectNum);
++		gc.DrawText(slotNumberX - 1, slotNumberY, 6, 7, objectNum);
++	}
++}
++
++// ----------------------------------------------------------------------
++// Tick()
++//
++// Keeps PadPrompts' belt bindings current outside DrawWindow.
++// ----------------------------------------------------------------------
++
++event Tick(float deltaSeconds)
++{
++	class'PadPrompts'.static.Refresh(player);
+ }
+ 
+ function DrawHUDIcon(GC gc)
+ {
+ 		gc.SetStyle(DSTY_Masked);
+-		gc.SetTileColorRGB(255, 255, 255);
++		// Controller merge: dim a gun with no ammo left
++		if (class'HUDObjectBelt'.static.ShowsAsEmpty(item))
++			gc.SetTileColorRGB(64, 64, 64);
++		else
++			gc.SetTileColorRGB(255, 255, 255);
+ 		gc.DrawTexture(slotIconX, slotIconY, slotFillWidth, slotFillHeight, 0, 0, item.Icon);
+ }
+ 
+@@ -568,6 +604,7 @@
+      slotIconY=3
+      slotNumberX=38
+      slotNumberY=3
++     padGlyphSize=11
+      texBackground=Texture'DeusExUI.UserInterface.HUDObjectBeltBackground_Cell'
+      mpBorderTex=Texture'DeusExUI.UserInterface.HUDObjectBeltBackground_Divider'
+      texBorders(0)=Texture'DeusExUI.UserInterface.PersonaItemHighlight_TL'

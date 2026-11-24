@@ -1,0 +1,84 @@
+--- a/ConWindowActive.uc
++++ b/ConWindowActive.uc
+@@ -30,6 +30,18 @@
+ 
+ var EMoveModes moveMode;
+ 
++// === DXController additions: BEGIN ===
++// The four root.ShowCursor() calls in this class are gated on
++// root.IsGamepadCursorMode() — a DeusExRootWindow hook overridden by
++// ControllerRootWindow to report the live cursor mode — so the cursor
++// doesn't pop into view mid-conversation while the player is on the
++// gamepad. Queried at call time: an earlier stateful flag set from
++// ConversationNavController.Attach/Detach went stale because the
++// conversation window Hide/Show cycles mid-dialog, which transiently
++// detaches the nav controller; AddButton firing in that gap re-showed
++// the cursor.
++// === DXController additions: END ===
++
+ // ----------------------------------------------------------------------
+ // InitWindow()
+ //
+@@ -42,7 +54,10 @@
+ 	
+ 	Super.InitWindow();
+ 
+-	root.ShowCursor(False);
++	root.GamepadNavLog("DXC-CONV-DIAG ConWindowActive.InitWindow fired class=" $ string(Self.Class));  // DXController diagnostic
++
++	if (!root.IsGamepadCursorMode())               // DXController gate
++		root.ShowCursor(False);
+ 
+ 	// Modify lower window
+ 	lowerConWindow.SetBackgroundStyle(DSTY_Normal);
+@@ -79,7 +94,8 @@
+ event DestroyWindow()
+ {
+ 	// Turn the cursor back on
+-	root.ShowCursor(True);
++	if (!root.IsGamepadCursorMode())               // DXController gate
++		root.ShowCursor(True);
+ }
+ 
+ // ----------------------------------------------------------------------
+@@ -322,9 +338,10 @@
+ 
+ function AddButton( ConChoiceWindow newButton )
+ {
+-	// Turn the cursor on so the user can use the cursor to 
++	// Turn the cursor on so the user can use the cursor to
+ 	// select a choice.
+-	root.ShowCursor(True);
++	if (!root.IsGamepadCursorMode())               // DXController gate
++		root.ShowCursor(True);
+ 
+ 	// Add to our button array
+ 	conChoices[numChoices++] = newButton;
+@@ -382,7 +399,8 @@
+ 		if (conChoices[buttonIndex] == buttonPressed)
+ 		{
+ 			// Turn the cursor back off
+-			root.ShowCursor(False);
++			if (!root.IsGamepadCursorMode())           // DXController gate
++				root.ShowCursor(False);
+ 			conPlay.PlayChoice( ConChoice(conChoices[buttonIndex].GetUserObject()) );
+ 
+ 			// Clear the screen
+@@ -571,6 +589,17 @@
+ 				if (numChoices > 8)
+ 					KeyboardButtonActivated(8);
+ 				break;
++
++			// DXController: bubble all other keys (notably gamepad slots
++			// IK_Joy1..16 / IK_JoyPov*) up to root so
++			// ControllerRootWindow.VirtualKeyPressed can route them to
++			// ConversationNavController. Mirrors the persona/menu screen
++			// pattern (PersonaScreenBaseWindow.uc:110-117 and
++			// MenuUIScreenWindow.uc:204-205). Recognised-key behaviour
++			// above (Escape/Enter/Space, Up/Down) unchanged.
++			default:
++				bHandled = False;
++				break;
+ 		}
+ 	}
+ 

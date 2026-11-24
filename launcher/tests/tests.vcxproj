@@ -82,6 +82,7 @@
     <ClCompile Include="FixAppNavTableTests.cpp" />
     <ClCompile Include="PadNavGraphTests.cpp" />
     <ClCompile Include="PadRepeatTests.cpp" />
+    <ClCompile Include="HapticsTests.cpp" />
     <ClCompile Include="..\src\FrameStats.cpp" />
     <ClCompile Include="..\src\FramePacing.cpp" />
     <ClCompile Include="..\src\CursorPolicy.cpp" />
@@ -95,6 +96,7 @@
     <ClCompile Include="..\src\PadActivity.cpp" />
     <ClCompile Include="..\src\PadNavGraph.cpp" />
     <ClCompile Include="..\src\PadRepeat.cpp" />
+    <ClCompile Include="..\src\Haptics.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="doctest.h" />
@@ -112,6 +114,7 @@
     <ClInclude Include="..\src\FixAppNavTable.h" />
     <ClInclude Include="..\src\PadNavGraph.h" />
     <ClInclude Include="..\src\PadRepeat.h" />
+    <ClInclude Include="..\src\Haptics.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

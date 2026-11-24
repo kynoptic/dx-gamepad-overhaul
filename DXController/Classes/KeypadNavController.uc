@@ -9,6 +9,11 @@
 //
 // D-pad wraps on both axes. A presses the focused key (vanilla
 // PressButton path: tone, append digit, validate on full length).
+// Controller merge: Triangle (Y, 203) is Bypass: close the window and
+// hack the keypad with a multitool (DeusExPlayer.KeypadBypass), when the
+// keypad can still be hacked and a multitool is carried. The hint shows
+// how many multitools it takes and how many are carried.
+//
 // B closes the window via root.PopWindow() — HUDKeypadWindow doesn't
 // handle Escape, so the root's Escape-synthesis path is a dead end;
 // AllowsMenuToggle=false sends B to HandleActivate instead.
@@ -78,6 +83,20 @@ function bool HandleActivate(byte button)
         return true;
     }
 
+    // Y (203): Bypass with a multitool (controller merge)
+    if (button == 203)
+    {
+        s = HUDKeypadWindow(screen);
+        if (s != None && CanBypass(s))
+        {
+            root = s.GetRootWindow();
+            if (root != None)
+                DeusExRootWindow(root).PopWindow();
+            s.player.KeypadBypass(s.keypadOwner);
+        }
+        return true;
+    }
+
     // A (200): press focused key. Other buttons consumed.
     if (button != 200)
         return true;
@@ -87,6 +106,14 @@ function bool HandleActivate(byte button)
     return true;
 }
 
+// The keypad can still be hacked and a multitool is carried
+function bool CanBypass(HUDKeypadWindow s)
+{
+    return (s.player != None && s.keypadOwner != None && s.keypadOwner.bHackable
+            && s.keypadOwner.hackStrength > 0.0
+            && s.player.FindInventoryType(class'Multitool') != None);
+}
+
 function bool AllowsMenuToggle()
 {
     return false;
@@ -94,7 +121,18 @@ function bool AllowsMenuToggle()
 
 function BuildHints()
 {
+    local HUDKeypadWindow s;
+    local Inventory tool;
+
     AddHint("a", "Press");
+    s = HUDKeypadWindow(screen);
+    if (s != None && CanBypass(s))
+    {
+        tool = s.player.FindInventoryType(class'Multitool');
+        AddHint("y", "Bypass: needs "
+            $ string(s.player.ToolsNeeded(s.keypadOwner.hackStrength, class'SkillTech'))
+            $ " multitools, you have " $ string(DeusExPickup(tool).NumCopies));
+    }
     AddHint("b", "Cancel");
 }
 

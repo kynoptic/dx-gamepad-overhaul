@@ -1,0 +1,72 @@
+--- a/TranscendedMenuSettings.uc
++++ b/TranscendedMenuSettings.uc
+@@ -3,6 +3,43 @@
+ //=============================================================================
+ 
+ class TranscendedMenuSettings extends MenuUIMenuWindow;
++
++// ----------------------------------------------------------------------
++// InitWindow
++//
++// Controller merge: Transcended's main menu opens this class, not
++// MenuSettings, so DXController's Controller and Autosave buttons
++// (DXController's MenuSettings.InitWindow) are ported here, after
++// Transcended Options.
++//
++// `ButtonNames` is `var localized`, and the [TranscendedMenuSettings]
++// section of DeusEx.int still lists slot 7 as "Previous Menu", which
++// overrides defaultproperties at load. Rewrite the moved slots before
++// Super.InitWindow runs CreateMenuButtons.
++//
++// The DXController screen classes are loaded with DynamicLoadObject so
++// DeusEx.u carries no compile-time dependency on DXController.u.
++// ----------------------------------------------------------------------
++
++event InitWindow()
++{
++	local Class controllerScreenClass;
++	local Class autoSaveScreenClass;
++
++	ButtonNames[7] = "Controller";
++	ButtonNames[8] = "Autosave";
++	ButtonNames[9] = "Previous Menu";
++
++	controllerScreenClass = Class(DynamicLoadObject("DXController.MenuScreenController", Class'Class', True));
++	if (controllerScreenClass != None)
++		buttonDefaults[7].invoke = controllerScreenClass;
++
++	autoSaveScreenClass = Class(DynamicLoadObject("DXController.MenuScreenAutoSave", Class'Class', True));
++	if (autoSaveScreenClass != None)
++		buttonDefaults[8].invoke = autoSaveScreenClass;
++
++	Super.InitWindow();
++}
+ 
+ // ----------------------------------------------------------------------
+ // ----------------------------------------------------------------------
+@@ -16,7 +53,9 @@
+      ButtonNames(4)="Colors"
+      ButtonNames(5)="Sound"
+      ButtonNames(6)="Transcended Options"
+-     ButtonNames(7)="Previous Menu"
++     ButtonNames(7)="Controller"
++     ButtonNames(8)="Autosave"
++     ButtonNames(9)="Previous Menu"
+      buttonXPos=7
+      buttonWidth=282
+      buttonDefaults(0)=(Y=13,Action=MA_MenuScreen,invoke=Class'DeusEx.MenuScreenCustomizeKeys')
+@@ -26,10 +65,12 @@
+      buttonDefaults(4)=(Y=157,Action=MA_MenuScreen,invoke=Class'DeusEx.MenuScreenAdjustColors')
+      buttonDefaults(5)=(Y=193,Action=MA_MenuScreen,invoke=Class'DeusEx.MenuScreenSound')
+      buttonDefaults(6)=(Y=229,Action=MA_MenuScreen,invoke=Class'DeusEx.MenuTranscendedOptions')
+-     buttonDefaults(7)=(Y=302,Action=MA_Previous)
++     buttonDefaults(7)=(Y=265,Action=MA_MenuScreen)
++     buttonDefaults(8)=(Y=301,Action=MA_MenuScreen)
++     buttonDefaults(9)=(Y=337,Action=MA_Previous)
+      Title="Settings"
+      ClientWidth=294
+-     ClientHeight=335
++     ClientHeight=380
+      clientTextures(0)=Texture'TranscendedUI.UserInterface.TranscendedMenuOptionsBackground_1'
+      clientTextures(1)=Texture'TranscendedUI.UserInterface.TranscendedMenuOptionsBackground_2'
+      clientTextures(2)=Texture'TranscendedUI.UserInterface.TranscendedMenuOptionsBackground_3'

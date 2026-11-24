@@ -1,0 +1,17 @@
+--- a/HUDKeypadWindow.uc
++++ b/HUDKeypadWindow.uc
+@@ -78,6 +78,14 @@
+ 
+ function InitData()
+ {
++	// Controller merge: a code already in the player's notes is entered
++	// and checked on the first frame, through the same path a hacked
++	// keypad uses (Tick, bInstantSuccess). RF's RFHUDKeypadWindow keeps
++	// both InitData and the stock Tick.
++	if (!bInstantSuccess && (keypadOwner != None) && (player != None) &&
++	    player.NotesMention(keypadOwner.validCode))
++		bInstantSuccess = True;
++
+ 	GenerateKeypadDisplay();
+ 
+ 	winText.SetTextColor(colHeaderText);

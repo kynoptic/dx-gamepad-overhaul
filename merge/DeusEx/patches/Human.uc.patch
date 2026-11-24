@@ -1,0 +1,34 @@
+--- a/Human.uc
++++ b/Human.uc
+@@ -122,6 +122,16 @@
+ {
+ 	local float newhumanAnimRate;
+ 
++	// === DXController additions: BEGIN ===
++	// Walk anim assumed authored at ~half run pace; tune GamepadWalkAnimSpeedFraction
++	// (declared on DeusExPlayer) if foot-slide is visible at full-cadence walk.
++	if (GamepadStickMag > 0.0)
++	{
++		humanAnimRate = Default.humanAnimRate * (CurrentSpeedFraction() / GamepadWalkAnimSpeedFraction);
++		humanAnimRate = FClamp(humanAnimRate, 0.25, 2.0);
++	}
++	// === DXController additions: END ===
++
+ 	newhumanAnimRate = humanAnimRate;
+ 
+ 	// UnPhysic.cpp walk speed changed by proportion 0.7/0.3 (2.33), but that looks too goofy (fast as hell), so we'll try something a little slower
+@@ -179,6 +189,14 @@
+ 
+ function PlayRunning()
+ {
++	// === DXController additions: BEGIN ===
++	if (GamepadStickMag > 0.0)
++	{
++		humanAnimRate = Default.humanAnimRate * CurrentSpeedFraction();
++		humanAnimRate = FClamp(humanAnimRate, 0.50, 2.0);
++	}
++	// === DXController additions: END ===
++
+ //	ClientMessage("PlayRunning()");
+ 	if (IsFiring())
+ 	{

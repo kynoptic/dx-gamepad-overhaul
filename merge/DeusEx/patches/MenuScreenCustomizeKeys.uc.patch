@@ -1,0 +1,48 @@
+--- a/MenuScreenCustomizeKeys.uc
++++ b/MenuScreenCustomizeKeys.uc
+@@ -45,6 +45,9 @@
+ 	Pending = 0;
+ 	Selection = -1;
+ 	bWaitingForInput = False;
++
++	// Gamepad keys show as PlayStation or Xbox buttons, per glyph style
++	class'PadPrompts'.static.Refresh(player, True);
+ 	BuildKeyBindings();
+ 
+ 	CreateKeyList();
+@@ -299,6 +302,11 @@
+ function String GetKeyFromDisplayName(String displayName)
+ {
+ 	local int keyIndex;
++	local String padKey;
++
++	padKey = class'PadPrompts'.static.KeyFromLabel(displayName);
++	if (padKey != "")
++		return padKey;
+ 
+ 	for(keyIndex=0; keyIndex<arrayCount(keyDisplayNames); keyIndex++)
+ 	{
+@@ -319,6 +327,11 @@
+ function String GetKeyDisplayName(EInputKey inputKey)
+ {
+ 	local int keyIndex;
++	local String padLabel;
++
++	padLabel = class'PadPrompts'.static.KeyLabel(mid(string(GetEnum(enum'EInputKey',inputKey)),3));
++	if (padLabel != "")
++		return padLabel;
+ 
+ 	for(keyIndex=0; keyIndex<arrayCount(keyDisplayNames); keyIndex++)
+ 	{
+@@ -339,6 +352,11 @@
+ function String GetKeyDisplayNameFromKeyName(string keyName)
+ {
+ 	local int keyIndex;
++	local String padLabel;
++
++	padLabel = class'PadPrompts'.static.KeyLabel(keyName);
++	if (padLabel != "")
++		return padLabel;
+ 
+ 	for(keyIndex=0; keyIndex<arrayCount(keyDisplayNames); keyIndex++)
+ 	{

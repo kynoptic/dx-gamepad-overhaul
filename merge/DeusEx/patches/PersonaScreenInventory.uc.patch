@@ -1,0 +1,69 @@
+--- a/PersonaScreenInventory.uc
++++ b/PersonaScreenInventory.uc
+@@ -292,20 +292,9 @@
+ 			// If the item has a large icon, use it.  Otherwise just use the 
+ 			// smaller icon that's also shared by the object belt 
+ 
+-			if ( anItem.largeIcon != None )
+-			{
+-				newButton.SetIcon(anItem.largeIcon);
+-				newButton.SetIconSize(anItem.largeIconWidth, anItem.largeIconHeight);
+-			}
+-			else
+-			{
+-				newButton.SetIcon(anItem.icon);
+-				newButton.SetIconSize(smallInvWidth, smallInvHeight);
+-			}
+-
+-			newButton.SetSize(
+-				(invButtonWidth  * anItem.invSlotsX) + 1, 
+-				(invButtonHeight * anItem.invSlotsY) + 1);
++			// Controller merge: icon and size come from SetItemButtonShape,
++			// which knows rotated weapons
++			SetItemButtonShape(newButton, anItem);
+ 
+ 			// Okeydokey, update the player's inventory grid with this item.
+ 			player.SetInvSlots(anItem, 1);
+@@ -331,6 +320,42 @@
+ 
+ 		anItem = anItem.Inventory;
+ 	}	
++}
++
++// ----------------------------------------------------------------------
++// SetItemButtonShape()
++//
++// Controller merge: sets a grid button's icon and size from its item. A
++// rotated weapon uses its rotated icon, whose art is the large icon's
++// height by width; without that texture it falls back to the normal one.
++// ----------------------------------------------------------------------
++
++function SetItemButtonShape(PersonaInventoryItemButton itemButton, Inventory anItem)
++{
++	local Texture rotIcon;
++
++	if (DeusExWeapon(anItem) != None)
++		rotIcon = DeusExWeapon(anItem).RotatedInvIcon();
++
++	if ( rotIcon != None )
++	{
++		itemButton.SetIcon(rotIcon);
++		itemButton.SetIconSize(anItem.largeIconHeight, anItem.largeIconWidth);
++	}
++	else if ( anItem.largeIcon != None )
++	{
++		itemButton.SetIcon(anItem.largeIcon);
++		itemButton.SetIconSize(anItem.largeIconWidth, anItem.largeIconHeight);
++	}
++	else
++	{
++		itemButton.SetIcon(anItem.icon);
++		itemButton.SetIconSize(smallInvWidth, smallInvHeight);
++	}
++
++	itemButton.SetSize(
++		(invButtonWidth  * anItem.invSlotsX) + 1, 
++		(invButtonHeight * anItem.invSlotsY) + 1);
+ }
+ 
+ // ----------------------------------------------------------------------

@@ -1,0 +1,384 @@
+--- a/DeusExWeapon.uc
++++ b/DeusExWeapon.uc
+@@ -223,6 +223,11 @@
+ // If frobbed set this, if set allow it to be picked up even when refused.
+ var bool bItemRefusalOverride;
+ 
++// Controller merge: True while the weapon lies rotated a quarter turn in
++// the inventory grid. invSlotsX/Y don't travel, so TravelPostAccept
++// reapplies the swap after a level change.
++var travel bool bInvRotated;
++
+ //
+ // network replication
+ //
+@@ -278,10 +283,44 @@
+ // ---------------------------------------------------------------------
+ function PlayLockSound()
+ {
+-   Owner.PlaySound(LockedSound, SLOT_None);
+-}
+-
+-//
++   if (!class'PadSound'.static.Play(Owner, LockedSound))		// Controller merge: on the pad's speaker when it has one
++      Owner.PlaySound(LockedSound, SLOT_None);
++}
++
++//
++// Controller merge: inventory rotation. Only weapons with a non-square
++// footprint rotate; a rotated weapon swaps its footprint and draws the
++// clockwise-rotated icon DXController imports as InvRot_<class>.
++//
++function bool CanRotateInInventory()
++{
++	return (default.invSlotsX != default.invSlotsY);
++}
++
++function SetInvRotated(bool bRotated)
++{
++	bInvRotated = bRotated && CanRotateInInventory();
++	if (bInvRotated)
++	{
++		invSlotsX = default.invSlotsY;
++		invSlotsY = default.invSlotsX;
++	}
++	else
++	{
++		invSlotsX = default.invSlotsX;
++		invSlotsY = default.invSlotsY;
++	}
++}
++
++// The rotated inventory icon, or None when the weapon isn't rotated or
++// the texture is missing. Its art is largeIconHeight x largeIconWidth.
++function Texture RotatedInvIcon()
++{
++	if (!bInvRotated)
++		return None;
++	return Texture(DynamicLoadObject("DXController.InvRot_" $ string(Class.Name), class'Texture', True));
++}
++
+ // install the correct projectile info if needed
+ //
+ function TravelPostAccept()
+@@ -289,6 +328,9 @@
+ 	local int i;
+ 
+ 	Super.TravelPostAccept();
++
++	// Controller merge: restore the inventory rotation's footprint
++	SetInvRotated(bInvRotated);
+ 
+ 	// make sure the AmmoName matches the currently loaded AmmoType
+ 	if (AmmoType != None)
+@@ -903,6 +945,98 @@
+ 		if (LoadAmmo(i))
+ 			break;
+ 	} until (last == i);
++}
++
++// Controller merge: automatic ammo switching. When the loaded type runs
++// out, load the next type after it that the player carries rounds for,
++// but only a type that behaves like the empty one (AutoAmmoKind). The
++// player can still pick any type by hand with the change-ammo control.
++// Empty types are skipped silently, unlike CycleAmmo's out-of messages.
++//
++// Two types match when they share a kind. Explosive types (20mm HE, both
++// rocket types) and flare darts have none, so they are never loaded
++// automatically; tranquilizer and regular darts differ, so lethal and
++// non-lethal never swap.
++function name AutoAmmoKind(class<Ammo> ammoClass)
++{
++	if (ammoClass == None)
++		return '';
++	switch (ammoClass.Name)
++	{
++		case 'Ammo20mm':
++		case 'AmmoRocket':
++		case 'AmmoRocketWP':
++		case 'AmmoDartFlare':
++			return '';
++		case 'AmmoShell':
++		case 'AmmoSabot':
++			return 'ShotgunShell';
++		case 'AmmoDartPoison':
++			return 'TranqDart';
++	}
++	return ammoClass.Name;
++}
++
++function bool IsSafeAutoAmmo(int i)
++{
++	local name kind;
++
++	if ((AmmoNames[i] == None) || (AmmoNames[i] == AmmoName) || (AmmoAvailable(i) <= 0))
++		return False;
++	kind = AutoAmmoKind(AmmoNames[i]);
++	return ((kind != '') && (kind == AutoAmmoKind(AmmoName)));
++}
++
++function bool HasSafeStockedAmmo()
++{
++	local int i;
++
++	for (i=0; i<ArrayCount(AmmoNames); i++)
++		if (IsSafeAutoAmmo(i))
++			return True;
++	return False;
++}
++
++function bool SwitchToSafeAmmo()
++{
++	local int i, cur, n;
++
++	cur = 0;
++	for (i=0; i<ArrayCount(AmmoNames); i++)
++		if (AmmoNames[i] == AmmoName)
++			cur = i;
++
++	for (n=1; n<ArrayCount(AmmoNames); n++)
++	{
++		i = (cur + n) % ArrayCount(AmmoNames);
++		if (IsSafeAutoAmmo(i))
++			return LoadAmmo(i);
++	}
++	return False;
++}
++
++// Controller merge: True when the loaded type is out and no type the
++// weapon could switch to automatically has rounds, so firing only clicks.
++// Weapons that don't reload (melee, grenades) are never dry. A gun can be
++// dry with unsafe types still carried, such as 20mm HE: it stays on the
++// belt for a manual switch, but switch-on-empty treats it as empty.
++function bool IsDryInHand()
++{
++	if (ReloadCount == 0)
++		return False;
++	if ((AmmoType != None) && (AmmoType.AmmoAmount > 0))
++		return False;
++	return !HasSafeStockedAmmo();
++}
++
++// Controller merge: True when any weapon mod has been applied, so the
++// curated belt never treats this weapon as superseded.
++function bool HasWeaponMods()
++{
++	return ((ModBaseAccuracy != 0.0) || (ModReloadCount != 0.0) || (ModAccurateRange != 0.0) ||
++	        (ModReloadTime != 0.0) || (ModRecoilStrength != 0.0) ||
++	        (bHasScope && !default.bHasScope) || (bHasLaser && !default.bHasLaser) ||
++	        (bHasSilencer && !default.bHasSilencer));
+ }
+ 
+ simulated function bool CanReload()
+@@ -1369,7 +1503,8 @@
+                beepspeed = FClamp((LockTime - LockTimer) / Default.LockTime, 0.2, 1.0);
+                if (SoundTimer > beepspeed)
+                {
+-                  Owner.PlaySound(TrackingSound, SLOT_None);
++                  if (!class'PadSound'.static.Play(Owner, TrackingSound))		// Controller merge
++                     Owner.PlaySound(TrackingSound, SLOT_None);
+                   SoundTimer = 0;
+                }
+                break;
+@@ -1699,7 +1834,8 @@
+ simulated function SawedOffCockSound()
+ {
+ 	if ((AmmoType.AmmoAmount >= 0) && (WeaponSawedOffShotgun(Self) != None))
+-		Owner.PlaySound(SelectSound, SLOT_None,,, 1024);
++		if (!class'PadSound'.static.Play(Owner, SelectSound))		// Controller merge
++			Owner.PlaySound(SelectSound, SLOT_None,,, 1024);
+ }
+ 
+ //
+@@ -2017,12 +2153,20 @@
+ 		{
+ 			if ( Owner.IsA('DeusExPlayer') && DeusExPlayer(Owner).bAutoReload )
+ 			{
+-				if ( MustReload() && CanReload() )
++				// Controller merge: dry fire with the loaded type empty loads a matching stocked type
++				if ((AmmoType != None) && (AmmoType.AmmoAmount <= 0) && HasSafeStockedAmmo())
+ 				{
+ 					bClientReadyToFire = False;
+ 					bInProcess = False;
+-					if ((AmmoType.AmmoAmount == 0) && (AmmoName != AmmoNames[0]))
+-						CycleAmmo();
++					SwitchToSafeAmmo();
++				}
++				else if ( MustReload() && CanReload() )
++				{
++					bClientReadyToFire = False;
++					bInProcess = False;
++					// Controller merge: out of the loaded type, primary or not: load a matching stocked one
++					if (AmmoType.AmmoAmount == 0)
++						SwitchToSafeAmmo();
+ 
+ 					ReloadAmmo();
+ 				}
+@@ -2034,12 +2178,20 @@
+ 	{
+ 		if ( Owner.IsA('DeusExPlayer') && DeusExPlayer(Owner).bAutoReload )
+ 		{
+-			if ( MustReload() && CanReload() )
++			// Controller merge: dry fire with the loaded type empty loads a matching stocked type
++			if ((AmmoType != None) && (AmmoType.AmmoAmount <= 0) && HasSafeStockedAmmo())
+ 			{
+ 				bClientReadyToFire = False;
+ 				bInProcess = False;
+-				if ((AmmoType.AmmoAmount == 0) && (AmmoName != AmmoNames[0]))
+-					CycleAmmo();
++				SwitchToSafeAmmo();
++			}
++			else if ( MustReload() && CanReload() )
++			{
++				bClientReadyToFire = False;
++				bInProcess = False;
++				// Controller merge: out of the loaded type, primary or not: load a matching stocked one
++				if (AmmoType.AmmoAmount == 0)
++					SwitchToSafeAmmo();
+ 				ReloadAmmo();
+ 			}
+ 		}
+@@ -2082,7 +2234,8 @@
+ 			{
+ 				Pawn(Owner).ClientMessage(msgNotWorking);
+ 				if (!bHandToHand)
+-					PlaySimSound( Misc1Sound, SLOT_None, sndVolume, 1024 );		// play dry fire sound
++					if (!class'PadSound'.static.Play(Owner, Misc1Sound, sndVolume))		// Controller merge
++						PlaySimSound( Misc1Sound, SLOT_None, sndVolume, 1024 );		// play dry fire sound
+ 			}
+ 			GotoState('Idle');
+ 			return;
+@@ -2100,7 +2253,9 @@
+ 		if ( Owner.IsA('PlayerPawn') )
+ 			PlayerPawn(Owner).PlayFiring();
+ 		PlaySelectiveFiring();
+-		PlayFiringSound();
++		if (!(bInstantHit && class'PadSound'.static.Play(Owner, FireSound, TransientSoundVolume)))		// Controller merge
++			PlayFiringSound();
++		class'PadHaptics'.static.Swing(Self);		// Controller merge
+ 		
+ 		// Transcended - Moved to HandToHandAttack to only happen if the grenade correctly spawns
+ 		if (( Level.NetMode != NM_Standalone ) && !bListenClient )
+@@ -2119,6 +2274,8 @@
+ 			bFiring = True;
+ 			bReadyToFire = False;
+ 			GotoState('NormalFire');
++			// Controller merge: before the view shake below, which this cue stands for
++			class'PadHaptics'.static.Shot(Self);
+ 			if (( Level.NetMode == NM_Standalone ) || ( Owner.IsA('DeusExPlayer') && DeusExPlayer(Owner).PlayerIsListenClient()) )
+ 			{
+ 				//G-Flex: lower standing timer a bit per shot (or burst)
+@@ -2143,10 +2300,18 @@
+ 				CheckVisibility();
+ 		}
+ 		else
++		{
++			if (!class'PadSound'.static.Play(Owner, Misc1Sound, sndVolume))		// Controller merge
++				PlaySimSound( Misc1Sound, SLOT_None, sndVolume, 1024 );		// play dry fire sound
++			class'PadHaptics'.static.DryFire(Self);		// Controller merge
++		}
++	}
++	else
++	{
++		if (!class'PadSound'.static.Play(Owner, Misc1Sound, sndVolume))		// Controller merge
+ 			PlaySimSound( Misc1Sound, SLOT_None, sndVolume, 1024 );		// play dry fire sound
+-	}
+-	else
+-		PlaySimSound( Misc1Sound, SLOT_None, sndVolume, 1024 );		// play dry fire sound
++		class'PadHaptics'.static.DryFire(Self);		// Controller merge
++	}
+ 
+ 	// Update ammo count on object belt
+ 	if (DeusExPlayer(Owner) != None)
+@@ -2170,6 +2335,20 @@
+ {
+ 	// let's not zero the ammo count anymore - you must always reload
+ //	ClipCount = 0;		
++}
++
++// Controller merge: the engine's PlaySelect plays SelectSound as the weapon
++// comes up (a LAM's arming beep, a pistol's slide). When the pad's speaker
++// takes it, the engine runs with no sound and everything else as before.
++simulated function PlaySelect()
++{
++	local Sound snd;
++
++	snd = SelectSound;
++	if ((snd != None) && class'PadSound'.static.Play(Owner, snd))
++		SelectSound = None;
++	Super.PlaySelect();
++	SelectSound = snd;
+ }
+ 
+ simulated function PlaySelectiveFiring()
+@@ -2471,6 +2650,7 @@
+ 			ProjectileFire(ProjectileClass, ProjectileSpeed, bWarnTarget);
+ 
+ 		ClipCount++;
++		class'PadHaptics'.static.Bullet(Self);		// Controller merge
+ 	}
+ 	else
+ 		GotoState('FinishFire');
+@@ -2947,6 +3127,8 @@
+ 
+ 	if (Other != None)
+ 	{
++		class'PadHaptics'.static.MeleeHit(Self);		// Controller merge
++
+ 		// AugCombat increases our damage if hand to hand
+ 		mult = 1.0;
+ 		if (bHandToHand && (DeusExPlayer(Owner) != None))
+@@ -3040,8 +3222,9 @@
+ 			SimClipCount = 0;
+ 			bClientReadyToFire = False;
+ 			bInProcess = False;
+-			if ((AmmoType.AmmoAmount == 0) && (AmmoName != AmmoNames[0]))
+-				CycleAmmo();
++			// Controller merge: out of the loaded type, primary or not: load a matching stocked one
++			if (AmmoType.AmmoAmount == 0)
++				SwitchToSafeAmmo();
+ 			ReloadAmmo();
+ 		}
+ 	}
+@@ -3893,8 +4076,9 @@
+ 				{
+ 					// auto switch ammo if we're out of ammo and
+ 					// we're not using the primary ammo
+-					if ((AmmoType.AmmoAmount == 0) && (AmmoName != AmmoNames[0]))
+-						CycleAmmo();
++					// Controller merge: out of the loaded type, primary or not: load a matching stocked one
++					if (AmmoType.AmmoAmount == 0)
++						SwitchToSafeAmmo();
+ 					ReloadAmmo();
+ 				}
+ 				else
+@@ -4056,13 +4240,15 @@
+ 			if (bWasZoomed)
+ 				ScopeOff();
+ 
+-			Owner.PlaySound(CockingSound, SLOT_None,,, 1024);		// CockingSound is reloadbegin
++			if (!class'PadSound'.static.Play(Owner, CockingSound))		// Controller merge
++				Owner.PlaySound(CockingSound, SLOT_None,,, 1024);		// CockingSound is reloadbegin
+ 			PlayAnim('ReloadBegin');
+ 			NotifyOwner(True);
+ 			FinishAnim();
+ 			LoopAnim('Reload');
+ 			Sleep(GetReloadTime());
+-			Owner.PlaySound(AltFireSound, SLOT_None,,, 1024);		// AltFireSound is reloadend
++			if (!class'PadSound'.static.Play(Owner, AltFireSound))		// Controller merge
++				Owner.PlaySound(AltFireSound, SLOT_None,,, 1024);		// AltFireSound is reloadend
+ 			PlayAnim('ReloadEnd');
+ 			FinishAnim();
+ 			NotifyOwner(False);
+@@ -4134,8 +4320,9 @@
+ 				{
+ 					bClientReadyToFire = False;
+ 					bInProcess = False;
+-					if ((AmmoType.AmmoAmount == 0) && (AmmoName != AmmoNames[0]))
+-						CycleAmmo();
++					// Controller merge: out of the loaded type, primary or not: load a matching stocked one
++					if (AmmoType.AmmoAmount == 0)
++						SwitchToSafeAmmo();
+ 					ReloadAmmo();
+ 					GotoState('SimQuickFinish');
+ 				}

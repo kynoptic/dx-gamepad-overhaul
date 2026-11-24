@@ -1,0 +1,55 @@
+# One hook manager for the repository. After cloning:
+#   pre-commit install --hook-type pre-commit --hook-type commit-msg --hook-type pre-push
+#   npm install        (only needed to lint Markdown)
+repos:
+  - repo: local
+    hooks:
+      - id: check-public-staged
+        name: No private files in the commit
+        language: system
+        entry: py -X utf8 tools/check_public.py --staged
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+      - id: check-public-push
+        name: No private files in the push
+        language: system
+        entry: py -X utf8 tools/check_public.py --push
+        pass_filenames: false
+        always_run: true
+        stages: [pre-push]
+      - id: commit-body-format
+        name: Commit body bullet format
+        language: script
+        entry: build-tools/quality-checks/check-commit-body.sh
+        stages: [commit-msg]
+      - id: markdownlint
+        name: Markdown lint
+        language: system
+        entry: npx markdownlint-cli2
+        files: \.md$
+        pass_filenames: false
+        stages: [pre-commit]
+
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: v4.5.0
+    hooks:
+      - id: conventional-pre-commit
+        stages: [commit-msg]
+        args: [feat, fix, docs, style, refactor, test, chore, perf, ci, build, revert]
+
+  # Whitespace fixes stay off upstream's files and off patches, whose context
+  # lines must keep their trailing whitespace to apply.
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        files: &ours ^(docs/(?!dxcontroller\.md)|tools/|merge/[^/]+\.py$|merge/tools/|build-tools/|\.github/ISSUE_TEMPLATE/|README\.md$|AGENTS\.md$|THIRD-PARTY-NOTICES\.md$)
+        stages: [pre-commit]
+      - id: end-of-file-fixer
+        files: *ours
+        stages: [pre-commit]
+      - id: check-yaml
+        stages: [pre-commit]
+      - id: check-json
+        stages: [pre-commit]

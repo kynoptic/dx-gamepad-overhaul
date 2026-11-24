@@ -1,0 +1,1360 @@
+--- a/DeusExPlayer.uc
++++ b/DeusExPlayer.uc
+@@ -357,6 +357,45 @@
+ // For closing comptuers if the server quits
+ var Computers ActiveComputer;
+ 
++// === DXController additions: BEGIN ===
++// NOT travel-marked — UE1 doesn't support `var travel class<X>`; see
++// CLAUDE.md "UnrealScript quirks" and stock DeusExWeapon.uc:283.
++var Class<PersonaScreenBaseWindow> LastPersonaScreen;
++var bool bGamepadLeftTriggerHeld, bGamepadRightTriggerHeld;
++var bool bGamepadLBHeld;
++var bool bGamepadRBHeld;
++const GamepadTriggerThreshold = 0.3;
++// Controller merge: Level.TimeSeconds when Triangle went down. Held this long it
++// leans; let go sooner, it was a tap, which quick-heals.
++var float GamepadLeanPressTime;
++const GamepadLeanHoldSeconds = 0.25;
++
++// L-stick deflection state — latched on every IK_JoyX/IK_JoyY axis event
++// by ControllerConsole, read each tick by ProcessMove / HandleWalking.
++var float GamepadStickX, GamepadStickY;     // raw -1000..1000 from the shim
++var float GamepadStickMag;                  // derived 0..1 magnitude
++
++// Throttle for the in-game debug ClientMessage stream.
++var float GamepadDebugLastMsgTime;
++
++// Sub-unit view-rotation remainders carried across frames by the
++// UpdateRotation override (see "Downstream of the shim" in
++// development.md). Always < 1 rotation unit in magnitude.
++var float ViewPitchCarry, ViewYawCarry;
++
++// Stock-computed WaterSpeed cached in PlayerSwimming.BeginState so we
++// can re-scale it each tick from current deflection instead of locking
++// to the value at water entry.
++var float BaseWaterSpeed;
++
++// Calibration constants (see spec §6). No ini surface — opinionated defaults.
++const GamepadWalkRunThreshold       = 0.60;
++const GamepadWalkRunThresholdHyst   = 0.05;
++const GamepadMinScaledSpeed         = 30;
++const GamepadWalkAnimSpeedFraction  = 0.50;
++const bGamepadMovementDebug         = False;
++// === DXController additions: END ===
++
+ // native Functions
+ native(1099) final function string GetDeusExVersion();
+ native(2100) final function ConBindEvents();
+@@ -581,6 +620,19 @@
+ {
+ 	local DeusExWeapon ourWeapon;
+ 	
++	// === DXController additions: BEGIN ===
++	// Travel is now scheduled: on the next engine Tick, DeusEx's Browse
++	// destroys and hard-deletes the player's Augmentation/Skill actors
++	// (PruneTravelActors → CleanupDestroyed) before the loading-screen
++	// paint draws this window tree one last time. The engine's
++	// destroyed-actor ref-nulling only covers refs held in level actors,
++	// never windows — give the root window a chance to drop window-held
++	// actor refs first. See development.md "Mission travel hard-deletes
++	// the player's aug/skill actors".
++	if (DeusExRootWindow(rootWindow) != None)
++		DeusExRootWindow(rootWindow).PreTravelNotify();
++	// === DXController additions: END ===
++
+ 	// Set a flag designating that we're traveling,
+ 	// so MissionScript can check and not call FirstFrame() for this map.
+ 	
+@@ -2753,7 +2805,11 @@
+ 	volume *= RunSilentValue;
+ 
+ 	if ( Level.NetMode == NM_Standalone )
++	{
+ 		PlaySound(stepSound, SLOT_Interact, volume, , range, pitch);
++		// Controller merge: volume was halved above, so twice it is 0..1
++		class'PadHaptics'.static.Step(Self, volume * 2.0);
++	}
+ 	else	// special case for multiplayer
+ 	{
+ 		if ( !bIsWalking )
+@@ -3011,6 +3067,7 @@
+ 
+ 	//Note - physics changes type to PHYS_Walking by default for landed pawns
+ 	PlayLanded(Velocity.Z);
++	class'PadHaptics'.static.Land(Self, Velocity.Z);		// Controller merge
+ 	if (Velocity.Z < -1.4 * JumpZ)
+ 	{
+ 		MakeNoise(-0.5 * Velocity.Z/(FMax(JumpZ, 150.0)));
+@@ -3144,8 +3201,14 @@
+ {
+ 	if (!IsLeaning() && !bIsCrouching && (Physics != PHYS_Swimming) && !IsInState('Dying'))
+ 		PlayAnim('Reload', 1.0 / reloadTime, 0.1);
+-}
+-function DoneReloading(DeusExWeapon weapon);
++	class'PadHaptics'.static.Feel(Self, "reload_out", 1.0);		// Controller merge
++}
++
++// Controller merge: the pad cue for a finished reload
++function DoneReloading(DeusExWeapon weapon)
++{
++	class'PadHaptics'.static.Feel(Self, "reload_in", 1.0);
++}
+ 
+ // ----------------------------------------------------------------------
+ // HealPlayer()
+@@ -3332,6 +3395,22 @@
+ 
+ 		lastbDuck = bDuck;
+ 	}
++
++	// === DXController additions: BEGIN ===
++	// When the gamepad L-stick is active, override the stock keyboard-
++	// derived bIsWalking with a threshold-on-deflection rule. Hysteresis
++	// (0.05) prevents chatter at the seam. The keyboard path (bAlwaysRun,
++	// bToggleWalk) above is unchanged when the stick is centered.
++	if (GamepadStickMag > 0.0)
++	{
++		if (bIsWalking)
++			bIsWalking = GamepadStickMag < GamepadWalkRunThreshold;
++		else
++			bIsWalking = GamepadStickMag < (GamepadWalkRunThreshold - GamepadWalkRunThresholdHyst);
++	}
++
++	LogGamepadMovementState();
++	// === DXController additions: END ===
+ }
+ 
+ // ----------------------------------------------------------------------
+@@ -3777,6 +3856,10 @@
+ 			newSpeed *= 0.65;
+ 
+ 		GroundSpeed = FMax(newSpeed, 100);
++
++		// === DXController additions: BEGIN ===
++		GroundSpeed = ApplyGamepadSpeedScale(GroundSpeed);
++		// === DXController additions: END ===
+ 
+ 		// if we are moving or crouching, we can't lean
+ 		// uncomment below line to disallow leaning during crouch
+@@ -4044,6 +4127,10 @@
+ 	{
+ 		local vector loc;
+ 
++		// === DXController additions: BEGIN ===
++		WaterSpeed = ApplyGamepadSpeedScale(BaseWaterSpeed);
++		// === DXController additions: END ===
++
+         //DEUS_EX AMSD Additional updates
+         //Because of replication delay, aug icons end up being a step behind generally.  So refresh them
+         //every freaking tick.  
+@@ -4136,6 +4223,14 @@
+ 		}
+ 		else
+ 			WaterSpeed = Default.WaterSpeed * mult;
++
++		// === DXController additions: BEGIN ===
++		// Cache the stock-computed WaterSpeed for per-tick scaling in
++		// state PlayerSwimming { event PlayerTick }. BeginState fires once
++		// at water entry — scaling here would lock swim speed to the
++		// deflection held at splashdown.
++		BaseWaterSpeed = WaterSpeed;
++		// === DXController additions: END ===
+ 
+ 		Super.BeginState();
+ 	}
+@@ -4873,6 +4968,10 @@
+ 					}
+ 				}
+ 			}
++			// Controller merge: the right tool for a lock or device
++			if (TryContextualFrob())
++				return;
++
+ 			// otherwise, just frob it
+ 			DoFrob(Self, None);
+ 		}
+@@ -5022,7 +5121,8 @@
+ 	
+ 	if (bSlotSearchNeeded && bCanPickup)
+ 	{
+-		if (FindInventorySlot(Inventory(FrobTarget), bSearchOnly) == False)
++		// Controller merge: repack the grid before giving up on room
++		if (FindSlotOrRepack(Inventory(FrobTarget), bSearchOnly) == False)
+ 		{
+ 			ClientMessage(Sprintf(InventoryFull, Inventory(FrobTarget).itemName, Inventory(FrobTarget).invSlotsX, Inventory(FrobTarget).invSlotsY));
+ 			bCanPickup = False;
+@@ -5598,6 +5698,668 @@
+ }
+ 
+ // ----------------------------------------------------------------------
++// TryContextualFrob()
++//
++// Controller merge: with [DeusEx.HUDObjectBelt] bContextualTools on, the
++// interact button helps with what the player looks at:
++// - a locked door or container whose key is on the nanokey ring unlocks
++//   and opens;
++// - a pickable lock or a hackable device other than a keypad goes
++//   through ArmOrUseTool: the first press draws a lockpick or multitool
++//   and says how many it needs, a second press on the same target uses
++//   them;
++// - a keypad always opens as stock, so a code can be typed or entered
++//   from the notes (HUDKeypadWindow).
++// Returns True when it handled the frob. Anything else frobs as stock.
++// ----------------------------------------------------------------------
++
++function bool TryContextualFrob()
++{
++	local DeusExRootWindow root;
++	local DeusExMover M;
++	local HackableDevices H;
++
++	if (!class'HUDObjectBelt'.default.bContextualTools || (Level.NetMode != NM_Standalone))
++		return False;
++	root = DeusExRootWindow(rootWindow);
++	if ((root == None) || (root.hud == None) || (root.hud.belt == None))
++		return False;
++
++	M = DeusExMover(FrobTarget);
++	if (M != None)
++	{
++		if (!M.bLocked || M.bPicking || (M.KeyNum != 0) || (M.PrevKeyNum != 0))
++			return False;
++		if ((M.KeyIDNeeded != '') && (KeyRing != None) && KeyRing.HasKey(M.KeyIDNeeded) && (M.lockStrength > 0.0))
++		{
++			DoFrob(Self, KeyRing);
++			if ((FrobTarget == M) && !M.bLocked)
++				DoFrob(Self, None);
++			return True;
++		}
++		if (M.bPickable)
++			return ArmOrUseTool(root.hud.belt, class'Lockpick', M, M.lockStrength,
++			                    class'SkillLockpicking', "lockpicks");
++		return False;
++	}
++
++	H = HackableDevices(FrobTarget);
++	if ((H != None) && (Keypad(H) == None) && H.bHackable && (H.hackStrength > 0.0) && !H.bHacking)
++		return ArmOrUseTool(root.hud.belt, class'Multitool', H, H.hackStrength,
++		                    class'SkillTech', "multitools");
++	return False;
++}
++
++// First press on a target draws the tool and reports the count; a second
++// press on the same target, with the tool in hand, spends it. Firing
++// with the tool in hand still uses it at once, as stock.
++function bool ArmOrUseTool(HUDObjectBelt belt, class<Inventory> toolClass, Actor target,
++                           float strength, class<Skill> skillClass, string toolsName)
++{
++	local Inventory tool;
++	local int needed, have;
++
++	tool = FindInventoryType(toolClass);
++	needed = ToolsNeeded(strength, skillClass);
++	if (tool == None)
++	{
++		ClientMessage("Needs " $ needed $ " " $ toolsName $ "; you have none");
++		return True;
++	}
++	have = DeusExPickup(tool).NumCopies;
++
++	if ((belt.armedToolTarget == target) && (inHand == tool) && !bInHandTransition)
++	{
++		belt.armedToolTarget = None;
++		DoFrob(Self, tool);
++		return True;
++	}
++
++	if ((inHand != tool) && (inHandPending != tool))
++	{
++		belt.NoteToolReturn(Self, target);
++		PutInHand(tool);
++	}
++	belt.armedToolTarget = target;
++	ClientMessage("Needs " $ needed $ " " $ toolsName $ ", you have " $ have $ ". Interact again to use them.");
++	return True;
++}
++
++function LoadTranqForRole(HUDObjectBelt belt)
++{
++	local DeusExWeapon bow;
++
++	bow = belt.TranqCrossbow(Self);
++	if ((bow == None) || (belt.GetObjectFromBelt(3) != bow) || (bow.AmmoName == bow.AmmoNames[0]))
++		return;
++	if ((inHand == bow) && !bInHandTransition)
++		bow.LoadAmmo(0);
++	else
++		belt.QueueAmmoLoad(Self, bow, 0);
++}
++
++// ----------------------------------------------------------------------
++// KeypadBypass()
++//
++// Controller merge: the keypad screen's Bypass (KeypadNavController,
++// Triangle). The screen has already closed; draw a multitool and hack the
++// keypad once it is in hand, then put the previous weapon back. Returns
++// False, doing nothing, without a multitool or with nothing left to hack.
++// ----------------------------------------------------------------------
++
++function bool KeypadBypass(Keypad pad)
++{
++	local DeusExRootWindow root;
++	local Inventory tool;
++
++	root = DeusExRootWindow(rootWindow);
++	tool = FindInventoryType(class'Multitool');
++	if ((pad == None) || (tool == None) || !pad.bHackable || (pad.hackStrength <= 0.0) ||
++	    (root == None) || (root.hud == None) || (root.hud.belt == None))
++		return False;
++	if ((inHand != tool) && (inHandPending != tool))
++		root.hud.belt.NoteToolReturn(Self, pad);
++	root.hud.belt.UseToolWhenDrawn(Self, tool, pad);
++	return True;
++}
++
++// ----------------------------------------------------------------------
++// SwitchToPreviousWeapon()
++//
++// Controller merge: an R1 tap in play. Draws the weapon held before the
++// current one, if the player still carries it.
++// ----------------------------------------------------------------------
++
++function SwitchToPreviousWeapon()
++{
++	local DeusExRootWindow root;
++	local Inventory prev;
++
++	if (RestrictInput() || (CarriedDecoration != None))
++		return;
++	root = DeusExRootWindow(rootWindow);
++	if ((root == None) || (root.hud == None) || (root.hud.belt == None))
++		return;
++	prev = root.hud.belt.lastUsedWeapon;
++	if ((prev != None) && (prev.Owner == Self) && (prev != inHand) && (prev != inHandPending))
++		PutInHand(prev);
++}
++
++// ----------------------------------------------------------------------
++// ToggleFlashlight()
++//
++// Controller merge: L3 in play. Switches the Light augmentation, Deus
++// Ex's flashlight, on or off, with the same energy use as switching it
++// from the augmentation wheel. Does nothing without it installed.
++// ----------------------------------------------------------------------
++
++function ToggleFlashlight()
++{
++	local Augmentation aug;
++
++	if (RestrictInput() || (AugmentationSystem == None))
++		return;
++	for (aug = AugmentationSystem.FirstAug; aug != None; aug = aug.next)
++	{
++		if (aug.IsA('AugLight') && aug.bHasIt)
++		{
++			if (aug.IsActive())
++				aug.Deactivate();
++			else
++				aug.Activate();
++			return;
++		}
++	}
++}
++
++// ----------------------------------------------------------------------
++// InteractOrReload()
++//
++// Controller merge: Square in play. Interacts when the player looks at
++// something usable, as the interact button did; otherwise reloads. While
++// the player carries a body or a crate it always goes to ParseRightClick,
++// the only path that puts one down (PutInHand refuses with a body in
++// hand, so the wheel's Holster can't).
++// ----------------------------------------------------------------------
++
++function InteractOrReload()
++{
++	if (((FrobTarget != None) && !FrobTarget.bDeleteMe) || (CarriedDecoration != None) ||
++	    ((inHand != None) && inHand.IsA('POVCorpse')))
++		ParseRightClick();
++	else
++		ReloadWeapon();
++}
++
++// ----------------------------------------------------------------------
++// FrobPrompt()
++//
++// Controller merge: what the interact button does to target right now,
++// for the prompt FrobDisplayWindow draws under the target's box. Mirrors
++// ParseRightClick and TryContextualFrob. bButton comes back False when
++// the text only explains why pressing does nothing useful, so no button
++// glyph is drawn beside it. Returns "" for no prompt.
++// ----------------------------------------------------------------------
++
++function string FrobPrompt(Actor target, out byte bButton)
++{
++	local DeusExRootWindow root;
++	local DeusExMover M;
++	local HackableDevices H;
++	local Decoration D;
++	local bool bTools;
++
++	bButton = 1;
++	if ((target == None) || target.bDeleteMe)
++		return "";
++	root = DeusExRootWindow(rootWindow);
++	bTools = class'HUDObjectBelt'.default.bContextualTools && (Level.NetMode == NM_Standalone) &&
++	         (root != None) && (root.hud != None) && (root.hud.belt != None);
++
++	M = DeusExMover(target);
++	if (M != None)
++	{
++		if (!M.bFrobbable)
++			return "";
++		if (!M.bLocked)
++		{
++			if (M.KeyNum == 0)
++				return "Open";
++			return "Close";
++		}
++		if (!bTools || M.bPicking)
++			return "";
++		if ((M.KeyIDNeeded != '') && (KeyRing != None) && KeyRing.HasKey(M.KeyIDNeeded) && (M.lockStrength > 0.0))
++			return "Unlock with key";
++		if (M.bPickable)
++			return ToolPrompt(root.hud.belt, class'Lockpick', M, M.lockStrength,
++			                  class'SkillLockpicking', "Pick lock", "lockpicks", bButton);
++		return "";
++	}
++
++	H = HackableDevices(target);
++	if (H != None)
++	{
++		if (Keypad(H) != None)
++		{
++			if (NotesMention(Keypad(H).validCode))
++				return "Enter known code";
++			return "Enter code";
++		}
++		if (bTools && H.bHackable && (H.hackStrength > 0.0) && !H.bHacking)
++			return ToolPrompt(root.hud.belt, class'Multitool', H, H.hackStrength,
++			                  class'SkillTech', "Bypass", "multitools", bButton);
++		return "";
++	}
++
++	if (target.IsA('NanoKey') || target.IsA('Inventory'))
++		return "Take";
++	if (target.IsA('DeusExCarcass'))
++	{
++		// DeusExCarcass.Frob: a body with nothing left on it is lifted,
++		// with empty hands only, and never an animal's
++		if (DeusExCarcass(target).Inventory != None)
++			return "Search";
++		if (DeusExCarcass(target).bAnimalCarcass)
++			return "";
++		if (inHand != None)
++		{
++			bButton = 0;
++			return "Holster to carry";
++		}
++		return "Carry";
++	}
++	if (target.IsA('ScriptedPawn'))
++	{
++		if (ScriptedPawn(target).GetPawnAllianceType(Self) == ALLIANCE_Hostile)
++			return "";
++		return "Talk";
++	}
++	D = Decoration(target);
++	if (D != None)
++	{
++		if (D.IsA('InformationDevices'))
++			return "Read";
++		if (D.bPushable)
++		{
++			if (!CanBeLifted(D))
++				return "";
++			if (inHand != None)
++			{
++				bButton = 0;
++				return "Holster to lift";
++			}
++			return "Lift";
++		}
++		return "Use";
++	}
++	return "";
++}
++
++// The prompt for a lock or device that takes lockpicks or multitools:
++// the two-press flow of ArmOrUseTool, with the count needed and held.
++function string ToolPrompt(HUDObjectBelt belt, class<Inventory> toolClass, Actor target,
++                           float strength, class<Skill> skillClass, string verb, string toolsName,
++                           out byte bButton)
++{
++	local Inventory tool;
++	local int needed, have;
++
++	tool = FindInventoryType(toolClass);
++	needed = ToolsNeeded(strength, skillClass);
++	if (tool == None)
++	{
++		bButton = 0;
++		return "Needs " $ needed $ " " $ toolsName $ ", you have none";
++	}
++	have = DeusExPickup(tool).NumCopies;
++	if ((belt.armedToolTarget == target) && (inHand == tool))
++		return "Use " $ toolsName $ ": needs " $ needed $ ", you have " $ have;
++	return verb $ ": needs " $ needed $ ", you have " $ have;
++}
++
++// ----------------------------------------------------------------------
++// FindSlotOrRepack()
++//
++// Controller merge: HandleItemPickup's room check. When item doesn't fit
++// as the grid stands, repacks the grid (ArrangeInventory) and tries
++// again; if it still doesn't fit, every item goes back where it was.
++// HandleItemPickup only searches, and its caller places the item, so a
++// repack that makes room is left in place.
++// ----------------------------------------------------------------------
++
++function bool FindSlotOrRepack(Inventory item, bool bSearchOnly)
++{
++	local Inventory inv;
++	local Inventory items[64];
++	local int origX[64], origY[64];
++	local int n, i;
++
++	if (FindInventorySlot(item, bSearchOnly))
++		return True;
++	if (class'HUDObjectBelt'.default.bNoPickupRepack || (Level.NetMode != NM_Standalone) || (item == None))
++		return False;
++
++	for (inv=Inventory; (inv != None) && (n < ArrayCount(items)); inv=inv.Inventory)
++	{
++		if (inv.bDisplayableInv && (inv.invPosX != -1) && (inv.invPosY != -1))
++		{
++			items[n] = inv;
++			origX[n] = inv.invPosX;
++			origY[n] = inv.invPosY;
++			n++;
++		}
++	}
++	if ((n == 0) || !ArrangeInventory())
++		return False;
++	if (FindInventorySlot(item, bSearchOnly))
++	{
++		ClientMessage("Rearranged your inventory to fit the " $ item.itemName);
++		return True;
++	}
++
++	ClearInventorySlots();
++	for (i=0; i<n; i++)
++	{
++		items[i].invPosX = -1;
++		items[i].invPosY = -1;
++	}
++	for (i=0; i<n; i++)
++		PlaceItemInSlot(items[i], origX[i], origY[i]);
++	return False;
++}
++
++// ----------------------------------------------------------------------
++// AimSlowScale()
++//
++// Controller merge: the turn-speed multiplier for this frame's look
++// input. Below 1 while the stick aims a ranged weapon whose line of fire
++// rests on a hostile, so the crosshair lingers on the target; it never
++// pulls toward one. HUDObjectBelt.AimSlowScale sets the strength: 0
++// (unset) means 0.6, and 1 or more is off. Mouse movement is never
++// slowed.
++// ----------------------------------------------------------------------
++
++function float AimSlowScale()
++{
++	local DeusExWeapon w;
++	local Actor hit;
++	local Vector start, end, hitLoc, hitNormal;
++	local float scale, range;
++
++	scale = class'HUDObjectBelt'.default.AimSlowScale;
++	if (scale <= 0.0)
++		scale = 0.6;
++	if (scale >= 1.0)
++		return 1.0;
++	if ((aMouseX != 0) || (aMouseY != 0) || ((aTurn == 0) && (aLookUp == 0)))
++		return 1.0;
++	w = DeusExWeapon(Weapon);
++	if ((w == None) || w.bHandToHand || (Level.NetMode != NM_Standalone))
++		return 1.0;
++
++	range = FClamp(w.MaxRange, 256.0, 4096.0);
++	start = Location;
++	start.Z += BaseEyeHeight;
++	end = start + Vector(ViewRotation) * range;
++	hit = Trace(hitLoc, hitNormal, end, start, True);
++	if ((ScriptedPawn(hit) != None) && (ScriptedPawn(hit).Health > 0) &&
++	    (ScriptedPawn(hit).GetPawnAllianceType(Self) == ALLIANCE_Hostile))
++		return scale;
++	return 1.0;
++}
++
++// Tools a lock or device takes at the player's skill: each lockpick or
++// multitool removes the skill's level value from the strength (see
++// DeusExMover.Frob and HackableDevices.Frob), so strength / value,
++// rounded up.
++function int ToolsNeeded(float strength, class<Skill> skillClass)
++{
++	local float per;
++	local int n;
++
++	per = 0.1;
++	if (SkillSystem != None)
++		per = SkillSystem.GetSkillLevelValue(skillClass);
++	if (per <= 0.0)
++		return 0;
++	n = int(strength / per);
++	if (float(n) * per < strength - 0.001)
++		n++;
++	return Max(n, 1);
++}
++
++// ----------------------------------------------------------------------
++// NotesMention()
++//
++// Controller merge: True when any of the player's notes contains text as
++// a whole word, ignoring case: a code or login read in a datacube, email
++// or conversation. "0451" matches in "the code is 0451." but not inside
++// "10451". Empty text never matches.
++// ----------------------------------------------------------------------
++
++function bool NotesMention(string text)
++{
++	local DeusExNote note;
++	local string hay, needle, before, after;
++	local int pos, start;
++
++	if (text == "")
++		return False;
++	needle = Caps(text);
++
++	for (note=FirstNote; note != None; note=note.next)
++	{
++		hay = Caps(note.text);
++		start = 0;
++		while (start < Len(hay))
++		{
++			pos = InStr(Mid(hay, start), needle);
++			if (pos == -1)
++				break;
++			pos += start;
++			before = "";
++			after = "";
++			if (pos > 0)
++				before = Mid(hay, pos - 1, 1);
++			if (pos + Len(needle) < Len(hay))
++				after = Mid(hay, pos + Len(needle), 1);
++			if (!IsWordChar(before) && !IsWordChar(after))
++				return True;
++			start = pos + 1;
++		}
++	}
++	return False;
++}
++
++function bool IsWordChar(string c)
++{
++	local int a;
++
++	if (c == "")
++		return False;
++	a = Asc(c);
++	return (((a >= 48) && (a <= 57)) || ((a >= 65) && (a <= 90)) || ((a >= 97) && (a <= 122)));
++}
++
++// ----------------------------------------------------------------------
++// QuickHeal()
++//
++// Controller merge: uses one medkit on the most damaged body part, by
++// the same rule as healing one part on the health screen: the medkit's
++// skill-adjusted heal amount, capped at the part's maximum. Ties go to
++// the head, then torso, legs and arms. Returns False, using nothing,
++// when there is no medkit or no damage.
++// ----------------------------------------------------------------------
++
++function bool QuickHeal()
++{
++	local MedKit kit;
++	local int i, best, bestMissing, missing, points, healed;
++	local int partHealth[6], partMax[6];
++	local string partName;
++
++	kit = MedKit(FindInventoryType(class'MedKit'));
++	if (kit == None)
++		return False;
++
++	partHealth[0] = HealthHead;		partMax[0] = default.HealthHead;
++	partHealth[1] = HealthTorso;	partMax[1] = default.HealthTorso;
++	partHealth[2] = HealthLegRight;	partMax[2] = default.HealthLegRight;
++	partHealth[3] = HealthLegLeft;	partMax[3] = default.HealthLegLeft;
++	partHealth[4] = HealthArmRight;	partMax[4] = default.HealthArmRight;
++	partHealth[5] = HealthArmLeft;	partMax[5] = default.HealthArmLeft;
++
++	best = -1;
++	bestMissing = 0;
++	for (i=0; i<6; i++)
++	{
++		missing = partMax[i] - partHealth[i];
++		if (missing > bestMissing)
++		{
++			best = i;
++			bestMissing = missing;
++		}
++	}
++	if (best == -1)
++		return False;
++
++	points = CalculateSkillHealAmount(kit.healAmount);
++	healed = Min(points, bestMissing);
++	switch (best)
++	{
++		case 0: HealthHead += healed;		partName = "head";		break;
++		case 1: HealthTorso += healed;		partName = "torso";		break;
++		case 2: HealthLegRight += healed;	partName = "right leg";	break;
++		case 3: HealthLegLeft += healed;	partName = "left leg";	break;
++		case 4: HealthArmRight += healed;	partName = "right arm";	break;
++		case 5: HealthArmLeft += healed;	partName = "left arm";	break;
++	}
++	GenerateTotalHealth();
++	kit.UseOnce();
++	ClientMessage("Quick heal: " $ partName $ " +" $ healed);
++	return True;
++}
++
++// ----------------------------------------------------------------------
++// WhyBelt()
++//
++// Controller merge: console command. Lists every carried item and why it
++// is or isn't on the curated belt or the tools page (HUDObjectBelt's
++// ExplainBelt); the lines also go to the log.
++// ----------------------------------------------------------------------
++
++exec function WhyBelt()
++{
++	local DeusExRootWindow root;
++
++	root = DeusExRootWindow(rootWindow);
++	if ((root != None) && (root.hud != None) && (root.hud.belt != None))
++		root.hud.belt.ExplainBelt(Self);
++}
++
++// ----------------------------------------------------------------------
++// ArrangeInventory()
++//
++// Controller merge: repacks the inventory grid. Every placed item is laid
++// out again first-fit, scanning rows top to bottom and columns left to
++// right: first weapons before other items, each group largest first and
++// tallest first, so the grid reads in groups; if that order leaves an
++// item without room, again in plain largest-first order. If neither
++// order fits everything, every item goes back where it was and the
++// function returns False. Rotation is kept as it is.
++//
++// IsEmptyItemSlot re-marks every item's cells from its invPos while the
++// inventory screen isn't dragging, so each pass first takes every item
++// off the grid (invPos -1) and places them one by one.
++// ----------------------------------------------------------------------
++
++function bool ArrangeInventory()
++{
++	local Inventory inv, tItem;
++	local Inventory items[64];
++	local int origX[64], origY[64], keys[64];
++	local int n, i, j, best, tKey, tX, tY, row, col, pass;
++	local bool bPlaced, bAllPlaced;
++
++	for (inv=Inventory; (inv != None) && (n < ArrayCount(items)); inv=inv.Inventory)
++	{
++		if (inv.bDisplayableInv && (inv.invPosX != -1) && (inv.invPosY != -1))
++		{
++			items[n] = inv;
++			origX[n] = inv.invPosX;
++			origY[n] = inv.invPosY;
++			n++;
++		}
++	}
++	if (n == 0)
++		return True;
++
++	for (pass=0; pass<2; pass++)
++	{
++		// pass 0 groups weapons first; pass 1 is plain largest first
++		for (i=0; i<n; i++)
++		{
++			keys[i] = (100 - items[i].invSlotsX * items[i].invSlotsY) * 10 + (10 - items[i].invSlotsY);
++			if ((pass == 0) && !items[i].IsA('DeusExWeapon'))
++				keys[i] += 10000;
++		}
++
++		// stable selection sort by key, carrying the original positions
++		for (i=0; i<n; i++)
++		{
++			best = i;
++			for (j=i+1; j<n; j++)
++				if (keys[j] < keys[best])
++					best = j;
++			if (best != i)
++			{
++				tItem = items[best]; tKey = keys[best]; tX = origX[best]; tY = origY[best];
++				for (j=best; j>i; j--)
++				{
++					items[j] = items[j-1]; keys[j] = keys[j-1];
++					origX[j] = origX[j-1]; origY[j] = origY[j-1];
++				}
++				items[i] = tItem; keys[i] = tKey; origX[i] = tX; origY[i] = tY;
++			}
++		}
++
++		ClearInventorySlots();
++		for (i=0; i<n; i++)
++		{
++			items[i].invPosX = -1;
++			items[i].invPosY = -1;
++		}
++
++		bAllPlaced = True;
++		for (i=0; (i<n) && bAllPlaced; i++)
++		{
++			bPlaced = False;
++			for (row=0; (row < maxInvRows) && !bPlaced; row++)
++				for (col=0; (col < maxInvCols) && !bPlaced; col++)
++					if (IsEmptyItemSlot(items[i], col, row))
++					{
++						PlaceItemInSlot(items[i], col, row);
++						bPlaced = True;
++					}
++			bAllPlaced = bPlaced;
++		}
++		if (bAllPlaced)
++			return True;
++	}
++
++	ClearInventorySlots();
++	for (i=0; i<n; i++)
++	{
++		items[i].invPosX = -1;
++		items[i].invPosY = -1;
++	}
++	for (i=0; i<n; i++)
++		PlaceItemInSlot(items[i], origX[i], origY[i]);
++	return False;
++}
++
++// ----------------------------------------------------------------------
+ // FindInventorySlot()
+ //
+ // Searches through the inventory slot grid and attempts to find a 
+@@ -6062,6 +6824,23 @@
+ }
+ 	
+ // ----------------------------------------------------------------------
++// UsingRemixRenderer()
++//
++// True when the render device is one of the RTX Remix renderers
++// (D3D9DrvRTX or the Echelon renderer). Remix draws a translucent, unlit
++// actor as a light emitter, so a carried decoration glows, and its
++// texture appears to keep that material after the decoration is dropped.
++// ----------------------------------------------------------------------
++
++function bool UsingRemixRenderer()
++{
++	local string devClass;
++
++	devClass = Caps(ConsoleCommand("get ini:Engine.Engine.GameRenderDevice Class"));
++	return (InStr(devClass, "D3D9DRVRTX") != -1) || (InStr(devClass, "ECHELON") != -1);
++}
++
++// ----------------------------------------------------------------------
+ // PutCarriedDecorationInHand()
+ // ----------------------------------------------------------------------
+ 
+@@ -6084,10 +6863,22 @@
+ 			CarriedDecoration.SetCollision(False, False, False);
+ 			CarriedDecoration.bCollideWorld = False;
+ 
+-			// make it translucent
+-			CarriedDecoration.Style = STY_Translucent;
+-			CarriedDecoration.ScaleGlow = 1.0;
+-			CarriedDecoration.bUnlit = True;
++			// make it translucent, except under an RTX Remix renderer, where it
++			// gets its normal style back: this also runs after a load, and a
++			// save made under another renderer keeps the translucent style
++			if (!UsingRemixRenderer())
++			{
++				CarriedDecoration.Style = STY_Translucent;
++				CarriedDecoration.ScaleGlow = 1.0;
++				CarriedDecoration.bUnlit = True;
++			}
++			else
++			{
++				CarriedDecoration.Style = CarriedDecoration.Default.Style;
++				CarriedDecoration.bUnlit = CarriedDecoration.Default.bUnlit;
++				if (CarriedDecoration.IsA('DeusExDecoration'))
++					DeusExDecoration(CarriedDecoration).ResetScaleGlow();
++			}
+ 
+ 			FrobTarget = None;
+ 		}
+@@ -7330,6 +8121,12 @@
+ 		root = DeusExRootWindow(rootWindow);
+ 		if (root != None)
+ 			root.ActivateObjectInBelt(objectNum);
++
++		// Controller merge: the non-lethal slot (3) holds the crossbow only
++		// while tranquilizer darts are carried; make sure they're loaded
++		if ((root != None) && (Level.NetMode == NM_Standalone) && (objectNum == 3) &&
++		    (root.hud != None) && (root.hud.belt != None) && root.hud.belt.IsCurated())
++			LoadTranqForRole(root.hud.belt);
+ 	}
+ }
+ 
+@@ -7364,7 +8161,8 @@
+ 				if (++slot >= 10)
+ 					slot = 0;
+ 			}
+-			until (root.ActivateObjectInBelt(slot) || (startSlot == slot));
++			// Controller merge: skip guns with no ammo left
++			until ((!class'HUDObjectBelt'.static.ShowsAsEmpty(root.hud.belt.GetObjectFromBelt(slot)) && root.ActivateObjectInBelt(slot)) || (startSlot == slot));
+ 
+ 			clientInHandPending = root.hud.belt.GetObjectFromBelt(slot);
+ 		}
+@@ -7402,7 +8200,8 @@
+ 				if (--slot <= -1)
+ 					slot = 9;
+ 			}
+-			until (root.ActivateObjectInBelt(slot) || (startSlot == slot));
++			// Controller merge: skip guns with no ammo left
++			until ((!class'HUDObjectBelt'.static.ShowsAsEmpty(root.hud.belt.GetObjectFromBelt(slot)) && root.ActivateObjectInBelt(slot)) || (startSlot == slot));
+ 
+ 			clientInHandPending = root.hud.belt.GetObjectFromBelt(slot);
+ 		}
+@@ -7888,6 +8687,24 @@
+ {
+ 	if (!InConversation())
+ 		Super.PlayerInput(DeltaTime);
++
++	// Controller merge: Triangle held past a tap (GamepadLeaning) leans with the left stick.
++	// Leaning needs the player standing still (ProcessMove's bCanLean), so
++	// the stick stops moving and only picks the side: past half its
++	// travel it leans fully, as the keyboard lean keys do. aExtra0 is the
++	// lean axis, -1 left to 1 right.
++	if (GamepadLeaning() && !InConversation())
++	{
++		aBaseY = 0;
++		aForward = 0;
++		aStrafe = 0;
++		if (GamepadStickX > 500)
++			aExtra0 = 1.0;
++		else if (GamepadStickX < -500)
++			aExtra0 = -1.0;
++		else
++			aExtra0 = 0;
++	}
+ }
+ 
+ // ----------------------------------------------------------------------
+@@ -10606,6 +11423,12 @@
+ 
+    PlayHit(Damage,HitLocation,damageType,Momentum);
+ 
++	// Controller merge: every hit reaches the pad, including one that armour or an
++	// augmentation reduced, which skips the flash and shake below. It runs before
++	// the view shake, which this cue stands for.
++	if ( (damage > 0) || (ReducedDamageType == 'All') )
++		class'PadHaptics'.static.Hit(Self, Damage, HitLocation, damageType);
++
+ 	// if we actually took the full damage, flash the screen and play the sound
+    // DEUS_EX AMSD DXReduceDamage is slow.  Pass in the result from earlier.
+ 	if (!DamageReduced) 
+@@ -10639,6 +11462,21 @@
+ 			ShakeView(0.15 + 0.002 * Damage, Damage * 30, 0.3 * Damage); 
+ 		}
+ 	}
++}
++
++// ----------------------------------------------------------------------
++// ShakeView()
++//
++// Controller merge: every view shake reaches the pad. A shot or a hit has
++// already sent its own cue by the time it shakes the view, and PadHaptics
++// skips those, so this adds only the shakes nothing else explains: a
++// scripted quake, a ShakeTrigger, a dog or karkian bite.
++// ----------------------------------------------------------------------
++
++function ShakeView(float shaketime, float RollMag, float vertmag)
++{
++	Super.ShakeView(shaketime, RollMag, vertmag);
++	class'PadHaptics'.static.Shake(Self, RollMag);
+ }
+ 
+ // ----------------------------------------------------------------------
+@@ -11281,6 +12119,24 @@
+ 	SkillPointsTotal = 115900;
+ 	SkillPointsAvail = 115900;
+ }
++
++// === DXController additions: BEGIN ===
++// Add a configurable amount to the player's skill points, instead of
++// AllSkillPoints' hardcoded jump to 115900. Bumps SkillPointsTotal and
++// SkillPointsAvail in lockstep (Total tracks lifetime earned, Avail
++// tracks unspent — same shape AllSkillPoints uses). Negative values
++// subtract.
++//
++// Usage from the console: AddSkillPoints 5000
++exec function AddSkillPoints(int numPoints)
++{
++	if (!bCheatsEnabled)
++		return;
++
++	SkillPointsTotal += numPoints;
++	SkillPointsAvail += numPoints;
++}
++// === DXController additions: END ===
+ 
+ // ----------------------------------------------------------------------
+ // AllAugs()
+@@ -13322,6 +14178,335 @@
+ 	DeusExRootWindow(rootWindow).PopWindow();
+ 	ShowInventoryWindow();
+ }
++
++// === DXController additions: BEGIN ===
++
++// Back-button target. Opens at LastPersonaScreen (defaulting to
++// Inventory); if a persona screen is already on top, remembers it
++// and closes the entire menu stack.
++exec function TogglePlayerMenuWindow()
++{
++    local DeusExRootWindow root;
++    local PersonaScreenBaseWindow topPersona;
++
++    root = DeusExRootWindow(rootWindow);
++    if (root == None)
++    {
++        // Unconditional: no root window during a menu toggle is an abnormal
++        // state worth having in any log (and there is no root to route the
++        // GamepadNavLog hook through).
++        Log("DXC-NAV TPW root=None");
++        return;
++    }
++
++    root.GamepadNavLog("DXC-NAV TPW LBHeld=" $ string(bGamepadLBHeld)
++        $ " RBHeld=" $ string(bGamepadRBHeld)
++        $ " Restrict=" $ string(RestrictInput())
++        $ " LastPS=" $ string(LastPersonaScreen));
++
++    topPersona = FindTopPersonaScreen();
++    if (topPersona != None)
++    {
++        LastPersonaScreen = topPersona.Class;
++        root.ClearWindowStack();
++        return;
++    }
++
++    if (RestrictInput())
++        return;
++    if ((Level.NetMode != NM_Standalone) && bBeltIsMPInventory)
++    {
++        ClientMessage("Inventory screen disabled in multiplayer");
++        return;
++    }
++
++    if (LastPersonaScreen == None)
++        LastPersonaScreen = Class'DeusEx.PersonaScreenInventory';
++    InvokeUIScreen(LastPersonaScreen);
++}
++
++// Called by ControllerConsole on every IK_JoyZ axis event. Scope and
++// laser sight share the LT binding but use different semantics: scope
++// is hold-to-view (on while LT is held, off on release) so a sniper
++// can dip into the scope without committing to a toggle; laser sight
++// is press-edge toggle (matches the stock keyboard binding —
++// hold-to-view would be useless for a hands-free aiming aid).
++//
++// State Reload turns the scope off for the animation and restores it
++// from bWasZoomed afterwards. ScopeOff() on an already-off scope is a
++// no-op, so an LT release mid-reload would be lost and the restore
++// would bring the scope back with LT up. While the weapon is reloading,
++// write the LT state into bWasZoomed and let the restore apply it.
++// Stock keyboard input never hits this: ScopeToggle() is gated on
++// state Idle.
++function OnGamepadLeftTrigger(float value)
++{
++    local bool nowHeld;
++    local DeusExWeapon w;
++    nowHeld = (value >= GamepadTriggerThreshold);
++    if (nowHeld == bGamepadLeftTriggerHeld)
++        return;
++    bGamepadLeftTriggerHeld = nowHeld;
++    w = DeusExWeapon(Weapon);
++    if (w == None)
++        return;
++    if (DeusExRootWindow(rootWindow) != None)
++        DeusExRootWindow(rootWindow).GamepadDebugLog("DXC-SCOPE LT held=" $ string(nowHeld)
++            $ " weapon=" $ string(w.Class.Name) $ " state=" $ string(w.GetStateName())
++            $ " bZoomed=" $ string(w.bZoomed) $ " bWasZoomed=" $ string(w.bWasZoomed));
++    if (w.bHasScope)
++    {
++        if (w.IsInState('Reload'))
++            w.bWasZoomed = nowHeld;
++        else if (nowHeld)
++            w.ScopeOn();
++        else
++            w.ScopeOff();
++    }
++    else if (w.bHasLaser && nowHeld)
++    {
++        w.LaserToggle();
++    }
++}
++
++// Called by ControllerConsole on every IK_JoyR axis event. Mirrors the
++// full mouse left-button binding "ParseLeftClick|Fire": ParseLeftClick
++// on the press edge (uses lockpicks/multitools/keys and activatable
++// items — tools are not weapons, so Fire alone ignores them), plus the
++// held-fire bit + Fire kick for actual weapons.
++function OnGamepadRightTrigger(float value)
++{
++    local bool nowHeld;
++    nowHeld = (value >= GamepadTriggerThreshold);
++    if (nowHeld == bGamepadRightTriggerHeld)
++        return;
++    bGamepadRightTriggerHeld = nowHeld;
++    if (nowHeld)
++    {
++        ParseLeftClick();
++        bFire = 1;
++        Fire(0.0);
++    }
++    else
++    {
++        bFire = 0;
++    }
++}
++
++function OnGamepadCrouchPress()   { bDuck = 1; }
++function OnGamepadCrouchRelease() { bDuck = 0; }
++
++function PersonaScreenBaseWindow FindTopPersonaScreen()
++{
++    local DeusExRootWindow root;
++
++    root = DeusExRootWindow(rootWindow);
++    if (root == None)
++        return None;
++    return PersonaScreenBaseWindow(root.GetTopWindow());
++}
++
++// ----------------------------------------------------------------------
++// Gamepad L-stick latch
++// ----------------------------------------------------------------------
++
++// Called by ControllerConsole on every IK_JoyX or IK_JoyY axis event.
++// Stores raw axis values and recomputes deflection magnitude. The same
++// axis stream still drives aBaseX/aBaseY through the [Extension.InputExt]
++// binding — this is a listen-only second tap.
++function OnGamepadLeftStick(float rawX, float rawY)
++{
++    local float mag;
++
++    GamepadStickX = rawX;
++    GamepadStickY = rawY;
++    mag = Sqrt(rawX*rawX + rawY*rawY) / 1000.0;
++    GamepadStickMag = FClamp(mag, 0.0, 1.0);
++}
++
++// Debug telemetry — gated by bGamepadMovementDebug. Logs to DeusEx.log
++// every call (per-frame is fine; this is verification-only) and to the
++// in-game ClientMessage stream at most once every 2 seconds.
++final function LogGamepadMovementState()
++{
++    local string msg;
++    local string animName;
++
++    if (!bGamepadMovementDebug)
++        return;
++
++    if (bIsWalking)
++        animName = "Walk";
++    else
++        animName = "Run";
++
++    msg = "DXC-MOVE mag=" $ GamepadStickMag
++        $ " GroundSpeed=" $ GroundSpeed
++        $ " VSize=" $ VSize(Velocity)
++        $ " bIsWalking=" $ bIsWalking
++        $ " anim=" $ animName
++        $ " rate=" $ AnimRate;
++
++    Log(msg, 'ScriptLog');
++
++    if (Level.TimeSeconds - GamepadDebugLastMsgTime >= 2.0)
++    {
++        ClientMessage(msg);
++        GamepadDebugLastMsgTime = Level.TimeSeconds;
++    }
++}
++
++// ----------------------------------------------------------------------
++// Speed scaling
++// ----------------------------------------------------------------------
++
++// Current movement speed as fraction of class-default GroundSpeed.
++// Aug Speed can push above 1.0; we clamp at 1.5 to bound the anim-rate
++// multiplier in PlayWalking/PlayRunning.
++final function float CurrentSpeedFraction()
++{
++    if (Default.GroundSpeed <= 0)
++        return 1.0;
++    return FClamp(GroundSpeed / Default.GroundSpeed, 0.0, 1.5);
++}
++
++// Multiplies the stock-computed speed cap by L-stick deflection so full
++// deflection reaches the keyboard's max speed under the same conditions.
++// Floor at GamepadMinScaledSpeed (overrides stock's FMax(_, 100)).
++//
++// No crouch/carry cap: stock crouch doesn't reduce GroundSpeed at all,
++// and carry already reduces it in ProcessMove before this runs, so an
++// extra cap here would slow the gamepad below the keyboard at full
++// deflection (requirement: full deflection == keyboard max).
++//
++// If the stick is centered (mag == 0) we're either on keyboard or the
++// gamepad is centered — return unchanged so keyboard players see no
++// change.
++final function float ApplyGamepadSpeedScale(float speedCap)
++{
++    local float scaled;
++
++    if (GamepadStickMag <= 0.0)
++        return speedCap;
++
++    scaled = speedCap * GamepadStickMag;
++    return FMax(scaled, GamepadMinScaledSpeed);
++}
++
++// Called by ControllerConsole on every IK_Joy5 (LB) press/release.
++// Tracks held state; the actual radial open/close is done in ControllerConsole
++// (DXController package) to avoid a forward-reference to ControllerRootWindow.
++function OnGamepadWeaponWheel(bool bPressed)
++{
++    if (bPressed)
++        bGamepadLBHeld = true;
++    else
++        bGamepadLBHeld = false;
++}
++
++// Called by ControllerConsole on every IK_Joy6 (RB) press/release.
++// State-only. Controller merge: in play this is Triangle, so bGamepadRBHeld means
++// "lean held" and PlayerInput reads it; the augmentation wheel is on
++// L1 (bGamepadLBHeld, set by OnGamepadWeaponWheel). The names stay so
++// DXController's calls keep linking.
++function OnGamepadAugWheel(bool bPressed)
++{
++    if (bPressed)
++    {
++        bGamepadRBHeld = true;
++        GamepadLeanPressTime = Level.TimeSeconds;
++        return;
++    }
++    // Let go before the hold time: a tap, which quick-heals.
++    if (bGamepadRBHeld && !GamepadLeaning())
++    {
++        if (!QuickHeal())
++        {
++            if (FindInventoryType(class'MedKit') == None)
++                ClientMessage("Quick heal: no medkits");
++            else
++                ClientMessage("Quick heal: no damage to treat");
++        }
++    }
++    bGamepadRBHeld = false;
++}
++
++// Triangle has been held long enough to lean. Level.TimeSeconds runs at the
++// game's speed, so the hold is measured in real time even while it's slowed.
++function bool GamepadLeaning()
++{
++    if (!bGamepadRBHeld)
++        return False;
++    return (Level.TimeSeconds - GamepadLeanPressTime) >= GamepadLeanHoldSeconds * FMax(Level.TimeDilation, 0.01);
++}
++
++// ----------------------------------------------------------------------
++// View rotation fractional carry
++// ----------------------------------------------------------------------
++
++// Override of PlayerPawn.UpdateRotation (Engine/PlayerPawn.uc:3336;
++// nothing else in the chain overrides it). Stock accumulates
++// `ViewRotation.Yaw += 32.0 * DeltaTime * aTurn` straight into the int
++// Yaw/Pitch fields, so the sub-unit fraction of each frame's delta is
++// truncated away and never adds up. PlayerPawn.PlayerInput multiplies
++// aTurn/aLookUp by DesiredFOV*0.01111, which while scoped pushes small
++// stick deflections below 1 rotation unit per frame — they produce
++// zero motion, felt as extra deadzone ("Downstream of the shim" in
++// development.md). Body is stock except: each frame's float delta is
++// computed in full, the integer part applied, and the remainder kept
++// in ViewPitchCarry/ViewYawCarry for the next frame.
++function UpdateRotation(float DeltaTime, float maxPitch)
++{
++	local rotator newRotation;
++	local float fDelta, slow;
++	local int iDelta;
++
++	DesiredRotation = ViewRotation; //save old rotation
++
++	// Controller merge: slow the stick while it rests on a hostile
++	slow = AimSlowScale();
++
++	fDelta = 32.0 * DeltaTime * aLookUp * slow + ViewPitchCarry;
++	iDelta = int(fDelta);
++	ViewPitchCarry = fDelta - iDelta;
++	ViewRotation.Pitch += iDelta;
++	ViewRotation.Pitch = ViewRotation.Pitch & 65535;
++	If ((ViewRotation.Pitch > 18000) && (ViewRotation.Pitch < 49152))
++	{
++		// Pinned at the pitch stop — drop the remainder so input
++		// doesn't bank against the clamp.
++		ViewPitchCarry = 0;
++		If (aLookUp > 0)
++			ViewRotation.Pitch = 18000;
++		else
++			ViewRotation.Pitch = 49152;
++	}
++
++	fDelta = 32.0 * DeltaTime * aTurn * slow + ViewYawCarry;
++	iDelta = int(fDelta);
++	ViewYawCarry = fDelta - iDelta;
++	ViewRotation.Yaw += iDelta;
++
++	ViewShake(deltaTime);
++	ViewFlash(deltaTime);
++
++	newRotation = Rotation;
++	newRotation.Yaw = ViewRotation.Yaw;
++	newRotation.Pitch = ViewRotation.Pitch;
++	If ( (newRotation.Pitch > maxPitch * RotationRate.Pitch) && (newRotation.Pitch < 65536 - maxPitch * RotationRate.Pitch) )
++	{
++		If (ViewRotation.Pitch < 32768)
++			newRotation.Pitch = maxPitch * RotationRate.Pitch;
++		else
++			newRotation.Pitch = 65536 - maxPitch * RotationRate.Pitch;
++	}
++	// added to keep the player's model from pitching or rolling - DEUS_EX CNN
++	newRotation.Pitch = 0;
++	newRotation.Roll = 0;
++
++	setRotation(newRotation);
++}
++// === DXController additions: END ===
+ 
+ // ----------------------------------------------------------------------
+ // ----------------------------------------------------------------------

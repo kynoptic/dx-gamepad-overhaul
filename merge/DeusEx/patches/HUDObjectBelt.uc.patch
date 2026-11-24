@@ -1,0 +1,1003 @@
+--- a/HUDObjectBelt.uc
++++ b/HUDObjectBelt.uc
+@@ -8,6 +8,101 @@
+ 
+ var int	KeyRingSlot;
+ var Bool bInteractive;
++
++// Controller merge: True restores stock placement, where a single-player
++// pickup takes the first empty slot from 1. False (the default) uses
++// FindAutoSlot's category slots.
++var globalconfig bool bStockBeltPlacement;
++
++// Controller merge: True keeps empty guns bright and in the next/previous
++// cycle, as stock does. False (the default) dims them and skips them.
++var globalconfig bool bKeepEmptyWeapons;
++
++// Controller merge: True draws another weapon (SwitchFromEmpty) when the
++// held gun runs dry. False (the default) keeps stock.
++var globalconfig bool bSwitchOnEmpty;
++
++// Switch-on-empty tracking: the weapon in hand at the last tick and
++// whether it had ammo then, so only running dry triggers a switch
++var Inventory lastHeld;
++var bool bLastHeldHadAmmo;
++
++// Controller merge: the weapon held before the current one, which
++// switch-on-empty draws first when it can fire
++var Inventory lastUsedWeapon;
++
++// Controller merge: True turns off the curated belt and the tools
++// wheel's curation, leaving belt placement to bStockBeltPlacement.
++// False (the default) lets the game decide what is on the belt.
++var globalconfig bool bStockWheel;
++
++// Controller merge: pinned item types by class name (DeusEx.WeaponGEPGun),
++// always kept on the belt or the tools wheel while usable
++var globalconfig string PinnedItems[16];
++
++// Controller merge: game speed while the gamepad weapon or tools wheel
++// is open, as a fraction of normal. 0 (unset) means 0.25; 1 turns the
++// slowdown off. Read by DXController's RadialMenuWindow.
++var globalconfig float WheelTimeScale;
++
++// Controller merge: True lets the interact button use the right tool on
++// a locked door, lock or hackable device (DeusExPlayer.TryContextualFrob).
++var globalconfig bool bContextualTools;
++
++// An ammo type waiting to be loaded into a weapon chosen from the wheel's
++// ammo ring, once the weapon finishes coming into the player's hand.
++var DeusExWeapon pendingAmmoWeapon;
++var int pendingAmmoIndex;
++var float pendingTimeLeft;
++
++// Contextual tools: the lock or device the first interact press drew a
++// tool for; a second press on the same target uses it
++// (DeusExPlayer.ArmOrUseTool).
++var Actor armedToolTarget;
++
++// The long gun and sidearm the player held most recently, which the
++// D-pad's long-gun and sidearm roles prefer
++var Inventory lastLongGun;
++var Inventory lastSidearm;
++
++// A tool to apply to a target once it is in hand (the keypad screen's
++// Bypass), and the weapon to return to the player's hand once a
++// contextual pick or hack ends (ArmOrUseTool, KeypadBypass)
++var Inventory pendingTool;
++var Actor pendingToolTarget;
++var float pendingToolTimeLeft;
++var Inventory toolReturnWeapon;
++var Actor toolReturnTarget;
++
++// Controller merge: True restores stock, where a pickup that doesn't fit
++// is refused. False (the default) repacks the inventory grid first
++// (DeusExPlayer.FindSlotOrRepack).
++var globalconfig bool bNoPickupRepack;
++
++// Controller merge: the stick's turn-speed multiplier while a ranged
++// weapon's line of fire rests on a hostile (DeusExPlayer.AimSlowScale).
++// 0 (unset) means 0.6; 1 turns the slowdown off.
++var globalconfig float AimSlowScale;
++
++// Controller haptics (PadHaptics). The launcher's [DXController.Haptics]
++// section holds the off switch and the strengths; these two are the game's
++// own choices. True turns footstep cues off.
++var globalconfig bool bNoHapticSteps;
++
++// True adds a pulse that quickens while a security camera that has seen you
++// counts down to its alarm. Off by default: the stock game gives no warning.
++var globalconfig bool bHapticDetect;
++
++// Seconds the player has looked away from the lock or device a tool was
++// drawn for; past one second the previous weapon comes back.
++var float toolAwayTime;
++
++// Curation scratch and results
++var Inventory pickItems[10];
++var int numPicked;
++var Inventory toolItems[10];
++var int numToolItems;
++var float curateTimer;
+ 
+ // Defaults
+ var Texture texBackgroundLeft;
+@@ -29,6 +124,811 @@
+ 	CreateNanoKeySlot();
+ 
+ 	PopulateBelt();
++
++	// Controller merge: Tick watches the held weapon for switch-on-empty
++	bTickEnabled = True;
++}
++
++// ----------------------------------------------------------------------
++// IsEmptyWeapon()
++//
++// Controller merge: True for a gun with no rounds of any ammo type it
++// takes, counting the loaded clip. Melee weapons, grenades and other
++// weapons that don't reload (ReloadCount 0) are never empty.
++// ----------------------------------------------------------------------
++
++static function bool IsEmptyWeapon(Inventory item)
++{
++	local DeusExWeapon w;
++	local int i;
++
++	w = DeusExWeapon(item);
++	if ((w == None) || (w.ReloadCount == 0))
++		return False;
++
++	if (w.AmmoNames[0] == None)
++		return ((w.AmmoType == None) || (w.AmmoType.AmmoAmount <= 0));
++
++	for (i=0; i<ArrayCount(w.AmmoNames); i++)
++		if ((w.AmmoNames[i] != None) && (w.AmmoAvailable(i) > 0))
++			return False;
++
++	return True;
++}
++
++// ----------------------------------------------------------------------
++// ShowsAsEmpty()
++//
++// Controller merge: whether the belt dims this item and next/previous
++// weapon skips it.
++// ----------------------------------------------------------------------
++
++static function bool ShowsAsEmpty(Inventory item)
++{
++	return (!default.bKeepEmptyWeapons && IsEmptyWeapon(item));
++}
++
++// ----------------------------------------------------------------------
++// Tick()
++//
++// Controller merge: runs the curated belt and switch-on-empty for the
++// HUD's belt only (the inventory screen keeps its own display copy).
++//
++// Curation rebuilds slots 1-9 from the player's weapons a few times a
++// second, while no screen is open. Switch-on-empty fires once, when the
++// weapon in hand goes dry (DeusExWeapon.IsDryInHand), and only after it
++// returns to Idle, so the last shot and any dry reload finish first.
++// Drawing a dry gun yourself never triggers it. Tick also remembers the
++// last weapon the player held before the current one, for the fallback.
++// ----------------------------------------------------------------------
++
++event Tick(float deltaSeconds)
++{
++	local DeusExRootWindow root;
++	local DeusExPlayer p;
++	local Inventory held;
++	local bool bHasAmmo;
++
++	root = DeusExRootWindow(GetRootWindow());
++	if (root == None)
++		return;
++	p = DeusExPlayer(root.parentPawn);
++	if ((p == None) || (root.hud == None) || (root.hud.belt != Self) ||
++	    (p.Level.NetMode != NM_Standalone))
++		return;
++
++	RunPendingActions(p, deltaSeconds);
++	class'PadHaptics'.static.Tick(p, deltaSeconds);
++
++	curateTimer -= deltaSeconds;
++	if ((curateTimer <= 0) && IsCurated() && (root.GetTopWindow() == None))
++	{
++		curateTimer = 0.2;
++		CurateBelt(p);
++	}
++
++	held = p.inHand;
++	bHasAmmo = !IsDryWeapon(held);
++
++	if ((held != lastHeld) && (DeusExWeapon(lastHeld) != None))
++		lastUsedWeapon = lastHeld;
++	if ((WeaponRank(held) >= 50) && (WeaponRank(held) <= 59))
++		lastLongGun = held;
++	if ((WeaponRank(held) >= 20) && (WeaponRank(held) <= 21))
++		lastSidearm = held;
++
++	if (default.bSwitchOnEmpty &&
++	    (held != None) && (held == lastHeld) && bLastHeldHadAmmo && !bHasAmmo)
++	{
++		if ((p.inHandPending != None) && (p.inHandPending != held))
++			bHasAmmo = True;		// the player already picked another item
++		else if (!held.IsInState('Idle'))
++			return;					// wait for the shot or reload to finish
++		else
++			SwitchFromEmpty(p, held);
++	}
++
++	lastHeld = held;
++	bLastHeldHadAmmo = bHasAmmo;
++}
++
++// ----------------------------------------------------------------------
++// Pending ammo load
++//
++// Controller merge: an ammo type can only be loaded once its weapon is in
++// hand, and drawing it takes a moment. QueueAmmoLoad leaves the load
++// here; Tick runs it once the weapon is in hand, and drops it after a
++// few seconds, or when the player draws something else first.
++// ----------------------------------------------------------------------
++
++function QueueAmmoLoad(DeusExPlayer p, DeusExWeapon w, int ammoIndex)
++{
++	pendingAmmoWeapon = w;
++	pendingAmmoIndex = ammoIndex;
++	pendingTimeLeft = 3.0;
++}
++
++// Draws a tool and applies it to target once it is in hand, if the
++// player still looks at the target. Used by the keypad screen's Bypass,
++// which closes the screen first.
++function UseToolWhenDrawn(DeusExPlayer p, Inventory tool, Actor target)
++{
++	pendingTool = tool;
++	pendingToolTarget = target;
++	pendingToolTimeLeft = 3.0;
++	if ((p.inHand != tool) && (p.inHandPending != tool))
++		p.PutInHand(tool);
++}
++
++// Remembers what to put back in hand after a lockpick or multitool is
++// drawn for target; called before the tool is drawn.
++function NoteToolReturn(DeusExPlayer p, Actor target)
++{
++	if ((p.inHand != None) && !p.inHand.IsA('SkilledTool'))
++		toolReturnWeapon = p.inHand;
++	toolReturnTarget = target;
++	toolAwayTime = 0;
++}
++
++// Puts the remembered weapon back once the pick or hack is over: the lock
++// opened or the device was hacked, the tools ran out, or the player has
++// looked away from the target for a second. Drawing something else
++// cancels it.
++function RunToolReturn(DeusExPlayer p, float deltaSeconds)
++{
++	local DeusExMover M;
++	local HackableDevices H;
++	local bool bBusy, bDone, bToolGone;
++
++	if (toolReturnTarget == None)
++		return;
++	if (((p.inHand != None) && !p.inHand.IsA('SkilledTool')) ||
++	    ((p.inHandPending != None) && !p.inHandPending.IsA('SkilledTool')))
++	{
++		toolReturnTarget = None;		// the player drew something else
++		toolReturnWeapon = None;
++		return;
++	}
++
++	M = DeusExMover(toolReturnTarget);
++	H = HackableDevices(toolReturnTarget);
++	if (M != None)
++	{
++		bBusy = M.bPicking;
++		bDone = !M.bLocked;
++	}
++	else if (H != None)
++	{
++		bBusy = H.bHacking;
++		bDone = (H.hackStrength <= 0.0);
++	}
++	else
++		bDone = True;
++	bToolGone = ((p.inHand == None) && (p.inHandPending == None));
++
++	if (bBusy)
++	{
++		toolAwayTime = 0;
++		return;
++	}
++	if (p.FrobTarget != toolReturnTarget)
++		toolAwayTime += deltaSeconds;
++	else
++		toolAwayTime = 0;
++
++	if (bDone || bToolGone || (toolAwayTime > 1.0))
++	{
++		if ((toolReturnWeapon != None) && (toolReturnWeapon.Owner == p))
++			p.PutInHand(toolReturnWeapon);
++		toolReturnTarget = None;
++		toolReturnWeapon = None;
++	}
++}
++
++function RunPendingActions(DeusExPlayer p, float deltaSeconds)
++{
++	RunToolReturn(p, deltaSeconds);
++
++	if (pendingTool != None)
++	{
++		pendingToolTimeLeft -= deltaSeconds;
++		if ((p.inHand == pendingTool) && !p.bInHandTransition)
++		{
++			if (p.FrobTarget == pendingToolTarget)
++				p.DoFrob(p, pendingTool);
++			pendingTool = None;
++			pendingToolTarget = None;
++		}
++		else if ((pendingToolTimeLeft <= 0) || ((p.inHandPending != pendingTool) && (p.inHand != pendingTool)))
++		{
++			pendingTool = None;
++			pendingToolTarget = None;
++		}
++	}
++
++	if (pendingAmmoWeapon == None)
++		return;
++
++	pendingTimeLeft -= deltaSeconds;
++	if ((p.inHand == pendingAmmoWeapon) && !p.bInHandTransition)
++	{
++		if (pendingAmmoWeapon.AmmoNames[pendingAmmoIndex] != pendingAmmoWeapon.AmmoName)
++			pendingAmmoWeapon.LoadAmmo(pendingAmmoIndex);
++		pendingAmmoWeapon = None;
++	}
++	else if ((pendingTimeLeft <= 0) || ((p.inHandPending != pendingAmmoWeapon) && (p.inHand != pendingAmmoWeapon)))
++		pendingAmmoWeapon = None;
++}
++
++function bool IsDryWeapon(Inventory item)
++{
++	return ((DeusExWeapon(item) != None) && DeusExWeapon(item).IsDryInHand());
++}
++
++// ----------------------------------------------------------------------
++// SwitchFromEmpty()
++//
++// Controller merge: when the weapon in hand goes dry, draw the last
++// weapon the player held if it can fire, otherwise the best pistol, then
++// the best long gun, then the best melee weapon. Heavy weapons, grenades
++// and throwing knives are never drawn this way. With nothing that
++// qualifies, the dry gun stays in hand.
++// ----------------------------------------------------------------------
++
++function SwitchFromEmpty(DeusExPlayer p, Inventory dry)
++{
++	local Inventory pick;
++
++	if ((lastUsedWeapon != None) && (lastUsedWeapon != dry) && (lastUsedWeapon.Owner == p) &&
++	    IsFallbackRank(WeaponRank(lastUsedWeapon)) && !IsDryWeapon(lastUsedWeapon))
++		pick = lastUsedWeapon;
++	if (pick == None)
++		pick = BestWeaponInRanks(p, dry, 20, 29);	// pistols
++	if (pick == None)
++		pick = BestWeaponInRanks(p, dry, 50, 59);	// long guns
++	if (pick == None)
++		pick = BestWeaponInRanks(p, dry, 10, 19);	// melee
++	if (pick != None)
++		p.PutInHand(pick);
++}
++
++// Below heavy weapons (60s), other weapons (80) and grenades (90s)
++function bool IsFallbackRank(int rank)
++{
++	return ((rank >= 0) && (rank < 60));
++}
++
++function Inventory BestWeaponInRanks(DeusExPlayer p, Inventory dry, int lo, int hi)
++{
++	local Inventory inv, best;
++	local int rank, bestRank;
++
++	bestRank = 100000;
++	for (inv=p.Inventory; inv != None; inv=inv.Inventory)
++	{
++		if ((inv == dry) || IsDryWeapon(inv))
++			continue;
++		rank = WeaponRank(inv);
++		if ((rank >= lo) && (rank <= hi) && (rank < bestRank))
++		{
++			bestRank = rank;
++			best = inv;
++		}
++	}
++	return best;
++}
++
++// ----------------------------------------------------------------------
++// Curated belt and wheels
++//
++// Controller merge: in single-player the game decides what is on the
++// belt. Slots 1-9 hold the player's weapons sorted by WeaponRank; the
++// gamepad weapon wheel draws the belt, so it follows. The tools wheel
++// draws BuildToolList. HideReason keeps an item off: an empty gun, a
++// superseded melee weapon, or food while healthy. A pinned item always
++// shows, hidden or not, and wins the cut when a page is full; pins don't
++// change where it sits. ExplainBelt (the WhyBelt console command)
++// reports each decision.
++// ----------------------------------------------------------------------
++
++function bool IsCurated()
++{
++	return !default.bStockWheel;
++}
++
++static function bool IsPinned(Inventory item)
++{
++	local int i;
++	local string key;
++
++	if (item == None)
++		return False;
++	key = string(item.Class);
++	for (i=0; i<ArrayCount(default.PinnedItems); i++)
++		if (default.PinnedItems[i] ~= key)
++			return True;
++	return False;
++}
++
++// Pins or unpins the item's type, saved to the main ini at once. Returns
++// the new state. A full pin list leaves the item unpinned.
++static function bool TogglePin(Inventory item)
++{
++	local int i;
++	local string key;
++
++	if (item == None)
++		return False;
++	key = string(item.Class);
++
++	for (i=0; i<ArrayCount(default.PinnedItems); i++)
++	{
++		if (default.PinnedItems[i] ~= key)
++		{
++			default.PinnedItems[i] = "";
++			StaticSaveConfig();
++			return False;
++		}
++	}
++	for (i=0; i<ArrayCount(default.PinnedItems); i++)
++	{
++		if (default.PinnedItems[i] == "")
++		{
++			default.PinnedItems[i] = key;
++			StaticSaveConfig();
++			return True;
++		}
++	}
++	return False;
++}
++
++// The weapon's place on the belt, lowest first: melee, pistols, the
++// crossbow, the prod and baton, long guns, heavy weapons, grenades.
++// -1 for anything that isn't a weapon.
++function int WeaponRank(Inventory item)
++{
++	if ((item == None) || !item.IsA('DeusExWeapon'))
++		return -1;
++
++	if (item.IsA('WeaponNanoSword'))			return 10;
++	if (item.IsA('WeaponCrowbar'))				return 11;
++	if (item.IsA('WeaponSword'))				return 12;
++	if (item.IsA('WeaponCombatKnife'))			return 13;
++	if (item.IsA('WeaponStealthPistol'))		return 20;
++	if (item.IsA('WeaponPistol'))				return 21;
++	if (item.IsA('WeaponHideAGun'))				return 22;
++	if (item.IsA('WeaponMiniCrossbow'))			return 30;
++	if (item.IsA('WeaponProd'))					return 40;
++	if (item.IsA('WeaponBaton'))				return 41;
++	if (item.IsA('WeaponPepperGun'))			return 42;
++	if (item.IsA('WeaponRifle'))				return 50;
++	if (item.IsA('WeaponAssaultShotgun'))		return 51;
++	if (item.IsA('WeaponSawedOffShotgun'))		return 52;
++	if (item.IsA('WeaponAssaultGun'))			return 53;
++	if (item.IsA('WeaponGEPGun'))				return 60;
++	if (item.IsA('WeaponLAW'))					return 61;
++	if (item.IsA('WeaponPlasmaRifle'))			return 62;
++	if (item.IsA('WeaponFlamethrower'))			return 63;
++	if (item.IsA('WeaponLAM'))					return 90;
++	if (item.IsA('WeaponGasGrenade'))			return 91;
++	if (item.IsA('WeaponEMPGrenade'))			return 92;
++	if (item.IsA('WeaponNanoVirusGrenade'))		return 93;
++	if (item.IsA('WeaponShuriken'))				return 95;
++	return 80;
++}
++
++// The usable weapon that makes this one redundant, or None: the crowbar
++// gives way to the Dragon's Tooth and the baton to a riot prod with
++// charge. A weapon carrying any mod is never superseded.
++function Inventory SupersededBy(Inventory item, DeusExPlayer p)
++{
++	local Inventory better;
++
++	if ((DeusExWeapon(item) == None) || DeusExWeapon(item).HasWeaponMods())
++		return None;
++	if (item.IsA('WeaponCrowbar'))
++		better = p.FindInventoryType(class'WeaponNanoSword');
++	else if (item.IsA('WeaponBaton'))
++		better = p.FindInventoryType(class'WeaponProd');
++	if ((better != None) && !IsEmptyWeapon(better))
++		return better;
++	return None;
++}
++
++// The item's place on the tools wheel, lowest first; -1 for items the
++// wheels never offer: keys, upgrade canisters, weapon mods, cigarettes
++// and drugs.
++function int ToolRank(Inventory item)
++{
++	if (item == None)
++		return -1;
++	if (item.IsA('NanoKeyRing'))				return -1;
++	if (item.IsA('Lockpick'))					return -1;	// interact with the lock instead
++	if (item.IsA('Multitool'))					return -1;	// interact, or the keypad's Bypass
++	if (item.IsA('MedKit'))						return 30;
++	if (item.IsA('BioelectricCell'))			return 31;
++	if (item.IsA('ChargedPickup'))				return 40;
++	if (item.IsA('Binoculars'))					return 50;
++	if (item.IsA('Flare'))						return 51;
++	if (item.IsA('FireExtinguisher'))			return 52;
++	if (IsFood(item))							return 90;
++	return -1;
++}
++
++function bool IsFood(Inventory item)
++{
++	return (item.IsA('Candybar') || item.IsA('SoyFood') || item.IsA('Sodacan') ||
++	        item.IsA('WineBottle') || item.IsA('Liquor40oz') || item.IsA('LiquorBottle'));
++}
++
++// Why a weapon or tool is kept off its page, or "" when it qualifies.
++function string HideReason(Inventory item, DeusExPlayer p)
++{
++	local Inventory better;
++
++	if (WeaponRank(item) >= 0)
++	{
++		if (IsEmptyWeapon(item))
++			return "no ammo";
++		better = SupersededBy(item, p);
++		if (better != None)
++			return "superseded by the " $ better.ItemName;
++		return "";
++	}
++	if (IsFood(item) && !(IsHurt(p) && (p.FindInventoryType(class'MedKit') == None)))
++		return "food and drink show only when you're hurt with no medkit";
++	return "";
++}
++
++function bool IsHurt(DeusExPlayer p)
++{
++	return ((p.HealthHead < 100) || (p.HealthTorso < 100) ||
++	        (p.HealthArmLeft < 100) || (p.HealthArmRight < 100) ||
++	        (p.HealthLegLeft < 100) || (p.HealthLegRight < 100));
++}
++
++// Fills pickItems[0..numPicked-1] with up to cap entries: weapons when
++// bTools is False, tools wheel items when True. Hidden items take part
++// only when pinned. Pinned items win the cut; the result is ordered by
++// rank alone.
++function CollectPicks(DeusExPlayer p, bool bTools, int cap)
++{
++	local Inventory inv;
++	local Inventory cand[64];
++	local int candRank[64], candKey[64];
++	local int n, i, j, rank, best;
++	local Inventory tItem;
++	local int tRank, tKey;
++	local bool bPinned;
++
++	numPicked = 0;
++	for (inv=p.Inventory; (inv != None) && (n < ArrayCount(cand)); inv=inv.Inventory)
++	{
++		if (bTools)
++			rank = ToolRank(inv);
++		else
++			rank = WeaponRank(inv);
++		if (rank < 0)
++			continue;
++		bPinned = IsPinned(inv);
++		if (!bPinned && (HideReason(inv, p) != ""))
++			continue;
++		cand[n] = inv;
++		candRank[n] = rank;
++		candKey[n] = rank;
++		if (bPinned)
++			candKey[n] -= 1000;
++		n++;
++	}
++
++	// selection sort by key (pins first), keep the first cap
++	for (i=0; i<n; i++)
++	{
++		best = i;
++		for (j=i+1; j<n; j++)
++			if (candKey[j] < candKey[best])
++				best = j;
++		tItem = cand[i]; cand[i] = cand[best]; cand[best] = tItem;
++		tRank = candRank[i]; candRank[i] = candRank[best]; candRank[best] = tRank;
++		tKey = candKey[i]; candKey[i] = candKey[best]; candKey[best] = tKey;
++	}
++	if (n > cap)
++		n = cap;
++
++	// order what made the cut by rank alone
++	for (i=0; i<n; i++)
++	{
++		best = i;
++		for (j=i+1; j<n; j++)
++			if (candRank[j] < candRank[best])
++				best = j;
++		tItem = cand[i]; cand[i] = cand[best]; cand[best] = tItem;
++		tRank = candRank[i]; candRank[i] = candRank[best]; candRank[best] = tRank;
++	}
++
++	for (i=0; i<n; i++)
++		pickItems[i] = cand[i];
++	numPicked = n;
++}
++
++// ----------------------------------------------------------------------
++// D-pad roles
++//
++// Controller merge: belt slots 1-4 are the D-pad's, pressed without
++// looking, so each holds a role rather than a rank: 1 (up) melee, 2 (left)
++// sidearm, 3 (right) non-lethal, 4 (down) long gun. Each holds the best
++// usable weapon for its role, or stays empty. A dry gun never takes a
++// role.
++// ----------------------------------------------------------------------
++
++function bool IsUsableWeapon(Inventory item)
++{
++	return ((DeusExWeapon(item) != None) && !IsEmptyWeapon(item) && !IsDryWeapon(item));
++}
++
++// Melee: the lowest-ranked usable melee weapon (Dragon's Tooth, crowbar,
++// sword, combat knife).
++function Inventory RoleMelee(DeusExPlayer p)
++{
++	return LowestRankIn(p, 10, 19);
++}
++
++// Sidearm: the pistol held most recently while it's usable, so a chosen
++// silenced pistol sticks; else the usable pistol that hits hardest per
++// shot (the 10mm pistol over the stealth pistol). The PS20 is a one-shot
++// disposable, so it never takes the role.
++function Inventory RoleSidearm(DeusExPlayer p)
++{
++	local Inventory inv, best;
++	local int rank;
++
++	if ((lastSidearm != None) && (lastSidearm.Owner == p) && IsUsableWeapon(lastSidearm))
++		return lastSidearm;
++
++	for (inv=p.Inventory; inv != None; inv=inv.Inventory)
++	{
++		rank = WeaponRank(inv);
++		if ((rank < 20) || (rank > 21) || !IsUsableWeapon(inv))
++			continue;
++		if ((best == None) || (DeusExWeapon(inv).HitDamage > DeusExWeapon(best).HitDamage) ||
++		    ((DeusExWeapon(inv).HitDamage == DeusExWeapon(best).HitDamage) && (rank < WeaponRank(best))))
++			best = inv;
++	}
++	return best;
++}
++
++// Non-lethal: the mini-crossbow while tranquilizer darts are carried
++// (DeusExPlayer.ActivateBelt loads them when the slot draws it), else the
++// riot prod with charge, else the baton, else pepper spray. Ranged first,
++// since the slot is for a stealth approach that has gone wrong.
++function Inventory RoleNonLethal(DeusExPlayer p)
++{
++	local Inventory inv;
++
++	inv = TranqCrossbow(p);
++	if (inv != None)
++		return inv;
++	inv = p.FindInventoryType(class'WeaponProd');
++	if (IsUsableWeapon(inv))
++		return inv;
++	inv = p.FindInventoryType(class'WeaponBaton');
++	if (IsUsableWeapon(inv))
++		return inv;
++	inv = p.FindInventoryType(class'WeaponPepperGun');
++	if (IsUsableWeapon(inv))
++		return inv;
++	return None;
++}
++
++// The mini-crossbow while the player carries tranquilizer darts, else None.
++function DeusExWeapon TranqCrossbow(DeusExPlayer p)
++{
++	local DeusExWeapon bow;
++
++	bow = DeusExWeapon(p.FindInventoryType(class'WeaponMiniCrossbow'));
++	if ((bow != None) && (bow.AmmoNames[0] != None) && (bow.AmmoAvailable(0) > 0))
++		return bow;
++	return None;
++}
++
++// Long gun: the one held most recently while it's usable, else the
++// lowest-ranked usable one (sniper rifle, assault shotgun, sawed-off,
++// assault rifle).
++function Inventory RoleLongGun(DeusExPlayer p)
++{
++	if ((lastLongGun != None) && (lastLongGun.Owner == p) && IsUsableWeapon(lastLongGun))
++		return lastLongGun;
++	return LowestRankIn(p, 50, 59);
++}
++
++function Inventory LowestRankIn(DeusExPlayer p, int lo, int hi)
++{
++	local Inventory inv, best;
++	local int rank, bestRank;
++
++	bestRank = 100000;
++	for (inv=p.Inventory; inv != None; inv=inv.Inventory)
++	{
++		rank = WeaponRank(inv);
++		if ((rank >= lo) && (rank <= hi) && (rank < bestRank) && IsUsableWeapon(inv))
++		{
++			bestRank = rank;
++			best = inv;
++		}
++	}
++	return best;
++}
++
++static function string RoleName(int slot)
++{
++	switch (slot)
++	{
++		case 1: return "D-pad up, melee";
++		case 2: return "D-pad left, sidearm";
++		case 3: return "D-pad right, non-lethal";
++		case 4: return "D-pad down, long gun";
++	}
++	return "";
++}
++
++// Puts the role weapons in slots 1-4 and the other ranked weapons in
++// slots 5-9, and takes everything else off. When more than five others
++// qualify, unpinned ones with the highest rank give way first. Slot 0
++// stays the nanokey ring's.
++function CurateBelt(DeusExPlayer p)
++{
++	local Inventory want[10], rest[10];
++	local Inventory cur;
++	local int i, j, n;
++
++	want[1] = RoleMelee(p);
++	want[2] = RoleSidearm(p);
++	want[3] = RoleNonLethal(p);
++	want[4] = RoleLongGun(p);
++
++	CollectPicks(p, False, 10);
++	for (i=0; i<numPicked; i++)
++		if ((pickItems[i] != want[1]) && (pickItems[i] != want[2]) &&
++		    (pickItems[i] != want[3]) && (pickItems[i] != want[4]))
++		{
++			rest[n] = pickItems[i];
++			n++;
++		}
++
++	// drop the highest-ranked unpinned extras until five remain
++	while (n > 5)
++	{
++		for (i=n-1; i>=0; i--)
++			if (!IsPinned(rest[i]))
++				break;
++		if (i < 0)
++			i = n - 1;
++		for (j=i; j<n-1; j++)
++			rest[j] = rest[j+1];
++		n--;
++	}
++	for (i=0; i<n; i++)
++		want[5+i] = rest[i];
++
++	for (i=1; i<=9; i++)
++	{
++		cur = objects[i].GetItem();
++		if ((cur != None) && (cur != want[i]))
++		{
++			objects[i].SetItem(None);
++			cur.bInObjectBelt = False;
++			cur.beltPos = -1;
++		}
++	}
++	for (i=1; i<=9; i++)
++		if ((want[i] != None) && (objects[i].GetItem() != want[i]))
++			AddObjectToBelt(want[i], i, True);
++}
++
++// Fills toolItems for the tools wheel. Called when that page opens.
++function BuildToolList(DeusExPlayer p)
++{
++	local int i;
++
++	CollectPicks(p, True, 10);
++	for (i=0; i<10; i++)
++	{
++		if (i < numPicked)
++			toolItems[i] = pickItems[i];
++		else
++			toolItems[i] = None;
++	}
++	numToolItems = numPicked;
++}
++
++// ----------------------------------------------------------------------
++// ExplainBelt()
++//
++// Controller merge: the WhyBelt console command. One line per carried
++// item saying where it is and why: its belt slot or tools-page entry,
++// the HideReason that keeps it off, a full page, or that the wheels
++// never offer its kind. Each line goes to the screen and to the log.
++// ----------------------------------------------------------------------
++
++function ExplainBelt(DeusExPlayer p)
++{
++	local Inventory inv;
++	local string line, reason;
++	local int i, n;
++	local bool bPinned, bOnTools;
++
++	BuildToolList(p);
++	WhyLine(p, "WhyBelt: curated belt " $ Eval(IsCurated(), "on", "off (bStockWheel=True)")
++		$ ", switch-on-empty " $ Eval(default.bSwitchOnEmpty, "on", "off"));
++
++	for (inv=p.Inventory; inv != None; inv=inv.Inventory)
++	{
++		if (!inv.bDisplayableInv)
++			continue;
++		n++;
++		bPinned = IsPinned(inv);
++		reason = HideReason(inv, p);
++		line = inv.ItemName $ ": ";
++
++		if (WeaponRank(inv) >= 0)
++		{
++			if (inv.bInObjectBelt && IsValidPos(inv.beltPos) && (objects[inv.beltPos].GetItem() == inv))
++			{
++				line = line $ "belt slot " $ inv.beltPos;
++				if (RoleName(inv.beltPos) != "")
++					line = line $ " (" $ RoleName(inv.beltPos) $ ")";
++			}
++			else if (!IsCurated())
++				line = line $ "off the belt, curation is off";
++			else if ((reason != "") && !bPinned)
++				line = line $ "off the belt, " $ reason;
++			else
++				line = line $ "off the belt, slots 5-9 are full of weapons ranked ahead of it";
++			if (bPinned)
++				line = line $ ", pinned";
++			if (bPinned && (reason != ""))
++				line = line $ " (shown despite: " $ reason $ ")";
++			if (IsDryWeapon(inv) && !IsEmptyWeapon(inv))
++				line = line $ ", loaded type empty: switch the other type by hand";
++		}
++		else if (ToolRank(inv) >= 0)
++		{
++			bOnTools = False;
++			for (i=0; i<numToolItems; i++)
++				if (toolItems[i] == inv)
++					bOnTools = True;
++			if (bOnTools)
++				line = line $ "tools page";
++			else if ((reason != "") && !bPinned)
++				line = line $ "off the tools page, " $ reason;
++			else
++				line = line $ "off the tools page, the page is full";
++			if (bPinned)
++				line = line $ ", pinned";
++		}
++		else if (inv.IsA('Lockpick'))
++			line = line $ "not on the wheels: interact with a lock to draw one";
++		else if (inv.IsA('Multitool'))
++			line = line $ "not on the wheels: interact with a device, or Bypass on a keypad";
++		else
++			line = line $ "never on the belt or wheels (keys, canisters, mods, cigarettes and drugs aren't offered)";
++
++		WhyLine(p, line);
++	}
++	WhyLine(p, "WhyBelt: " $ n $ " items");
++}
++
++function WhyLine(DeusExPlayer p, string line)
++{
++	p.ClientMessage(line);
++	Log(line, 'WhyBelt');
++}
++
++function string Eval(bool b, string t, string f)
++{
++	if (b)
++		return t;
++	return f;
+ }
+ 
+ // ----------------------------------------------------------------------
+@@ -281,6 +1181,13 @@
+          FirstPos = 1;
+          if ((Player.Level.NetMode != NM_Standalone) && (Player.bBeltIsMPInventory))
+             FirstPos = 0;
++			// Controller merge: single-player pickups go to category slots
++			if ((Player.Level.NetMode == NM_Standalone) && IsCurated())
++				i = 10;		// CurateBelt places it, if it makes the cut
++			else if ((Player.Level.NetMode == NM_Standalone) && !bStockBeltPlacement)
++				i = FindAutoSlot(newItem);
++			else
++			{
+ 			for (i=FirstPos; IsValidPos(i); i++)
+          {
+ 				if ((objects[i].GetItem() == None) && ( (Player.Level.NetMode == NM_Standalone) || (!Player.bBeltIsMPInventory) || (newItem.TestMPBeltSpot(i))))
+@@ -288,6 +1195,7 @@
+ 					break;
+             }
+          }
++			}
+ 			if (!IsValidPos(i))
+ 			{
+ 				if (bOverride)
+@@ -331,6 +1239,64 @@
+ }
+ 
+ // ----------------------------------------------------------------------
++// FindAutoSlot()
++//
++// Controller merge: picks the belt slot for a single-player pickup.
++// Slots 1-4 are the D-pad's, so they hold weapons only: a weapon takes
++// the first empty one, then any empty slot from 5. Grenades prefer 5-6,
++// the lockpick 7, the multitool 8 and the medkit 9; those and every
++// other item take their home slot if it is empty, then the first empty
++// slot from 5, and never 1-4. Returns 10 (invalid) when nothing fits, as
++// the stock search does, so the caller's overflow handling still runs.
++// ----------------------------------------------------------------------
++
++function int FindAutoSlot(Inventory newItem)
++{
++	local int i;
++
++	if (IsGrenade(newItem))
++	{
++		if (IsEmptySlot(5)) return 5;
++		if (IsEmptySlot(6)) return 6;
++	}
++	else if (newItem.IsA('DeusExWeapon'))
++	{
++		for (i=1; i<=4; i++)
++			if (IsEmptySlot(i))
++				return i;
++	}
++	else if (newItem.IsA('Lockpick'))
++	{
++		if (IsEmptySlot(7)) return 7;
++	}
++	else if (newItem.IsA('Multitool'))
++	{
++		if (IsEmptySlot(8)) return 8;
++	}
++	else if (newItem.IsA('MedKit'))
++	{
++		if (IsEmptySlot(9)) return 9;
++	}
++
++	for (i=5; i<=9; i++)
++		if (IsEmptySlot(i))
++			return i;
++
++	return 10;
++}
++
++function bool IsGrenade(Inventory item)
++{
++	return (item.IsA('WeaponLAM') || item.IsA('WeaponGasGrenade') ||
++	        item.IsA('WeaponEMPGrenade') || item.IsA('WeaponNanoVirusGrenade'));
++}
++
++function bool IsEmptySlot(int pos)
++{
++	return (objects[pos].GetItem() == None);
++}
++
++// ----------------------------------------------------------------------
+ // GetObjectFromBelt()
+ // ----------------------------------------------------------------------
+ 

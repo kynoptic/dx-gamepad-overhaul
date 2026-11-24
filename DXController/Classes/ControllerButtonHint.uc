@@ -26,6 +26,9 @@ const ICON_SRC  = 64.0;   // native edge length of the DXController button
 // Returns None for an unrecognised id.
 static function Texture GetButtonTexture(string id)
 {
+    if (UsePlayStationGlyphs())
+        return GetPlayStationTexture(id);
+
     if (id == "a")          return Texture'DXController.a';
     if (id == "b")          return Texture'DXController.b';
     if (id == "x")          return Texture'DXController.x';
@@ -45,6 +48,75 @@ static function Texture GetButtonTexture(string id)
     if (id == "rs")         return Texture'DXController.rs';
     if (id == "rt")         return Texture'DXController.rt';
     return None;
+}
+
+// Same logical ids, PlayStation glyphs (Group=PS5 in DXControllerTextures).
+// The mapping is positional, as SDL reports buttons: a = south = Cross,
+// back = Create, start = Options, share = the mic button, lb/lt/rb/rt =
+// L1/L2/R1/R2.
+static function Texture GetPlayStationTexture(string id)
+{
+    if (id == "a")          return Texture'DXController.ps5_a';
+    if (id == "b")          return Texture'DXController.ps5_b';
+    if (id == "x")          return Texture'DXController.ps5_x';
+    if (id == "y")          return Texture'DXController.ps5_y';
+    if (id == "back")       return Texture'DXController.ps5_back';
+    if (id == "share")      return Texture'DXController.ps5_share';
+    if (id == "start")      return Texture'DXController.ps5_start';
+    if (id == "dpad")       return Texture'DXController.ps5_dpad';
+    if (id == "dpad_up")    return Texture'DXController.ps5_dpad_up';
+    if (id == "dpad_down")  return Texture'DXController.ps5_dpad_down';
+    if (id == "dpad_left")  return Texture'DXController.ps5_dpad_left';
+    if (id == "dpad_right") return Texture'DXController.ps5_dpad_right';
+    if (id == "lb")         return Texture'DXController.ps5_lb';
+    if (id == "ls")         return Texture'DXController.ps5_ls';
+    if (id == "lt")         return Texture'DXController.ps5_lt';
+    if (id == "rb")         return Texture'DXController.ps5_rb';
+    if (id == "rs")         return Texture'DXController.ps5_rs';
+    if (id == "rt")         return Texture'DXController.ps5_rt';
+    return None;
+}
+
+// True when hints should use the PlayStation set: ControllerGlyphs'
+// GlyphStyle forces a set, and Auto follows the last pad family the
+// launcher reported (RefreshPadFamily).
+static function bool UsePlayStationGlyphs()
+{
+    local string style;
+
+    style = Class'ControllerGlyphs'.Default.GlyphStyle;
+    if (style ~= "PlayStation")
+        return True;
+    if (style ~= "Xbox")
+        return False;
+    return Class'ControllerGlyphs'.Default.bPadIsPlayStation;
+}
+
+// Ask the launcher which pad family is active ("PS5", "XboxOne", ...; see
+// CGamepad::GetInfo in launcher/src/Gamepad.cpp), at most once a second.
+// Call from a window Tick, not DrawWindow, as ControllerCurvePreview does
+// for its launcher queries. "None" (no active pad) keeps the last answer,
+// so the glyphs don't flip while a pad sleeps.
+static function RefreshPadFamily(PlayerPawn p)
+{
+    local float now, last;
+    local string info;
+
+    if (p == None || p.Level == None)
+        return;
+    now  = p.Level.TimeSeconds;
+    last = Class'ControllerGlyphs'.Default.LastProbeTime;
+    // Level.TimeSeconds restarts at each map load, so a clock behind the
+    // last probe also triggers one.
+    if (now >= last && now - last < 1.0 && last > 0.0)
+        return;
+    Class'ControllerGlyphs'.Default.LastProbeTime = now;
+
+    info = p.ConsoleCommand("GamepadGetInfo");
+    if (info == "PS5" || info == "PS4" || info == "PS3")
+        Class'ControllerGlyphs'.Default.bPadIsPlayStation = True;
+    else if (info != "" && info != "None")
+        Class'ControllerGlyphs'.Default.bPadIsPlayStation = False;
 }
 
 // Draw [icon] label at (x, y). Returns the x coordinate just past the
@@ -70,6 +142,12 @@ static function float DrawHint(GC gc, float x, float y, string id, string label)
     textCol.G = 198;
     textCol.B = 170;
     textCol.A = 255;
+
+    // The PlayStation glyphs are white masters; tint them to the label
+    // colour, the way Deus Ex tints its own HUD icons (HUDActiveItemBase
+    // SetTileColor before DrawTexture). The Xbox set keeps its own colours.
+    if (UsePlayStationGlyphs() && Class'ControllerGlyphs'.Default.bTintPlayStationGlyphs)
+        iconCol = textCol;
 
     // textX trails the icon when one resolved; for an unrecognised id
     // (icon == None) the label sits at x with no phantom icon gap.

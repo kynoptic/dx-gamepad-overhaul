@@ -22,7 +22,8 @@
 //   A (Joy1/200)          — on a weapon mod: enter apply-to-weapon mode;
 //                           on ChargedPickup armour: Use (toggle);
 //                           otherwise Equip if enabled, else Use
-//   X (Joy3/202)          — open belt-assign wheel sub-dialog
+//   X (Joy3/202)          — controller merge: arrange (repack) the grid;
+//                           the curated belt replaced belt-assign
 //   Y (Joy4/203)          — enter move-item mode
 //   L-stick click (Joy9/208) — change ammo on selected weapon
 //   R-stick click (Joy10/209) — drop selected item
@@ -30,8 +31,10 @@
 //
 // Move sub-dialog: while moving, the D-pad nudges the selected item one
 // grid cell at a time (clamped on-grid, no wrap), tinting it green if the
-// cells are free or red if it would overlap another item. A places it
-// (only when green), B cancels back to the original cell. The screen's
+// cells are free or red if it would overlap another item. X rotates a
+// weapon with a non-square footprint a quarter turn (controller merge).
+// A places it (only when green), B cancels back to the original cell
+// and orientation. The screen's
 // bDragging flag is held for the duration to suppress the periodic
 // item-button rebuild; Detach restores the item if the menu closes
 // mid-move.
@@ -78,6 +81,13 @@ var int cursorX, cursorY;
 // button's dragPos slides for preview), so PlaceItemInSlot(moveOrigX,
 // moveOrigY) refills the original cells on cancel.
 var int moveOrigX, moveOrigY;
+// Controller merge: the weapon's rotation on Move enter, restored on
+// B-cancel and Detach before its original cells are refilled
+var bool moveOrigRotated;
+
+// Controller merge: shown after leaving the screen when Arrange can't fit
+// every item (each item then stays where it was)
+const ArrangeFailedMsg = "Couldn't arrange the inventory: not every item fits a tidier layout.";
 
 function InitFocus()
 {
@@ -565,9 +575,9 @@ function bool HandleActivate(byte button)
         return true;
     }
 
-    if (button == 202)        // IK_Joy3 (X): belt-assign wheel.
+    if (button == 202)        // IK_Joy3 (X): arrange the grid.
     {
-        OpenAssignWheel(s);
+        ArrangeGrid(s);
         return true;
     }
 
@@ -861,6 +871,72 @@ function ResolveModApply(byte button)
 }
 
 // ----------------------------------------------------------------------
+// ArrangeGrid — controller merge. X repacks the grid through
+// DeusExPlayer.ArrangeInventory, rebuilds the buttons at their new cells
+// and keeps focus on the selected item.
+// ----------------------------------------------------------------------
+function ArrangeGrid(PersonaScreenInventory s)
+{
+    local bool bArranged;
+
+    if (s == None || s.player == None)
+        return;
+
+    bArranged = s.player.ArrangeInventory();
+    s.RefreshInventoryItemButtons();
+    if (s.selectedItem != None)
+    {
+        focused = s.selectedItem;
+        SeedCursor(focused);
+    }
+    else
+        InitFocus();
+
+    if (!bArranged)
+        s.player.ClientMessage(ArrangeFailedMsg);
+    class'DXControllerDebug'.static.NavLog("DXC-NAV ARRANGE ok=" $ string(bArranged));
+}
+
+// ----------------------------------------------------------------------
+// RotateMoving — controller merge. X in Move mode turns a weapon with a
+// non-square footprint a quarter turn, reshapes its button and clamps it
+// back onto the grid. Its own cells are already free (EnterMove), so the
+// new footprint only has to clear the other items.
+// ----------------------------------------------------------------------
+function RotateMoving()
+{
+    local PersonaScreenInventory s;
+    local PersonaInventoryItemButton btn;
+    local DeusExWeapon w;
+
+    s = PersonaScreenInventory(screen);
+    btn = PersonaInventoryItemButton(focused);
+    if (s == None || btn == None)
+        return;
+    w = DeusExWeapon(btn.GetClientObject());
+    if (w == None || !w.CanRotateInInventory())
+        return;
+
+    w.SetInvRotated(!w.bInvRotated);
+    s.SetItemButtonShape(btn, w);
+    MoveNudge(0, 0);
+    class'DXControllerDebug'.static.NavLog("DXC-NAV MOVE ROTATE rotated=" $ string(w.bInvRotated));
+}
+
+// Puts a weapon back in the orientation it had on Move enter.
+function RestoreMoveRotation(PersonaScreenInventory s, Window btn, Inventory inv)
+{
+    local DeusExWeapon w;
+
+    w = DeusExWeapon(inv);
+    if (w == None || w.bInvRotated == moveOrigRotated)
+        return;
+    w.SetInvRotated(moveOrigRotated);
+    if (s != None && PersonaInventoryItemButton(btn) != None)
+        s.SetItemButtonShape(PersonaInventoryItemButton(btn), w);
+}
+
+// ----------------------------------------------------------------------
 // EnterMove — Y pressed in normal mode. Begins a modal reposition of the
 // selected item: clears its own footprint so it can't collide with
 // itself, holds the screen's bDragging flag to suppress the 0.25s rebuild
@@ -880,6 +956,7 @@ function EnterMove(PersonaScreenInventory s)
 
     moveOrigX = inv.invPosX;
     moveOrigY = inv.invPosY;
+    moveOrigRotated = (DeusExWeapon(inv) != None && DeusExWeapon(inv).bInvRotated);
 
     s.bDragging = True;                 // suppress rebuild for the duration
     s.ClearSpecialHighlights();         // drop mod/ammo green overlays
@@ -967,6 +1044,12 @@ function ResolveMove(byte button)
     {
         if (s.player.IsEmptyItemSlot(inv, btn.dragPosX, btn.dragPosY))
         {
+            // Controller merge: the item's cells were freed on Move enter,
+            // and a rotation changed its footprint, so MoveItemButton's
+            // clear at the old anchor must not run: it would free cells
+            // other items hold.
+            inv.invPosX = -1;
+            inv.invPosY = -1;
             s.MoveItemButton(btn, btn.dragPosX, btn.dragPosY);
             EndMove();
             s.SelectInventory(btn);
@@ -975,8 +1058,13 @@ function ResolveMove(byte button)
         }
         // else: invalid (red) — no-op; B exits, so no soft-lock.
     }
+    else if (button == 202)   // X: rotate (controller merge).
+    {
+        RotateMoving();
+    }
     else if (button == 201)   // B: cancel, restore original position.
     {
+        RestoreMoveRotation(s, btn, inv);
         s.player.PlaceItemInSlot(inv, moveOrigX, moveOrigY);
         s.SetItemButtonPos(btn, moveOrigX, moveOrigY);
         EndMove();
@@ -1020,7 +1108,10 @@ function Detach()
         {
             inv = Inventory(focused.GetClientObject());
             if (inv != None)
+            {
+                RestoreMoveRotation(s, focused, inv);
                 s.player.PlaceItemInSlot(inv, moveOrigX, moveOrigY);
+            }
             s.bDragging = False;
         }
         subDialogActive = '';
@@ -1047,6 +1138,9 @@ function BuildHints()
     if (subDialogActive == 'Move')
     {
         AddHint("a", "Place");
+        if (focused != None && DeusExWeapon(focused.GetClientObject()) != None
+            && DeusExWeapon(focused.GetClientObject()).CanRotateInInventory())
+            AddHint("x", "Rotate");
         AddHint("b", "Cancel");
         return;
     }
@@ -1088,7 +1182,7 @@ function BuildHints()
     if (aLabel != "")
         AddHint("a", aLabel);
 
-    AddHint("x", "Assign slot");
+    AddHint("x", "Arrange");
     AddHint("y", "Move");
     if (s != None && s.btnChangeAmmo != None && s.btnChangeAmmo.bIsSensitive)
         AddHint("ls", "Change ammo");

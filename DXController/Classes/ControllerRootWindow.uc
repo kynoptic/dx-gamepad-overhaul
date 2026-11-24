@@ -13,8 +13,14 @@
 //
 // Engine-routed via [Engine.Engine] Root=DXController.ControllerRootWindow
 // in DeusEx.ini.
+//
+// Controller merge: rebased from DeusExRootWindow onto Revision
+// Framework's RFRootWindow. The launcher forces this class name as the
+// root, so inheriting keeps RFRootWindow's window substitution
+// (MutateNewChild), UI scaling and mouse clamping; InitWindow, the one
+// function both classes override, already calls Super.
 //=============================================================================
-class ControllerRootWindow extends DeusExRootWindow;
+class ControllerRootWindow extends RFRootWindow;
 
 // Persona screen tab order, matching the vanilla navbar
 // (../deusex-scripts/DeusEx/Classes/PersonaNavBarWindow.uc:28-40 with
@@ -137,6 +143,10 @@ function RegisterNavControllers()
     RegisterNav(Class'DeusEx.MenuMain',             Class'MenuMainNavController');
     RegisterNav(Class'DeusEx.MenuSettings',         Class'MenuMainNavController');
     RegisterNav(Class'DeusEx.MenuSelectDifficulty', Class'MenuMainNavController');
+    // Controller merge: Transcended's MenuMain opens TranscendedMenuSettings
+    // instead of MenuSettings. It is a MenuUIMenuWindow sibling, not a
+    // subclass, so the FindNavIndex fallback can't reach it.
+    RegisterNav(Class'DeusEx.TranscendedMenuSettings', Class'MenuMainNavController');
 
     // Options sub-screens: MenuUIScreenWindow subclasses using the
     // standard choices[] pattern. Driven by OptionsNavController.
@@ -148,6 +158,7 @@ function RegisterNavControllers()
     RegisterNav(Class'DeusEx.MenuScreenBrightness',   Class'OptionsNavController');
     RegisterNav(Class'MenuScreenController',          Class'OptionsNavController');
     RegisterNav(Class'MenuScreenAutoSave',            Class'OptionsNavController');
+    RegisterNav(Class'MenuScreenButtonPrompts',       Class'OptionsNavController');
     // Omitted: MenuScreenCustomizeKeys — list-based key binding UI.
 
     // New Game screen — Real Name field + portrait + skills list +
@@ -208,6 +219,23 @@ function RegisterNavControllers()
     // Omitted: MenuScreenRGB          — tab-based, complex color picker controls.
 }
 
+// ----------------------------------------------------------------------
+// MutateNewChild()
+//
+// Controller merge: RFRootWindow swaps ConWindowActive for RF's
+// RFConWindowActive, whose key handler swallows gamepad keys. Swap that
+// for ConWindowActive2, which extends it and passes the gamepad slots
+// through. If the launcher's native swap ran first, DesignatedClass is
+// already ConWindowActive2 and RF's switch leaves it alone.
+// ----------------------------------------------------------------------
+
+event MutateNewChild(Window NewParent, out class<Window> DesignatedClass)
+{
+    Super.MutateNewChild(NewParent, DesignatedClass);
+    if (DesignatedClass == Class'RF.RFConWindowActive')
+        DesignatedClass = Class'DXController.ConWindowActive2';
+}
+
 function RegisterNav(Class<Window> screenClass, Class<MenuNavController> navClass)
 {
     if (navCount >= ArrayCount(navClasses))
@@ -228,12 +256,27 @@ function MenuNavController GetOrCreateNav(int idx)
 function int FindNavIndex(Class screenClass)
 {
     local int i;
+    local int best;
     for (i = 0; i < navCount; i++)
     {
         if (navScreenKeys[i] == screenClass)
             return i;
     }
-    return -1;
+
+    // Controller merge: RFRootWindow.MutateNewChild swaps stock screens
+    // for Revision Framework subclasses (RFMenuScreenLoadGame,
+    // RFConWindowActive, RFPersonaScreenGoals, RFHUDKeypadWindow, ...),
+    // which an exact-class match misses. Fall back to the most specific
+    // registered ancestor: a key that is itself a child of the current
+    // best match is closer to screenClass.
+    best = -1;
+    for (i = 0; i < navCount; i++)
+    {
+        if (ClassIsChildOf(screenClass, navScreenKeys[i])
+            && (best < 0 || ClassIsChildOf(navScreenKeys[i], navScreenKeys[best])))
+            best = i;
+    }
+    return best;
 }
 
 // Walk root's direct children (top-of-z-stack first) and stop at the
@@ -997,6 +1040,20 @@ function int FindPersonaScreenIndex(Class<PersonaScreenBaseWindow> c)
     for (i = 0; i < ArrayCount(PersonaScreens); i++)
     {
         if (PersonaScreens[i] == c)
+            return i;
+    }
+
+    // Controller merge: RFRootWindow.MutateNewChild can swap the goals tab
+    // for RF.RFPersonaScreenGoals (and its fullscreen-notes subclass), so
+    // match subclasses of the tab classes too. The medbot screens subclass
+    // the augmentations and health tabs but are not valid tab targets,
+    // so keep them out explicitly.
+    if (ClassIsChildOf(c, Class'DeusEx.HUDMedBotAddAugsScreen')
+        || ClassIsChildOf(c, Class'DeusEx.HUDMedBotHealthScreen'))
+        return -1;
+    for (i = 0; i < ArrayCount(PersonaScreens); i++)
+    {
+        if (ClassIsChildOf(c, PersonaScreens[i]))
             return i;
     }
     return -1;
