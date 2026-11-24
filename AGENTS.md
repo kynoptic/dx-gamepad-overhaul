@@ -20,7 +20,10 @@ rundown. Where `development.md` and this file disagree, this file wins.
   a player's Setup with `merge/release.py`.** None writes to a game
   folder. Upstream's `build.ps1`,
   `launcher/build.sh` and `nix run .#sync-and-build` build against the
-  stock game and install into it; don't use them for this fork.
+  stock game and install into it; don't use them for this fork. Upstream's
+  `build.yml` workflow, which `development.md` lists, is not kept: it
+  needs upstream's private build tree. CI here runs `checks.yml`, the
+  private-file check and the Python tests, and builds nothing.
 - **"README" in `development.md` means `docs/dxcontroller.md`.** The root
   `README.md` is this fork's landing page.
 - **A code comment that cites `CLAUDE.md` for a quirk means

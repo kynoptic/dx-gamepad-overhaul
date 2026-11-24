@@ -1,0 +1,35 @@
+name: Checks
+
+# The checks that need no game install: the private-file check over every
+# tracked file, and the Python tools' tests. The game scripts and the launcher
+# build only on a machine with the game, so they are not built here.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          # 3.12 or later: unittest exits non-zero when it finds no tests.
+          python-version: '3.14'
+
+      - name: No private files in the tree
+        run: python -X utf8 tools/check_public.py --all
+
+      - name: Test the merge tools
+        run: python -X utf8 -m unittest discover -s merge -p "test_*.py"
+
+      - name: Test the repository tools
+        run: python -X utf8 -m unittest discover -s tools -p "test_*.py"
