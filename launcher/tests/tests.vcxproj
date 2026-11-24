@@ -91,6 +91,7 @@
     <ClCompile Include="SetupFindingsTests.cpp" />
     <ClCompile Include="PayloadArchiveTests.cpp" />
     <ClCompile Include="FileSwapTests.cpp" />
+    <ClCompile Include="ReportScrubTests.cpp" />
     <ClCompile Include="..\src\FrameStats.cpp" />
     <ClCompile Include="..\src\FramePacing.cpp" />
     <ClCompile Include="..\src\CursorPolicy.cpp" />
@@ -113,6 +114,7 @@
     <ClCompile Include="..\setup\SetupFindings.cpp" />
     <ClCompile Include="..\setup\PayloadArchive.cpp" />
     <ClCompile Include="..\setup\FileSwap.cpp" />
+    <ClCompile Include="..\setup\ReportScrub.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="doctest.h" />
@@ -139,6 +141,7 @@
     <ClInclude Include="..\setup\SetupFindings.h" />
     <ClInclude Include="..\setup\PayloadArchive.h" />
     <ClInclude Include="..\setup\FileSwap.h" />
+    <ClInclude Include="..\setup\ReportScrub.h" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

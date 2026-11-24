@@ -88,6 +88,31 @@ TEST_CASE("InstallManifest deletes only an installed file nobody changed")
     CHECK(InstallManifest::Decide(Ours, {false, ""}) == InstallManifest::Action::AlreadyGone);
 }
 
+TEST_CASE("InstallManifest treats a file it can't read as in use, never as gone")
+{
+    const InstallManifest::Entry Ours = {InstallManifest::Kind::File, kHashA, "System\\x"};
+    InstallManifest::FileState Locked;
+    Locked.bExists = true;
+    Locked.bReadable = false;
+    CHECK(InstallManifest::Decide(Ours, Locked) == InstallManifest::Action::InUse);
+
+    InstallManifest::Manifest M;
+    M.Entries = {{InstallManifest::Kind::File, kHashA, "System\\SDL3.dll"},
+                 {InstallManifest::Kind::Backup, kHashB, "Gamepad Overhaul\\backup\\System\\SDL3.dll"}};
+    const std::vector<InstallManifest::PlannedStep> Steps = InstallManifest::PlanUninstall(M, [](const std::string& sPath)
+    {
+        InstallManifest::FileState S;
+        S.bExists = true;
+        S.bReadable = sPath != "System\\SDL3.dll";
+        S.sHash = kHashB;
+        return S;
+    });
+    REQUIRE_FALSE(Steps.empty());
+    CHECK(Steps[0].eStep == InstallManifest::Step::InUse);
+    for (const InstallManifest::PlannedStep& S : Steps)
+        CHECK(S.eStep != InstallManifest::Step::RestoreBackup); //its replacement is still there
+}
+
 TEST_CASE("InstallManifest never deletes a file that was there before the install")
 {
     const InstallManifest::Entry Kept = {InstallManifest::Kind::Kept, kHashB, "System\\SDL3.dll"};
@@ -199,6 +224,35 @@ TEST_CASE("InstallManifest restores a backup even when its replacement was alrea
     REQUIRE(Steps.size() >= 2);
     CHECK(Steps[0] == "gone System\\SDL3.dll");
     CHECK(Steps[1] == "restore System\\SDL3.dll <- Gamepad Overhaul\\backup\\System\\SDL3.dll");
+}
+
+TEST_CASE("InstallManifest keeps only what an interrupted uninstall still has to do")
+{
+    InstallManifest::Manifest M;
+    M.sVersion = "1.0";
+    M.sLauncher = "System\\L.exe";
+    M.Entries = {
+        {InstallManifest::Kind::Folder, "", "Optional Files\\Gamepad Overhaul"},
+        {InstallManifest::Kind::File, kHashA, "Optional Files\\Gamepad Overhaul\\DeusEx.u"},
+        {InstallManifest::Kind::File, kHashA, "System\\L.exe"},
+        {InstallManifest::Kind::File, kHashA, "System\\SDL3.dll"},
+        {InstallManifest::Kind::Backup, kHashB, "Gamepad Overhaul\\backup\\System\\SDL3.dll"},
+        {InstallManifest::Kind::Kept, kHashB, "System\\hapticsprobe.exe"},
+    };
+    //The launcher was in use, and SDL3.dll's original couldn't be moved back.
+    const InstallManifest::Manifest Left = InstallManifest::Leftover(M, {"system\\l.exe", "System\\SDL3.dll"});
+    CHECK(Left.sVersion == "1.0");
+    CHECK(Left.sLauncher == "System\\L.exe");
+    REQUIRE(Left.Entries.size() == 4);
+    CHECK(Left.Entries[0].eKind == InstallManifest::Kind::Folder);
+    CHECK(Left.Entries[1].sPath == "System\\L.exe");
+    CHECK(Left.Entries[2].sPath == "System\\SDL3.dll");
+    CHECK(Left.Entries[3].eKind == InstallManifest::Kind::Backup);
+}
+
+TEST_CASE("InstallManifest leaves nothing to do after a complete uninstall")
+{
+    CHECK(InstallManifest::Leftover(Sample(), {}).Entries.size() == 1); //only the folder, removed if empty
 }
 
 TEST_CASE("InstallManifest matches paths without regard to case, as Windows does")

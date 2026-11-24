@@ -217,7 +217,10 @@ def main() -> None:
     os.makedirs(gate)
     gate_out = os.path.join(gate, 'DeusEx.u')
     log("checking that Setup's build matches build.py's")
-    proc = subprocess.run([setup_exe, '/build', args.game_dir, gate_out], capture_output=True)
+    gate_args = [setup_exe, '/build', args.game_dir, gate_out]
+    if args.transcended_deusex:  # the same Transcended build.py read, wherever it is
+        gate_args += ['/transcended', os.path.abspath(args.transcended_deusex)]
+    proc = subprocess.run(gate_args, capture_output=True)
     with open(os.path.join(gate, 'setup-build.log'), 'wb') as f:
         f.write(proc.stdout + proc.stderr)
     expected = build.read_bytes(os.path.join(out_dir, 'DeusEx.u'))

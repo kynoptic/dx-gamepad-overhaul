@@ -165,6 +165,8 @@ namespace InstallManifest
             return Action::KeepNotOurs;
         if (!Now.bExists)
             return Action::AlreadyGone;
+        if (!Now.bReadable)
+            return Action::InUse;
         return LowerAscii(Now.sHash) == LowerAscii(E.sHash) ? Action::Delete : Action::KeepChanged;
     }
 
@@ -210,10 +212,12 @@ namespace InstallManifest
             const Step eStep = eAction == Action::Delete        ? Step::DeleteFile
                                : eAction == Action::KeepChanged ? Step::KeepChanged
                                : eAction == Action::KeepNotOurs ? Step::KeepNotOurs
+                               : eAction == Action::InUse       ? Step::InUse
                                                                 : Step::AlreadyGone;
             Steps.push_back({eStep, E.sPath, ""});
+            //An original goes back only where its replacement is being removed or is gone already.
             const Entry* pBackup = E.eKind == Kind::File ? BackupOf(E.sPath) : nullptr;
-            if (pBackup && eStep != Step::KeepChanged && StateOf(pBackup->sPath).bExists)
+            if (pBackup && (eStep == Step::DeleteFile || eStep == Step::AlreadyGone) && StateOf(pBackup->sPath).bExists)
                 Restores.push_back({Step::RestoreBackup, E.sPath, pBackup->sPath});
         }
         Steps.insert(Steps.end(), Restores.begin(), Restores.end());
@@ -222,6 +226,27 @@ namespace InstallManifest
         for (const std::string& sFolder : Folders)
             Steps.push_back({Step::RemoveFolder, sFolder, ""});
         return Steps;
+    }
+
+    Manifest Leftover(const Manifest& M, const std::vector<std::string>& FailedPaths)
+    {
+        auto Failed = [&FailedPaths](const std::string& sPath)
+        {
+            return std::any_of(FailedPaths.begin(), FailedPaths.end(),
+                               [&sPath](const std::string& s) { return LowerAscii(s) == LowerAscii(sPath); });
+        };
+        Manifest Left;
+        Left.sVersion = M.sVersion;
+        Left.sLauncher = M.sLauncher;
+        const std::string sBackupPrefix = BackupPathFor("");
+        for (const Entry& E : M.Entries)
+        {
+            const bool bKeep = E.eKind == Kind::Folder || (E.eKind == Kind::File && Failed(E.sPath)) ||
+                               (E.eKind == Kind::Backup && Failed(E.sPath.substr(sBackupPrefix.size())));
+            if (bKeep)
+                Left.Entries.push_back(E);
+        }
+        return Left;
     }
 
     std::vector<Entry> Dropped(const Manifest& Old, const Manifest& New)

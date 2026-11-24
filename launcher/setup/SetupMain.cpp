@@ -2,8 +2,10 @@
 // (SetupUi.cpp). The switches below run one job without any window, for the
 // release script and for testing:
 //
-//   /build <game folder> <output file>
-//       Builds DeusEx.u from the game's Transcended and writes it.
+//   /build <game folder> <output file> [/transcended <DeusEx.u>]
+//       Builds DeusEx.u from the game's Transcended and writes it; /transcended
+//       names Transcended's own DeusEx.u when it isn't in the game's folder, as
+//       merge/release.py's --transcended-deusex does after a hand install.
 //       Exit 0: built and identical to the release's; 2: built but different;
 //       3: the patches don't fit this Transcended; 1: anything else.
 //   /silent-install <game folder>
@@ -49,7 +51,8 @@ namespace
         WriteFile(h, s.data(), static_cast<DWORD>(s.size()), &dwWritten, nullptr);
     }
 
-    int HeadlessBuild(const std::wstring& sGame, const std::wstring& sOut, const std::wstring& sPayloadFile)
+    int HeadlessBuild(const std::wstring& sGame, const std::wstring& sOut, const std::wstring& sPayloadFile,
+                      const std::wstring& sTranscended)
     {
         SetupEngine::CReport Report;
         SetupEngine::Payload P;
@@ -59,8 +62,23 @@ namespace
             Print(L"setup: " + sError + L"\r\n");
             return 1;
         }
-        const SetupEngine::TranscendedSource Source =
-            SetupEngine::FindTranscendedSource(sGame, PayloadArchive::Meta(P.A, "transcended_sha256"));
+        const std::string sTested = PayloadArchive::Meta(P.A, "transcended_sha256");
+        SetupEngine::TranscendedSource Source;
+        if (sTranscended.empty())
+        {
+            Source = SetupEngine::FindTranscendedSource(sGame, sTested);
+        }
+        else
+        {
+            std::string sHash;
+            if (!SetupEngine::Sha256File(sTranscended, sHash))
+            {
+                Print(L"setup: can't read " + sTranscended + L"\r\n");
+                return 1;
+            }
+            Source.sPath = sTranscended;
+            Source.bTested = sHash == sTested;
+        }
         const SetupEngine::BuildResult R = SetupEngine::BuildDeusEx(P, sGame, Source, Report, nullptr, nullptr);
         Print(Report.Text());
         if (R.eOutcome != SetupEngine::BuildOutcome::Built)
@@ -129,18 +147,27 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE, PWSTR, int)
         Args.emplace_back(ppszArgv[i]);
     LocalFree(ppszArgv);
 
-    std::wstring sPayloadFile;
-    for (size_t i = 0; i + 1 < Args.size(); ++i)
+    //Takes "<name> <value>" out of the arguments and returns the value, or empty.
+    auto TakeOption = [&Args](const wchar_t* pszName) -> std::wstring
     {
-        if (_wcsicmp(Args[i].c_str(), L"/payload") == 0)
+        for (size_t i = 0; i + 1 < Args.size(); ++i)
         {
-            sPayloadFile = Args[i + 1];
-            Args.erase(Args.begin() + static_cast<std::ptrdiff_t>(i), Args.begin() + static_cast<std::ptrdiff_t>(i) + 2);
-            break;
+            if (_wcsicmp(Args[i].c_str(), pszName) == 0)
+            {
+                const std::wstring sValue = Args[i + 1];
+                Args.erase(Args.begin() + static_cast<std::ptrdiff_t>(i), Args.begin() + static_cast<std::ptrdiff_t>(i) + 2);
+                return sValue;
+            }
         }
+        return std::wstring();
+    };
+    const std::wstring sPayloadFile = TakeOption(L"/payload");
+    if (!Args.empty() && _wcsicmp(Args[0].c_str(), L"/build") == 0)
+    {
+        const std::wstring sTranscended = TakeOption(L"/transcended");
+        if (Args.size() == 3)
+            return HeadlessBuild(Args[1], Args[2], sPayloadFile, sTranscended);
     }
-    if (Args.size() == 3 && _wcsicmp(Args[0].c_str(), L"/build") == 0)
-        return HeadlessBuild(Args[1], Args[2], sPayloadFile);
     if (Args.size() == 2 && _wcsicmp(Args[0].c_str(), L"/silent-install") == 0)
         return HeadlessInstall(Args[1], sPayloadFile);
     if (Args.size() == 2 && _wcsicmp(Args[0].c_str(), L"/silent-uninstall") == 0)

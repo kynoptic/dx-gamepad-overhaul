@@ -38,12 +38,14 @@ namespace InstallManifest
         KeepChanged, //the player or another mod changed it since: leave it and say so
         AlreadyGone,
         KeepNotOurs,
+        InUse,       //there but unreadable, so a program holds it: uninstall can't finish yet
     };
 
     struct FileState
     {
         bool bExists = false;
         std::string sHash;
+        bool bReadable = true; //false when it exists but couldn't be read to hash
     };
 
     std::string Write(const Manifest& M);
@@ -51,6 +53,11 @@ namespace InstallManifest
 
     //What uninstall does with one file entry, given the file as it is now.
     Action Decide(const Entry& E, const FileState& Now);
+
+    //The record an uninstall leaves when some files couldn't be removed or put
+    //back: those files' entries, their backups and the folders, so running
+    //uninstall again finishes the job. Kept files drop out; nothing removes them.
+    Manifest Leftover(const Manifest& M, const std::vector<std::string>& FailedPaths);
 
     //Files the old install wrote that the new one doesn't: an update removes them if unchanged.
     std::vector<Entry> Dropped(const Manifest& Old, const Manifest& New);
@@ -67,6 +74,7 @@ namespace InstallManifest
         KeepChanged,   //changed since the install: left, and its backup with it
         KeepNotOurs,
         AlreadyGone,
+        InUse,         //left for another try
         RestoreBackup, //move sFrom back to sPath
         RemoveFolder,  //only if empty
     };

@@ -1,6 +1,7 @@
 #include "SetupEngine.h"
 
 #include "IniEdit.h"
+#include "ReportScrub.h"
 #include "UcSource.h"
 #include "UnrealPackage.h"
 
@@ -208,22 +209,19 @@ namespace SetupEngine
 {
     void CReport::Line(const std::wstring& sLine)
     {
-        std::wstring s = sLine;
-        wchar_t szProfile[MAX_PATH] = {}, szShort[MAX_PATH] = {};
+        //Every spelling of the profile folder: the work folder can sit under its 8.3 short form, such as
+        //PLAYER~1, and USERPROFILE can itself be the short form.
+        std::vector<std::wstring> Forms;
+        wchar_t szProfile[MAX_PATH] = {}, szOther[MAX_PATH] = {};
         if (GetEnvironmentVariableW(L"USERPROFILE", szProfile, MAX_PATH))
         {
-            //Both spellings: the work folder can sit under the profile's 8.3 short form, such as PLAYER~1.
-            std::vector<std::wstring> Forms = {LowerW(szProfile)};
-            if (GetShortPathNameW(szProfile, szShort, MAX_PATH) && LowerW(szShort) != Forms[0])
-                Forms.push_back(LowerW(szShort));
-            for (const std::wstring& sProfile : Forms)
-            {
-                for (size_t At = LowerW(s).find(sProfile); !sProfile.empty() && At != std::wstring::npos;
-                     At = LowerW(s).find(sProfile, At + 13))
-                    s.replace(At, sProfile.size(), L"%USERPROFILE%");
-            }
+            Forms.push_back(szProfile);
+            if (GetShortPathNameW(szProfile, szOther, MAX_PATH))
+                Forms.push_back(szOther);
+            if (GetLongPathNameW(szProfile, szOther, MAX_PATH))
+                Forms.push_back(szOther);
         }
-        m_sText += s + L"\r\n";
+        m_sText += ReportScrub::Scrub(sLine, Forms) + L"\r\n";
     }
 
     bool CReport::Save(const std::wstring& sPath) const

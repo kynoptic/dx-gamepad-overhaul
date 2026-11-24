@@ -48,7 +48,7 @@ Setup takes these switches for testing, each with an optional `/payload <file>` 
 | --- | --- |
 | `/silent-install "<game>"` | Checks, builds and installs without a window, printing the findings and the report |
 | `/silent-uninstall "<game>"` | Removes what the install record lists, without a window |
-| `/build "<game>" <file>` | Builds `DeusEx.u` only and writes it to `<file>`; the release script's check |
+| `/build "<game>" <file>` | Builds `DeusEx.u` only and writes it to `<file>`; the release script's check. Add `/transcended "<DeusEx.u>"` to build from Transcended's original when it isn't in the game's Transcended folder |
 | `/preview <page>` | Shows one page with sample text and does nothing; `SetupUi.cpp` lists the page names |
 | `/game "<game>"` | Opens the pages for that folder instead of searching for the game |
 

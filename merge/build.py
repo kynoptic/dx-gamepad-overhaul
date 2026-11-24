@@ -338,14 +338,15 @@ def main() -> None:
     ap.add_argument('--dxc-release', required=True)
     ap.add_argument('--work', required=True)
     ap.add_argument('--transcended-deusex',
-                    help="Transcended's own DeusEx.u; defaults to the installed one, which is the merge once installed")
+                    help="Transcended's own DeusEx.u; defaults to the one in Transcended's folder, "
+                         "which a hand install replaces with the merge")
     args = ap.parse_args()
 
     game_system = os.path.join(args.game_dir, 'System')
     transcended_dir = os.path.join(args.game_dir, 'Optional Files', 'Transcended')
     transcended_deusex = args.transcended_deusex or os.path.join(transcended_dir, 'DeusEx.u')
     require_sha256(transcended_deusex, TRANSCENDED_DEUSEX_SHA256,
-                   "Transcended's DeusEx.u (pass --transcended-deusex the .bak beside an installed merge)")
+                   "Transcended's DeusEx.u (after a hand install, pass --transcended-deusex the original kept beside it)")
     for required in (os.path.join(game_system, 'UCC.exe'), os.path.join(game_system, 'HTK.dll'),
                      os.path.join(transcended_dir, 'RF.u'),
                      os.path.join(args.dxc_release, 'DXController.u'), os.path.join(args.dxc_release, 'DeusEx.u')):

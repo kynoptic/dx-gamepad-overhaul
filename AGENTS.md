@@ -80,9 +80,10 @@ trailing whitespace.
 - **The build compiles the working tree, not a commit.** Another
   session's uncommitted edits ship in your packages. When `git status`
   shows changes that aren't yours, build from `git worktree add <dir> <sha>`.
-- **`--work` must not exist yet**, and once the overhaul is installed the
-  build needs `--transcended-deusex` pointing at Transcended's original
-  `DeusEx.u`, or it fails against the merged copy.
+- **`--work` must not exist yet**, and after a hand install, which
+  replaces Transcended's `DeusEx.u` with the merge, the build needs
+  `--transcended-deusex` pointing at the original, or it fails against
+  the merged copy. Setup's install leaves Transcended's file as shipped.
 - **No `defaultproperties` change on an existing DXController class, and
   no default on a `transient` variable in a new class.** Both fail the
   checks; set the value at runtime.

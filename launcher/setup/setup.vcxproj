@@ -74,6 +74,7 @@
     <ClCompile Include="SetupFindings.cpp" />
     <ClCompile Include="PayloadArchive.cpp" />
     <ClCompile Include="FileSwap.cpp" />
+    <ClCompile Include="ReportScrub.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="SetupUi.h" />
@@ -87,6 +88,7 @@
     <ClInclude Include="SetupFindings.h" />
     <ClInclude Include="PayloadArchive.h" />
     <ClInclude Include="FileSwap.h" />
+    <ClInclude Include="ReportScrub.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="setup.rc" />

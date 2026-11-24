@@ -30,6 +30,8 @@ namespace SetupFindings
         BuildFailedVersion, //the patches don't fit this Transcended
         BuildFailedOther,   //the tested Transcended, but the build still failed
         InstallFailed,      //copying the files failed; everything was rolled back
+        InstallNotRestored, //copying failed, and some originals couldn't be put back
+        UninstallIncomplete, //some files couldn't be removed; the record stays for another try
         BuildUnmatched,
         PadSoundsFailed,
         ShortcutFailed,
@@ -67,7 +69,7 @@ namespace SetupFindings
         uint64_t NeededMb = 0;
         uint64_t FreeMb = 0;
         std::wstring sLauncherPath;
-        size_t ChangedFiles = 0;
+        size_t ChangedFiles = 0; //also the count of files not put back, or not removed
     };
 
     struct Message
@@ -87,7 +89,7 @@ namespace SetupFindings
         bool bHasTranscended = false;
         bool bTranscendedOriginalFound = false; //a file with the tested hash is in Transcended's folder
         bool bTranscendedIsOverhaul = false;    //the file there is an earlier hand-installed merge
-        bool bFrameworkMatches = true;          //RF.u and OpenAugTree.u have the tested hashes
+        bool bFrameworkMatches = true;          //RF.u, OpenAugTree.u and the stock IpDrv.u have the tested hashes
         bool bGameRunning = false;
         bool bCanWrite = true;
         uint64_t FreeMb = 0;

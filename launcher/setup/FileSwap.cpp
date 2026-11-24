@@ -25,9 +25,9 @@ namespace FileSwap
         return true;
     }
 
-    bool RollBack(std::vector<Item>& Items, const Ops& O)
+    size_t RollBack(std::vector<Item>& Items, const Ops& O)
     {
-        bool bAllBack = true;
+        size_t NotBack = 0;
         for (auto It = Items.rbegin(); It != Items.rend(); ++It)
         {
             if (It->bCommitted)
@@ -37,12 +37,12 @@ namespace FileSwap
                 if (O.Move(OldOf(It->sTarget), It->sTarget))
                     It->bMovedOld = false;
                 else
-                    bAllBack = false;
+                    ++NotBack;
             }
             O.Delete(NewOf(It->sTarget));
             It->bCommitted = false;
         }
-        return bAllBack;
+        return NotBack;
     }
 
     void Finish(const std::vector<Item>& Items, const Ops& O)

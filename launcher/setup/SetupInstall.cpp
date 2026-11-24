@@ -447,7 +447,13 @@ namespace SetupInstall
         F.bHasTranscended = G.bHasTranscended && !C.Source.sPath.empty();
         F.bTranscendedOriginalFound = C.Source.bTested;
         F.bTranscendedIsOverhaul = C.Source.bIsOverhaul;
-        for (const std::string& sEntry : PayloadArchive::MetaAll(P.A, "framework_sha256"))
+        //The packages the build reads besides Transcended's DeusEx.u: Revision Framework, OpenAugTree, and
+        //the stock IpDrv.u the compile runs against, which build.py also requires by hash.
+        std::vector<std::string> Pinned = PayloadArchive::MetaAll(P.A, "framework_sha256");
+        const std::string sIpDrvHash = PayloadArchive::Meta(P.A, "stock_ipdrv_sha256");
+        if (!sIpDrvHash.empty())
+            Pinned.push_back("System\\1112fm DeusEx\\IpDrv.u " + sIpDrvHash);
+        for (const std::string& sEntry : Pinned)
         {
             const size_t Space = sEntry.find_last_of(' ');
             std::string sHash;
@@ -625,13 +631,18 @@ namespace SetupInstall
             return MoveFileExW(sFrom.c_str(), sTo.c_str(), MOVEFILE_REPLACE_EXISTING) != FALSE;
         };
         Disk.Delete = [](const std::wstring& sPath) { return DeleteFileW(sPath.c_str()) != FALSE; };
-        auto RollBack = [&]()
+        //Rolls back and says which page the player sees: only a full rollback leaves the game as it was.
+        auto Fail = [&]() -> Result&
         {
-            if (!FileSwap::RollBack(Staged, Disk))
+            const size_t NotBack = FileSwap::RollBack(Staged, Disk);
+            if (NotBack)
             {
                 //Keep the backups too: an original that couldn't go back still sits beside its place.
-                Report.Line(L"install: couldn't put every original back; each is beside its place as <name>.dxgo-old");
-                return;
+                Report.Line(L"install: couldn't put " + std::to_wstring(NotBack) +
+                            L" original(s) back; each is beside its place as <name>.dxgo-old");
+                R.Notes = {SetupFindings::Id::InstallNotRestored};
+                R.Params.ChangedFiles = NotBack;
+                return R;
             }
             for (const std::wstring& s : NewBackups)
                 DeleteFileW(s.c_str());
@@ -642,6 +653,8 @@ namespace SetupInstall
                 if (!bHadManifest)
                     RemoveDirectoryW((sGame + L"\\" + pszFolder).c_str());
             Report.Line(L"install: rolled back; the game is as it was");
+            R.Notes = {SetupFindings::Id::InstallFailed};
+            return R;
         };
         for (const CItem& I : Items)
         {
@@ -668,9 +681,7 @@ namespace SetupInstall
                     if (!SetupEngine::MakeDirs(Parent(sBackup)) || !CopyFileW(sTarget.c_str(), sBackup.c_str(), FALSE))
                     {
                         Report.Line(L"install: can't keep a backup of " + I.sRel);
-                        RollBack();
-                        R.Notes = {SetupFindings::Id::InstallFailed};
-                        return R;
+                        return Fail();
                     }
                     NewBackups.push_back(sBackup);
                     New.Entries.push_back({InstallManifest::Kind::Backup, sCurrent, sBackupRel});
@@ -685,9 +696,35 @@ namespace SetupInstall
             if (!SetupEngine::MakeDirs(Parent(sTarget)) || !SetupEngine::WriteAll(sTarget + L".dxgo-new", I.sData))
             {
                 Report.Line(L"install: can't write " + I.sRel + L" (Windows code " + std::to_wstring(GetLastError()) + L")");
-                RollBack();
-                R.Notes = {SetupFindings::Id::InstallFailed};
-                return R;
+                return Fail();
+            }
+        }
+        //Setup's own copy, for uninstalling from Installed apps, and the install record go in with the
+        //rest, so an install never lands without the record uninstall works from.
+        const std::wstring sSetupDir = sGame + L"\\" + kszSetupFolder;
+        const std::wstring sOwnCopy = sSetupDir + L"\\Setup.exe";
+        std::vector<std::pair<std::wstring, std::string>> OwnFiles;
+        if (LowerW(OwnPath()) != LowerW(sOwnCopy))
+        {
+            std::string sSetupBytes;
+            if (!SetupEngine::ReadAll(OwnPath(), sSetupBytes))
+            {
+                Report.Line(L"install: can't read Setup itself to keep a copy");
+                return Fail();
+            }
+            OwnFiles.emplace_back(sOwnCopy, sSetupBytes);
+        }
+        OwnFiles.emplace_back(sGame + L"\\" + kszManifest, InstallManifest::Write(New));
+        for (const auto& Own : OwnFiles)
+        {
+            FileSwap::Item S;
+            S.sTarget = Own.first;
+            S.bHadOld = FileExists(Own.first);
+            Staged.push_back(S);
+            if (!SetupEngine::MakeDirs(sSetupDir) || !SetupEngine::WriteAll(Own.first + L".dxgo-new", Own.second))
+            {
+                Report.Line(L"install: can't write " + Own.first + L" (Windows code " + std::to_wstring(GetLastError()) + L")");
+                return Fail();
             }
         }
         if (!FileSwap::Commit(Staged, Disk))
@@ -696,9 +733,7 @@ namespace SetupInstall
             const auto Stuck = std::find_if(Staged.begin(), Staged.end(), [](const FileSwap::Item& I) { return !I.bCommitted; });
             Report.Line(L"install: can't put " + (Stuck == Staged.end() ? std::wstring(L"a file") : Stuck->sTarget) +
                         L" in place (Windows code " + std::to_wstring(dwError) + L")");
-            RollBack();
-            R.Notes = {SetupFindings::Id::InstallFailed};
-            return R;
+            return Fail();
         }
         FileSwap::Finish(Staged, Disk);
         for (const InstallManifest::Entry& E : InstallManifest::Dropped(Old, New))
@@ -709,14 +744,6 @@ namespace SetupInstall
                 Report.Line(L"install: removed " + Utf8ToWide(E.sPath) + L", which this version no longer uses");
         }
 
-        //Setup's own copy, for uninstalling from Installed apps.
-        const std::wstring sSetupDir = sGame + L"\\" + kszSetupFolder;
-        SetupEngine::MakeDirs(sSetupDir);
-        const std::wstring sOwnCopy = sSetupDir + L"\\Setup.exe";
-        if (LowerW(OwnPath()) != LowerW(sOwnCopy) && !CopyFileW(OwnPath().c_str(), sOwnCopy.c_str(), FALSE))
-            Report.Line(L"install: can't keep a copy of Setup for uninstalling");
-        if (!SetupEngine::WriteAll(sGame + L"\\" + kszManifest, InstallManifest::Write(New)))
-            Report.Line(L"install: can't write the install record");
         RegisterUninstall(sGame, R.Params.sLauncherPath, New.sVersion, Report);
 
         Step(98, L"Adding shortcuts");
@@ -746,11 +773,14 @@ namespace SetupInstall
         }
         const std::wstring sLauncher = sGame + L"\\" + Utf8ToWide(M.sLauncher);
         size_t Changed = 0;
+        std::vector<std::string> Failed; //files still in place, or originals not put back
         for (const InstallManifest::PlannedStep& S : InstallManifest::PlanUninstall(M, [&sGame](const std::string& sRel)
              {
                  InstallManifest::FileState State;
                  const std::wstring sPath = sGame + L"\\" + Utf8ToWide(sRel);
-                 State.bExists = FileExists(sPath) && SetupEngine::Sha256File(sPath, State.sHash);
+                 State.bExists = FileExists(sPath);
+                 //A file a program holds open can't be read; that is "in use", never "gone".
+                 State.bReadable = !State.bExists || SetupEngine::Sha256File(sPath, State.sHash);
                  return State;
              }))
         {
@@ -759,16 +789,29 @@ namespace SetupInstall
             {
             case InstallManifest::Step::DeleteFile:
                 if (!DeleteFileW(sPath.c_str()))
-                    Report.Line(L"uninstall: can't delete " + Utf8ToWide(S.sPath));
+                {
+                    Report.Line(L"uninstall: can't delete " + Utf8ToWide(S.sPath) + L" (Windows code " + std::to_wstring(GetLastError()) + L")");
+                    Failed.push_back(S.sPath);
+                }
                 break;
             case InstallManifest::Step::RestoreBackup:
                 if (MoveFileExW((sGame + L"\\" + Utf8ToWide(S.sFrom)).c_str(), sPath.c_str(), MOVEFILE_REPLACE_EXISTING))
+                {
                     Report.Line(L"uninstall: put back the original " + Utf8ToWide(S.sPath));
+                }
                 else
+                {
                     Report.Line(L"uninstall: can't put back " + Utf8ToWide(S.sPath));
+                    if (std::find(Failed.begin(), Failed.end(), S.sPath) == Failed.end())
+                        Failed.push_back(S.sPath);
+                }
                 break;
             case InstallManifest::Step::RemoveFolder:
                 RemoveDirectoryW(sPath.c_str());
+                break;
+            case InstallManifest::Step::InUse:
+                Report.Line(L"uninstall: can't remove " + Utf8ToWide(S.sPath) + L": a program has it open");
+                Failed.push_back(S.sPath);
                 break;
             case InstallManifest::Step::KeepChanged:
                 ++Changed;
@@ -784,6 +827,19 @@ namespace SetupInstall
         RemoveShortcutTo(ShortcutPath(FOLDERID_Desktop, sName), sLauncher, Report);
         if (SUCCEEDED(hrCom))
             CoUninitialize();
+        if (!Failed.empty())
+        {
+            //Keep the record, Setup's copy and the Installed apps entry, so uninstalling again finishes the job.
+            if (!SetupEngine::WriteAll(sGame + L"\\" + kszManifest, InstallManifest::Write(InstallManifest::Leftover(M, Failed))))
+                Report.Line(L"uninstall: can't update the install record");
+            R.Params.ChangedFiles = Failed.size();
+            R.Notes.push_back(SetupFindings::Id::UninstallIncomplete);
+            if (Changed)
+                Report.Line(L"uninstall: also left " + std::to_wstring(Changed) + L" file(s) that changed since the install");
+            Report.Line(L"uninstall: incomplete; " + std::to_wstring(Failed.size()) + L" file(s) left for another try");
+            R.bOk = true;
+            return R;
+        }
         HKEY hKey = nullptr;
         if (RegOpenKeyExW(HKEY_CURRENT_USER, kszUninstallKey, 0, KEY_READ, &hKey) == ERROR_SUCCESS)
         {

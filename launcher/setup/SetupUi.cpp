@@ -70,7 +70,8 @@ namespace
     //Findings reported after an attempt: their way out is Close, not Cancel.
     bool AfterAttempt(Id eId)
     {
-        return eId == Id::BuildFailedVersion || eId == Id::BuildFailedOther || eId == Id::InstallFailed;
+        return eId == Id::BuildFailedVersion || eId == Id::BuildFailedOther || eId == Id::InstallFailed ||
+               eId == Id::InstallNotRestored;
     }
 
     //More than three buttons wrap onto a second row beside the details expander.
@@ -235,7 +236,13 @@ namespace
                 break;
             }
             if (!m_bInstalled)
-                return Finding(Id::InstallFailed);
+            {
+                //The install says which: everything put back, or some originals left beside their places.
+                const Id eFailure = !m_Result.Notes.empty() && m_Result.Notes.front() == Id::InstallNotRestored ? Id::InstallNotRestored
+                                                                                                                 : Id::InstallFailed;
+                m_Check.Params.ChangedFiles = m_Result.Params.ChangedFiles;
+                return Finding(eFailure);
+            }
             std::vector<Id> Notes = m_Result.Notes;
             if (!m_Build.bMatchesRelease)
                 Notes.insert(Notes.begin(), Id::BuildUnmatched);
@@ -406,10 +413,16 @@ namespace
         std::unique_ptr<CPage> UninstallDone(const SetupInstall::Result& R)
         {
             std::unique_ptr<CPage> P = NewPage();
-            P->sMain = R.bOk ? L"The Gamepad Overhaul is removed" : L"There was nothing to remove";
-            P->sContent = R.bOk ? L"Deus Ex starts as it did before, from its usual shortcut."
-                                : L"I couldn't find the overhaul's install record" + (m_sGame.empty() ? std::wstring() : L" in " + m_sGame) +
-                                      L", so nothing was changed.";
+            const bool bIncomplete = std::find(R.Notes.begin(), R.Notes.end(), Id::UninstallIncomplete) != R.Notes.end();
+            P->sMain = !R.bOk ? L"There was nothing to remove"
+                       : bIncomplete ? L"The Gamepad Overhaul is partly removed"
+                                     : L"The Gamepad Overhaul is removed";
+            P->sContent = !R.bOk ? L"I couldn't find the overhaul's install record" + (m_sGame.empty() ? std::wstring() : L" in " + m_sGame) +
+                                       L", so nothing was changed."
+                          : bIncomplete ? L"Most of it is gone; a few files are left for another try."
+                                        : L"Deus Ex starts as it did before, from its usual shortcut.";
+            if (bIncomplete)
+                P->pszIcon = TD_WARNING_ICON;
             for (const Id eId : R.Notes)
             {
                 const SetupFindings::Message M = SetupFindings::Describe(eId, R.Params);
@@ -442,7 +455,7 @@ namespace
                 {L"no-transcended", Id::NoTranscended}, {L"transcended-replaced", Id::TranscendedReplaced},
                 {L"game-running", Id::GameRunning}, {L"cant-write", Id::CantWrite}, {L"low-disk-space", Id::LowDiskSpace},
                 {L"build-failed-version", Id::BuildFailedVersion}, {L"build-failed-other", Id::BuildFailedOther},
-                {L"install-failed", Id::InstallFailed}};
+                {L"install-failed", Id::InstallFailed}, {L"install-not-restored", Id::InstallNotRestored}};
             for (const auto& F : Findings)
                 if (sName == F.pszName)
                     return Finding(F.eId);
@@ -486,6 +499,14 @@ namespace
             {
                 SetupInstall::Result R;
                 R.bOk = true;
+                return UninstallDone(R);
+            }
+            if (sName == L"uninstall-incomplete")
+            {
+                SetupInstall::Result R;
+                R.bOk = true;
+                R.Params = Params();
+                R.Notes = {Id::UninstallIncomplete};
                 return UninstallDone(R);
             }
             if (sName == L"uninstall-done-kept")

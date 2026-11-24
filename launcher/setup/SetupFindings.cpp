@@ -11,6 +11,12 @@ namespace
     const wchar_t* const kszWarnState = L"Your game stays exactly as it is, and Uninstall removes the overhaul completely.";
     const wchar_t* const kszInstalled = L"The overhaul is installed.";
 
+    //"1 file", "3 files".
+    std::wstring Count(size_t Files)
+    {
+        return std::to_wstring(Files) + (Files == 1 ? L" file" : L" files");
+    }
+
     SetupFindings::Message Make(Id eId, std::wstring sTitle, std::wstring sBody, const wchar_t* pszState,
                                 std::vector<Action> Actions)
     {
@@ -39,6 +45,7 @@ namespace SetupFindings
         case Id::PadSoundsFailed:
         case Id::ShortcutFailed:
         case Id::ChangedFilesKept:
+        case Id::UninstallIncomplete:
             return Tier::Note;
         default:
             return Tier::Stop;
@@ -96,9 +103,9 @@ namespace SetupFindings
                         L"to it, and if that works it will most likely run fine.",
                         kszWarnState, {Action::Install, Action::SeeSupportedVersions, Action::Cancel});
         case Id::FrameworkDiffers:
-            return Make(eId, L"Some Transcended files are different",
-                        L"Some of Transcended's files aren't the ones the overhaul was tested with. The overhaul will "
-                        L"most likely run fine.",
+            return Make(eId, L"Some game files are different",
+                        L"Some of the Community Update and Transcended files the overhaul builds on aren't the ones it "
+                        L"was tested with. The overhaul will most likely run fine.",
                         kszWarnState, {Action::Install, Action::Cancel});
         case Id::BuildFailedVersion:
             return Make(eId, L"The overhaul doesn't fit your Transcended",
@@ -115,6 +122,20 @@ namespace SetupFindings
                         L"I couldn't copy the overhaul's files into your game folder, so I put everything back as it "
                         L"was. Try again, and if it happens again, report the problem.",
                         L"Your game is exactly as it was.", {Action::TryAgain, Action::ReportProblem, Action::Cancel});
+        case Id::InstallNotRestored:
+            return Make(eId, L"Some of your files need putting back",
+                        L"I couldn't copy the overhaul's files, and " + Count(P.ChangedFiles) +
+                            L" couldn't go back where " + (P.ChangedFiles == 1 ? L"it was" : L"they were") +
+                            L". Each is in the same folder with \".dxgo-old\" added to its name: remove that ending to "
+                            L"put it back, or report the problem.",
+                        L"Deus Ex may not start until those files are back.",
+                        {Action::OpenGameFolder, Action::ReportProblem, Action::Cancel});
+        case Id::UninstallIncomplete:
+            return Make(eId, L"Some files couldn't be removed",
+                        Count(P.ChangedFiles) + (P.ChangedFiles == 1 ? L" was" : L" were") +
+                            L" in use, so I left the overhaul in Installed apps to finish later. Close Deus Ex and "
+                            L"anything else using the game folder, then uninstall again.",
+                        L"The rest of the overhaul is removed.", {Action::OpenGameFolder});
         case Id::BuildUnmatched:
             return Make(eId, L"Installed, with a small difference",
                         L"The overhaul built on your PC doesn't exactly match the tested build. It will most likely "
@@ -131,7 +152,7 @@ namespace SetupFindings
                         kszInstalled, {Action::OpenGameFolder});
         case Id::ChangedFilesKept:
             return Make(eId, L"Some files were left in place",
-                        (P.ChangedFiles == 1 ? std::wstring(L"1 file was") : std::to_wstring(P.ChangedFiles) + L" files were") +
+                        Count(P.ChangedFiles) + (P.ChangedFiles == 1 ? L" was" : L" were") +
                             L" changed after the install, by you or another mod, so I left them where they are. The "
                             L"rest of the overhaul is removed.",
                         L"The overhaul is uninstalled.", {Action::OpenGameFolder});

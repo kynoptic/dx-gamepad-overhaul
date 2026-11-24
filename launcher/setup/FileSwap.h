@@ -29,8 +29,8 @@ namespace FileSwap
     //Stops at the first failed move; true when every item is in place.
     bool Commit(std::vector<Item>& Items, const Ops& O);
 
-    //True when every original is back where it was.
-    bool RollBack(std::vector<Item>& Items, const Ops& O);
+    //How many originals couldn't be put back; each still sits at its target + ".dxgo-old".
+    size_t RollBack(std::vector<Item>& Items, const Ops& O);
 
     void Finish(const std::vector<Item>& Items, const Ops& O);
 }
