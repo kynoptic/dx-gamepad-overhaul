@@ -71,6 +71,8 @@ For building and tuning:
 
 Built on DXController by dsgls, Deus Exe by Marijn Kentie, Transcended by Hawkbird, and Revision Framework by its authors. The trigger model and the starting values of several haptic recipes come from the [RDR2 DualSense mod](https://github.com/OldKrab/rdr2-dualsense) by OldKrab. PlayStation glyphs are from Kenney's Input Prompts. [The third-party notices](THIRD-PARTY-NOTICES.md) list each one and its license.
 
+An AI coding assistant wrote much of this fork's code, under the author's direction and play-testing.
+
 ## License
 
 GPLv3 or later, as DXController is: see [the license text](LICENSE). Files modified from the original game are copyright Ion Storm and no license claim is made for them, the launcher is built on Deus Exe, which states no license, and Transcended's classes are included only as patches. [The third-party notices](THIRD-PARTY-NOTICES.md) give each part's terms.
