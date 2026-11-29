@@ -1,0 +1,25 @@
+# Changelog
+
+What changes for players in each release of Deus Ex Gamepad Overhaul. Build and tooling changes are in [the engineering log](DEVLOG.md).
+
+## [Unreleased]
+
+## [0.9.0] - 2026-11-28
+
+The first public beta: everything the overhaul adds on top of DXController.
+
+### Added
+
+- **Added rumble cues for combat, movement, tools and low health.** A wired DualSense plays each cue as an HD haptic waveform instead.
+- **Added adaptive trigger effects for each weapon class.** They need a DualSense.
+- **Added held-item sounds on the DualSense's speaker.** The Sound page has on/off, volume and delay settings.
+- **Added a weapon wheel and an augmentation wheel.** Time slows while a wheel is open.
+- **Added a modern pad layout.** The layout is fixed in this version. The right stick also turns slower while your aim rests on a hostile.
+- **Added a belt the game fills and keeps in order.**
+- **Added inventory arrange, weapon rotation and automatic ammo switching.**
+- **Added PlayStation and Xbox button prompts, including an interact prompt.**
+- **Added contextual tools, keypad bypass and known-code entry.** Known Codes is off by default; both have settings under Game Options.
+- **Added a one-file installer that sits beside Transcended.** Setup changes none of Transcended's files, and Windows' Installed apps removes it.
+
+[Unreleased]: https://github.com/kynoptic/dx-gamepad-overhaul/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/kynoptic/dx-gamepad-overhaul/releases/tag/v0.9.0

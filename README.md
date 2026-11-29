@@ -48,9 +48,6 @@ Setup finds the game, builds the overhaul from your own copy of Transcended in a
 
 Setup isn't code-signed, so Windows may say it protected your PC. Choose **More info**, then **Run anyway**.
 
-> [!NOTE]
-> No release is published yet. Until one is, [build Setup yourself](docs/building.md#build-a-release).
-
 ## Documentation
 
 For playing:
@@ -60,6 +57,7 @@ For playing:
 | [Controls and settings](docs/features.md) | The pad layout, wheels, belt, inventory and button prompts, with their ini settings |
 | [Haptics, triggers and the pad speaker](docs/haptics.md) | What each pad gets, every cue and trigger effect, and the settings |
 | [DXController's README](docs/dxcontroller.md) | The base mod's controls, settings and renderer notes |
+| [Changelog](CHANGELOG.md) | What each release changes for players |
 
 For building and tuning:
 
