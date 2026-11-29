@@ -13,6 +13,9 @@
       <!-- PROJECTNAME=L"DeusExe" intentionally hardcoded: this names the section in users' DeusEx.ini.
            Derived from $(ProjectName) would silently orphan existing user settings after the rename. -->
       <PreprocessorDefinitions>PROJECTNAME=L"DeusExe";_USE_MATH_DEFINES;NOMINMAX;_REALLY_WANT_DEBUG;WINDOWS_IGNORE_PACKING_MISMATCH;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <!-- Cut this folder's path off __FILE__: the engine headers' check() macros store it in the
+           program, and the full path names the build machine's folders. -->
+      <AdditionalOptions>/d1trimfile:"$([System.IO.Path]::GetDirectoryName($(MSBuildThisFileDirectory)))" %(AdditionalOptions)</AdditionalOptions>
       <StructMemberAlignment>4Bytes</StructMemberAlignment>
       <TreatWChar_tAsBuiltInType>false</TreatWChar_tAsBuiltInType>
       <WarningLevel>Level4</WarningLevel>
@@ -25,6 +28,8 @@
       <LanguageStandard>Default</LanguageStandard>
     </ClCompile>
     <Link>
+      <!-- Record the debug file by name only: the default is its full path, which names the build machine's folders. -->
+      <AdditionalOptions>/PDBALTPATH:%_PDB% %(AdditionalOptions)</AdditionalOptions>
       <AdditionalDependencies>uxtheme.lib;Shlwapi.lib;Comctl32.lib;SDL3.lib;delayimp.lib;../games/DeusEx/engine/lib/engine.lib;../games/DeusEx/core/lib/core.lib;../games/DeusEx/extension/lib/extension.lib;../games/DeusEx/window/lib/window.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <AdditionalLibraryDirectories>../external/SDL3/lib/x86;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <BaseAddress>

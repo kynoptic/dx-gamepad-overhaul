@@ -41,6 +41,8 @@
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
+      <!-- Record the debug file by name only: the default is its full path, which names the build machine's folders. -->
+      <AdditionalOptions>/PDBALTPATH:%_PDB% %(AdditionalOptions)</AdditionalOptions>
       <AdditionalDependencies>SDL3.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <AdditionalLibraryDirectories>$(MSBuildProjectDirectory)\..\external\SDL3\lib\x86;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
     </Link>

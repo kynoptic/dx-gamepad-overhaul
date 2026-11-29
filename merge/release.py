@@ -19,6 +19,7 @@ The release file is <work>\\release\\DeusExGamepadOverhaul-Setup-<version>.exe.
 import argparse
 import hashlib
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -77,6 +78,22 @@ def linker_version(exe: bytes) -> str:
         raise ValueError('not a PE file')
     optional = pe + 24
     return '%d.%d' % (exe[optional + 2], exe[optional + 3])
+
+
+_NAME_CHAR = rb'[^\\/:*?"<>|\x00-\x1f\x7f-\xff]'
+_USER_FOLDER_ASCII = re.compile(rb'[A-Za-z]:\\[Uu]sers\\' + _NAME_CHAR + rb'+')
+_USER_FOLDER_UTF16 = re.compile(rb'[A-Za-z]\x00:\x00\\\x00[Uu]\x00s\x00e\x00r\x00s\x00\\\x00(?:' + _NAME_CHAR + rb'\x00)+')
+
+
+def user_folder_paths(data: bytes) -> list[str]:
+    """Return each Windows user folder named in a file's bytes, as ASCII or UTF-16 text, once and sorted.
+
+    A linker writes the debug file's full path into a program, so a build made
+    under a user folder would publish that folder's name.
+    """
+    found = {m.group(0).decode('ascii') for m in _USER_FOLDER_ASCII.finditer(data)}
+    found |= {m.group(0).decode('utf-16-le') for m in _USER_FOLDER_UTF16.finditer(data)}
+    return sorted(found)
 
 
 def write_payload(path: str, meta: Sequence[tuple[str, str]], files: Sequence[tuple[str, bytes]]) -> None:
@@ -232,6 +249,12 @@ def main() -> None:
     os.makedirs(release_dir)
     final = os.path.join(release_dir, f'DeusExGamepadOverhaul-Setup-{args.version}.exe')
     shutil.copyfile(setup_exe, final)
+    # Setup holds the launcher and the probe as stored payload files, so one scan covers all three programs.
+    named = user_folder_paths(build.read_bytes(final))
+    if named:
+        os.remove(final)
+        fail(f'the release names {len(named)} user folder(s) of this machine, such as a debug file path; '
+             'build from a folder outside the user folder, or check /PDBALTPATH in the project files')
     log(f'done: {final}  {os.path.getsize(final)} bytes  {build.sha256(final)}')
 
 

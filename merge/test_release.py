@@ -72,6 +72,33 @@ class ReaderTests(unittest.TestCase):
             release.linker_version(b'\0' * 0x100)
 
 
+class UserFolderPathTests(unittest.TestCase):
+    # Built from parts, so this file holds no path the private-file check would refuse.
+    SEP = '\\'
+    HOME = 'C:' + SEP + 'Us' + 'ers' + SEP
+
+    def test_should_find_a_user_folder_path_in_ascii(self):
+        path = self.HOME + 'Some One' + self.SEP + 'launcher' + self.SEP + 'DeusEx.pdb'
+        data = b'\0\x01' + path.encode('ascii') + b'\0'
+        self.assertEqual(release.user_folder_paths(data), [self.HOME + 'Some One'])
+
+    def test_should_find_a_user_folder_path_in_utf_16(self):
+        home = 'D:' + self.SEP + 'us' + 'ers' + self.SEP + 'dev'
+        data = b'\0\0' + (home + self.SEP + 'build').encode('utf-16-le') + b'\0\0'
+        self.assertEqual(release.user_folder_paths(data), [home])
+
+    def test_should_list_each_folder_once(self):
+        paths = [self.HOME + 'a' + self.SEP + 'x.pdb', self.HOME + 'a' + self.SEP + 'y.pdb', self.HOME + 'b' + self.SEP + 'z']
+        data = b'\0'.join(p.encode('ascii') for p in paths)
+        self.assertEqual(release.user_folder_paths(data), [self.HOME + 'a', self.HOME + 'b'])
+
+    def test_should_pass_paths_outside_a_user_folder(self):
+        data = (rb'C:\temp\SDL3-3.4.14\VisualC\SDL3.pdb' + b'\0' + rb'DeusEx.pdb' + b'\0' +
+                r'C:\Program Files (x86)\Steam\steamapps\common\Deus Ex'.encode('utf-16-le') +
+                b'%USERPROFILE%\\Documents')
+        self.assertEqual(release.user_folder_paths(data), [])
+
+
 class LauncherIntTests(unittest.TestCase):
     def test_should_give_the_launcher_its_window_title_strings(self):
         for key in ('Start=', 'Exit=', 'Run=', 'Product='):
