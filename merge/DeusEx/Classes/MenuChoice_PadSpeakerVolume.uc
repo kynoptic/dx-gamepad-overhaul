@@ -50,7 +50,7 @@ function ResetToDefault()
 
 defaultproperties
 {
-     defaultValue=204.000000
+     defaultValue=127.500000
      HelpText="Adjusts the volume of the sounds the controller's speaker plays."
      actionText="Controller Speaker |&Volume"
 }

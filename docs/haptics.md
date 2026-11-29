@@ -91,7 +91,7 @@ Sound Settings has three rows:
 | Row | Stored as | Effect |
 | --- | --- | --- |
 | **Controller Speaker** | `PadSound.bPadSpeakerOff` in `User.ini` | Off keeps every sound on the TV for that player |
-| **Controller Speaker Volume** | `PadSound.PadSpeakerVolume`, 0 to 255 | A slider on the game's OFF to MAX scale; the default, 204, plays each sound at its own level. It plays the menu's test sound on the pad as it moves |
+| **Controller Speaker Volume** | `PadSound.PadSpeakerVolume`, 0 to 255 | A slider on the game's OFF to MAX scale; the default, 127.5, is the middle of the slider and plays each sound at an eighth of its own level, and MAX at a quarter. It plays the menu's test sound on the pad as it moves |
 | **Controller Speaker Delay** | `PadSound.PadSpeakerDelay`, 0 to 500 ms, default 60 | How long the launcher holds each pad sound back |
 
 The pad's speaker skips the game's mixer and the TV, so without a delay its sounds land ahead of the picture and the TV's sounds. Moving the delay slider plays a soft, low knock on the TV and on the pad at once: set it where the two sound as one.
