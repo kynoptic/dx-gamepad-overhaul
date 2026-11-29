@@ -101,6 +101,10 @@ trailing whitespace.
   `DXController.u` as a pair.
 - **Setup repeats `build.py`'s `DeusEx` steps in C++.** Change both
   together; `release.py` refuses a release when their outputs differ.
+- **Build a release from a clean checkout of its tagged commit.** The
+  launcher's version comes from `git describe`; an edited tree ships `.dirty`.
+- **Versions are SemVer, tagged `v<version>`. Push that tag by name, never
+  `git push --tags`:** a clone that fetched upstream holds upstream's tags.
 
 ## Setup conventions
 
@@ -157,6 +161,7 @@ Update the relevant file as you learn things, not "eventually".
 | File | Scope |
 | --- | --- |
 | `README.md` | Landing page: what the overhaul adds, its status, requirements |
+| `CHANGELOG.md`, `DEVLOG.md` | Per release: what a player notices, and the build and tooling changes. One file per change, never both |
 | `docs/features.md` | The pad layout, wheels, belt and prompts, with their settings |
 | `docs/haptics.md` | For players: what each pad gets, cues, trigger effects, pad speaker, launcher settings |
 | `docs/haptics-tuning.md` | Cue names, recipe syntax, recorded waves, probe and console commands |
