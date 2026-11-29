@@ -4,6 +4,11 @@ DualSense haptics, adaptive triggers, weapon and augmentation wheels, PlayStatio
 
 It is a fork of [DXController](https://github.com/dsgls/DXController), which adds full gamepad support to the original game, rebuilt to run alongside Transcended. Everything DXController does still works; [DXController's README](docs/dxcontroller.md) covers it. The story, maps and balance are untouched.
 
+| | |
+| --- | --- |
+| ![The weapon wheel, with the belt's weapons around a holster slot](screenshots/overhaul-weapon-wheel.webp) | ![The augmentation wheel, with one augmentation highlighted](screenshots/overhaul-augmentation-wheel.webp) |
+| ![The inventory screen with PlayStation button hints along the bottom](screenshots/overhaul-inventory.webp) | ![An interact prompt showing the Square button and Take](screenshots/overhaul-interact-prompt.webp) |
+
 ## What it adds
 
 Everything here comes on top of DXController's own features. [The controls page](docs/features.md) and [the haptics page](docs/haptics.md) give the details and settings of each.
