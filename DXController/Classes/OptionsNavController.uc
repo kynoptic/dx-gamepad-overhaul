@@ -96,6 +96,27 @@ function CollectChoices()
     }
 }
 
+// The Controller page shows and hides curve-parameter rows when a stick's
+// curve type changes, so the rows collected on Attach go stale. Re-collect
+// before each move and find the focused row's new index.
+function RefreshChoices()
+{
+    local int i;
+
+    CollectChoices();
+    if (bInActionBar)
+        return;
+    focusIndex = -1;
+    for (i = 0; i < choiceCount; i++)
+    {
+        if (choices[i] == focused)
+        {
+            focusIndex = i;
+            break;
+        }
+    }
+}
+
 function int FindFirstEnabled()
 {
     local int i;
@@ -151,6 +172,7 @@ function bool HandleDPad(int dx, int dy)
 {
     local int step, newIdx, i;
 
+    RefreshChoices();
     if (choiceCount == 0 && !bInActionBar)
         return true;        // nothing to do
 
