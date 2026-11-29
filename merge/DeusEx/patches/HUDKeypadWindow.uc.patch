@@ -4,12 +4,12 @@
  
  function InitData()
  {
-+	// Controller merge: a code already in the player's notes is entered
-+	// and checked on the first frame, through the same path a hacked
-+	// keypad uses (Tick, bInstantSuccess). RF's RFHUDKeypadWindow keeps
-+	// both InitData and the stock Tick.
++	// Controller merge: with Known Codes on, a code already in the
++	// player's notes is entered and checked on the first frame, through
++	// the same path a hacked keypad uses (Tick, bInstantSuccess). RF's
++	// RFHUDKeypadWindow keeps both InitData and the stock Tick.
 +	if (!bInstantSuccess && (keypadOwner != None) && (player != None) &&
-+	    player.NotesMention(keypadOwner.validCode))
++	    player.KnowsCode(keypadOwner.validCode))
 +		bInstantSuccess = True;
 +
  	GenerateKeypadDisplay();

@@ -1,6 +1,6 @@
 --- a/HUDObjectBelt.uc
 +++ b/HUDObjectBelt.uc
-@@ -8,6 +8,101 @@
+@@ -8,6 +8,105 @@
  
  var int	KeyRingSlot;
  var Bool bInteractive;
@@ -44,6 +44,10 @@
 +// Controller merge: True lets the interact button use the right tool on
 +// a locked door, lock or hackable device (DeusExPlayer.TryContextualFrob).
 +var globalconfig bool bContextualTools;
++
++// Controller merge: True enters a keypad code or fills in a computer login
++// the player's notes already hold (DeusExPlayer.KnowsCode). Off by default.
++var globalconfig bool bKnownCodes;
 +
 +// An ammo type waiting to be loaded into a weapon chosen from the wheel's
 +// ammo ring, once the weapon finishes coming into the player's hand.
@@ -102,7 +106,7 @@
  
  // Defaults
  var Texture texBackgroundLeft;
-@@ -29,6 +124,811 @@
+@@ -29,6 +128,811 @@
  	CreateNanoKeySlot();
  
  	PopulateBelt();
@@ -914,7 +918,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -281,6 +1181,13 @@
+@@ -281,6 +1185,13 @@
           FirstPos = 1;
           if ((Player.Level.NetMode != NM_Standalone) && (Player.bBeltIsMPInventory))
              FirstPos = 0;
@@ -928,7 +932,7 @@
  			for (i=FirstPos; IsValidPos(i); i++)
           {
  				if ((objects[i].GetItem() == None) && ( (Player.Level.NetMode == NM_Standalone) || (!Player.bBeltIsMPInventory) || (newItem.TestMPBeltSpot(i))))
-@@ -288,6 +1195,7 @@
+@@ -288,6 +1199,7 @@
  					break;
              }
           }
@@ -936,7 +940,7 @@
  			if (!IsValidPos(i))
  			{
  				if (bOverride)
-@@ -331,6 +1239,64 @@
+@@ -331,6 +1243,64 @@
  }
  
  // ----------------------------------------------------------------------
@@ -1001,7 +1005,7 @@
  // GetObjectFromBelt()
  // ----------------------------------------------------------------------
  
-@@ -407,6 +1373,7 @@
+@@ -407,6 +1377,7 @@
  
  defaultproperties
  {

@@ -11,9 +11,9 @@
 +// ----------------------------------------------------------------------
 +// FillKnownLogin()
 +//
-+// Controller merge: fills in the first account on this computer whose
-+// user name and password both appear in the player's notes. The player
-+// still presses Login.
++// Controller merge: with Known Codes on, fills in the first account on
++// this computer whose user name and password both appear in the player's
++// notes. The player still presses Login.
 +// ----------------------------------------------------------------------
 +
 +function FillKnownLogin()
@@ -27,7 +27,7 @@
 +
 +	for (i=0; i<comp.NumUsers(); i++)
 +	{
-+		if (player.NotesMention(comp.GetUserName(i)) && player.NotesMention(comp.GetPassword(i)))
++		if (player.KnowsCode(comp.GetUserName(i)) && player.KnowsCode(comp.GetPassword(i)))
 +		{
 +			editUserName.SetText(comp.GetUserName(i));
 +			editPassword.SetText(comp.GetPassword(i));

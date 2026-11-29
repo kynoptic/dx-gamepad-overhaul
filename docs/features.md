@@ -33,7 +33,7 @@ Compared with DXController, R1 and Triangle trade places only in play and on the
 
 ### Interact prompt
 
-While HUD prompts are on ([Button prompts](#button-prompts)), the target you look at shows the interact button and what it does, under its info box: Open or Close, Unlock with key, `Pick lock: needs 2, you have 4`, Bypass with the multitool counts, Enter code or Enter known code on a keypad, Take, Search or Carry on a body, Talk, Read, Lift, or Use. A line that only says why a press does nothing useful (no tools, or "Holster to lift" with something in hand) has no button beside it.
+While HUD prompts are on ([Button prompts](#button-prompts)), the target you look at shows the interact button and what it does, under its info box: Open or Close, Unlock with key, `Pick lock: needs 2, you have 4`, Bypass with the multitool counts, Enter code on a keypad (Enter known code with [Known codes](#known-codes) on and the code in your notes), Take, Search or Carry on a body, Talk, Read, Lift, or Use. A line that only says why a press does nothing useful (no tools, or "Holster to lift" with something in hand) has no button beside it.
 
 ## Curated belt
 
@@ -125,6 +125,7 @@ The settings live in `[DeusEx.HUDObjectBelt]` in the main ini (`Deus Ex Gamepad 
 | `bKeepEmptyWeapons` | `False` | With `bStockWheel=True`, `False` dims an empty gun on the belt and makes next/previous belt item skip it. `True` restores stock. |
 | `bSwitchOnEmpty` | `False` | `True` draws another weapon when the gun in hand runs dry (its loaded type is out and no matching type is left), once the last shot or dry reload finishes: the weapon you held before if it can fire, else the best pistol, long gun, then melee weapon. It never draws heavy weapons, grenades or throwing knives, and keeps the dry gun when nothing qualifies. Drawing a dry gun yourself doesn't trigger it. |
 | `bContextualTools` | `True` | `True` makes the interact button help with locks and devices; see [Contextual tools](#contextual-tools). Settings → Game Options → Contextual Tools switches it. |
+| `bKnownCodes` | `False` | `True` enters a keypad code and fills in a computer login that your notes hold; see [Known codes](#known-codes). Settings → Game Options → Known Codes switches it. |
 | `WheelTimeScale` | `0` | Game speed while a wheel is open. `0` means `0.25`; `1` turns the slowdown off. |
 | `AimSlowScale` | `0` | How fast the right stick turns while a ranged weapon's line of fire rests on a living hostile, as a fraction of normal. `0` means `0.6`; `1` turns the slowdown off. It only slows the stick and never pulls toward a target; the mouse is never slowed. |
 | `bNoPickupRepack` | `False` | `False` repacks the inventory grid when a pickup doesn't fit, takes the item if that made room, and puts every item back where it was if it didn't. `True` restores stock, which refuses the pickup. |
@@ -139,7 +140,7 @@ With Contextual Tools on (Settings → Game Options, or `bContextualTools`, on b
 - **A door or container whose key is on your nanokey ring** unlocks and opens.
 - **A pickable lock or a hackable device:** the first press draws a lockpick or multitool and says how many it needs and how many you have; a second press on the same target, with the tool in hand, uses them. Firing with the tool in hand also uses it, as stock.
 - **Your weapon comes back.** The weapon you held goes back in your hand once the lock opens or the device is hacked, the tools run out, or you look away for a second; drawing something else cancels that.
-- **Keypads** still open for typing, as they do with the setting off: a code from your notes is entered for you ([Known codes](#known-codes)), and while you carry a multitool, Triangle offers Bypass, says how many multitools the keypad takes and how many you have, then closes the screen and hacks it.
+- **Keypads** still open for typing, as they do with the setting off: with Known Codes on, a code from your notes is entered for you ([Known codes](#known-codes)), and while you carry a multitool, Triangle offers Bypass, says how many multitools the keypad takes and how many you have, then closes the screen and hacks it.
 
 ## Ammo switching
 
@@ -156,7 +157,7 @@ Square on the weapon wheel, or the keyboard's change-ammo key, still loads any t
 
 ## Known codes
 
-A keypad whose code appears in your notes, as a whole word, enters and checks it the moment it opens, through the same path a hacked keypad uses. A computer login fills in the first account whose user name and password both appear in your notes; you still press Login. Notes include datacubes, emails and conversations the game recorded.
+Off by default: Settings → Game Options → Known Codes switches it (`bKnownCodes`). With it on, a keypad whose code appears in your notes, as a whole word, enters and checks it the moment it opens, through the same path a hacked keypad uses. A computer login fills in the first account whose user name and password both appear in your notes; you still press Login. Notes include datacubes, emails and conversations the game recorded.
 
 ## Inventory arrange and rotation
 
