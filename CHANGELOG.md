@@ -4,6 +4,10 @@ What changes for players in each release of Deus Ex Gamepad Overhaul. Build and 
 
 ## [Unreleased]
 
+### Added
+
+- **Added weapon cycling on the D-pad.** Pressing a direction again while you hold that slot's weapon draws the next weapon of the same role.
+
 ### Fixed
 
 - **The "too heavy to lift" message no longer repeats.** It showed again and again while you looked at something too heavy.

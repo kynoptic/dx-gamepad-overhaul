@@ -114,6 +114,47 @@ function EInputKey SwapPlayButton(EInputKey Key, EInputAction Action, DeusExPlay
     return IK_Joy4;
 }
 
+// Controller merge: a D-pad press whose binding is "ActivateBelt <slot>",
+// when the item in hand or being drawn (inHandPending) is one of that
+// role slot's weapons, draws the role's next weapon instead
+// (HUDObjectBelt.NextInRole). Returns true when it did, so the binding
+// doesn't draw the slot. Only the D-pad cycles: the number keys keep the
+// stock behaviour, and the weapon wheel's confirm calls ActivateBelt on
+// the gun in hand to change its ammo type.
+function bool CycleBeltRole(EInputKey Key, DeusExPlayer p)
+{
+    local string keyName, binding;
+    local DeusExRootWindow root;
+    local Inventory item;
+    local int slot;
+
+    if ((p.Level.NetMode != NM_Standalone) || p.RestrictInput() || (p.CarriedDecoration != None))
+        return false;
+
+    if (Key == IK_UnknownF0)      keyName = "JoyPovUp";
+    else if (Key == IK_UnknownF1) keyName = "JoyPovDown";
+    else if (Key == IK_UnknownF2) keyName = "JoyPovLeft";
+    else                          keyName = "JoyPovRight";
+
+    binding = p.ConsoleCommand("KEYBINDING " $ keyName);
+    if (!(Left(binding, 13) ~= "ActivateBelt "))
+        return false;
+
+    root = DeusExRootWindow(p.rootWindow);
+    if ((root == None) || (root.hud == None) || (root.hud.belt == None))
+        return false;
+    slot = Int(Mid(binding, 13));
+    item = root.hud.belt.NextInRole(p, slot, p.inHandPending);
+    if (item == None)
+        return false;
+
+    p.PutInHand(item);
+    // the slot's own draw loads tranquilizer darts into the crossbow
+    if (item.IsA('WeaponMiniCrossbow'))
+        p.LoadTranqForRole(root.hud.belt);
+    return true;
+}
+
 event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
 {
     local DeusExPlayer p;
@@ -474,6 +515,10 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
                 root.radial.CycleHighlightedAmmo(Key == IK_UnknownF0 || Key == IK_UnknownF2);
             return true;
         }
+        // In play, pressing a role slot again cycles through the role
+        if (Action == IST_Press && root != None && !root.IsAnyUIForeground()
+            && (root.radial == None || !root.radial.bOpen) && CycleBeltRole(Key, p))
+            return true;
     }
 
     return Super.KeyEvent(Key, Action, Delta);

@@ -106,7 +106,7 @@
  
  // Defaults
  var Texture texBackgroundLeft;
-@@ -29,6 +128,811 @@
+@@ -29,6 +128,873 @@
  	CreateNanoKeySlot();
  
  	PopulateBelt();
@@ -745,6 +745,68 @@
 +	return best;
 +}
 +
++// The D-pad's press on a role slot whose weapon is already chosen
++// (ControllerConsole.CycleBeltRole): the role's next weapon after cur, in
++// belt order and wrapping round. None when cur isn't one of the role's
++// weapons or is its only one, so the press draws the slot as usual.
++function Inventory NextInRole(DeusExPlayer p, int slot, Inventory cur)
++{
++	local Inventory inv, first, next;
++	local int rank, curRank, firstRank, nextRank;
++
++	if (!IsCurated() || !InRole(p, slot, cur))
++		return None;
++
++	curRank = WeaponRank(cur);
++	firstRank = 100000;
++	nextRank = 100000;
++	for (inv=p.Inventory; inv != None; inv=inv.Inventory)
++	{
++		if ((inv == cur) || !InRole(p, slot, inv))
++			continue;
++		rank = WeaponRank(inv);
++		if (rank < firstRank)
++		{
++			firstRank = rank;
++			first = inv;
++		}
++		if ((rank > curRank) && (rank < nextRank))
++		{
++			nextRank = rank;
++			next = inv;
++		}
++	}
++	if (next != None)
++		return next;
++	return first;
++}
++
++// Whether item is one of role slot's weapons: usable, not superseded
++// unless pinned, and in the slot's ranks. The crossbow counts for the
++// non-lethal slot only while tranquilizer darts are carried.
++function bool InRole(DeusExPlayer p, int slot, Inventory item)
++{
++	local int rank;
++
++	if (!IsUsableWeapon(item))
++		return False;
++	if ((SupersededBy(item, p) != None) && !IsPinned(item))
++		return False;
++
++	rank = WeaponRank(item);
++	switch (slot)
++	{
++		case 1: return ((rank >= 10) && (rank <= 19));
++		case 2: return ((rank >= 20) && (rank <= 21));
++		case 3:
++			if (rank == 30)
++				return (item == TranqCrossbow(p));
++			return ((rank >= 40) && (rank <= 49));
++		case 4: return ((rank >= 50) && (rank <= 59));
++	}
++	return False;
++}
++
 +static function string RoleName(int slot)
 +{
 +	switch (slot)
@@ -918,7 +980,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -281,6 +1185,13 @@
+@@ -281,6 +1247,13 @@
           FirstPos = 1;
           if ((Player.Level.NetMode != NM_Standalone) && (Player.bBeltIsMPInventory))
              FirstPos = 0;
@@ -932,7 +994,7 @@
  			for (i=FirstPos; IsValidPos(i); i++)
           {
  				if ((objects[i].GetItem() == None) && ( (Player.Level.NetMode == NM_Standalone) || (!Player.bBeltIsMPInventory) || (newItem.TestMPBeltSpot(i))))
-@@ -288,6 +1199,7 @@
+@@ -288,6 +1261,7 @@
  					break;
              }
           }
@@ -940,7 +1002,7 @@
  			if (!IsValidPos(i))
  			{
  				if (bOverride)
-@@ -331,6 +1243,64 @@
+@@ -331,6 +1305,64 @@
  }
  
  // ----------------------------------------------------------------------
@@ -1005,7 +1067,7 @@
  // GetObjectFromBelt()
  // ----------------------------------------------------------------------
  
-@@ -407,6 +1377,7 @@
+@@ -407,6 +1439,7 @@
  
  defaultproperties
  {

@@ -19,7 +19,7 @@ The layout is fixed in code. The launcher rewrites its pad bindings in `User.ini
 | R1 | Press: open the weapon wheel. Tap under 0.3 s with nothing highlighted: previous weapon (on release) | Release: equip the highlighted entry, or close without a change when nothing is highlighted |
 | L3 | Flashlight (Light augmentation) on or off | Nothing |
 | R3 | Nothing | Pin or unpin |
-| D-pad | Belt slots 1-4 ([roles below](#belt-roles)) | Step the highlighted gun's ammo type: right or down forward, up or left back; never a belt slot |
+| D-pad | Belt slots 1-4 ([roles below](#belt-roles)); pressed again, the role's next weapon | Step the highlighted gun's ammo type: right or down forward, up or left back; never a belt slot |
 | Create / Options | Inventory and persona screens / main menu | Same |
 | Touchpad press | Quick save | Nothing |
 
@@ -42,6 +42,8 @@ In single-player the game decides what is on the belt, and the weapon wheel (hol
 ### Belt roles
 
 Slots 1–4 are the D-pad's, pressed without looking, so each holds a role and stays put. Each holds the best usable weapon for its role, or stays empty; a gun with no usable ammo never takes a role.
+
+Pressing a slot's direction while you hold one of its role's weapons draws the role's next one, in the order of the table below, and back round to the first. The cycle skips what the belt hides (an empty gun, a superseded crowbar or baton) and the crossbow without tranquilizer darts. A role with one weapon does nothing more. Only the D-pad cycles; the number keys draw the slot.
 
 | Slot | D-pad | Role | Holds |
 | --- | --- | --- | --- |
