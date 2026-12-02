@@ -226,7 +226,6 @@ private:
     SStickCurve m_RightStickCurve;  //response curve applied to post-deadzone right-stick magnitude
     float m_fRightStickScale;       //post-curve output scale for the right stick, 0.10..1.00; 1.0 = full axis range
     UBOOL m_bInvertLookY;           //negates the emitted IK_JoyV so gameplay look inverts; UBOOL for GConfig->GetBool
-    float m_fGyroAim;               //gyro aiming while L2 is held: axis units per rad/s added to the right stick; 0 = off
 
     //Runtime state
     std::vector<SOpenPad> m_OpenPads;
@@ -416,8 +415,7 @@ private:
                        int iRawX, int iRawY, int iDeadzone, const SStickCurve& Curve,
                        float fScale,
                        EInputKey eKeyX, EInputKey eKeyY,
-                       float& fOutX, float& fOutY,
-                       float fAddX = 0.0f, float fAddY = 0.0f);
+                       float& fOutX, float& fOutY);
 
     //Returns post-threshold value in [0, 1000]. Emits IST_Axis(eKey, fOut) when
     //fOut is non-zero, or IST_Axis(eKey, 0.0f) on the non-zero -> zero edge

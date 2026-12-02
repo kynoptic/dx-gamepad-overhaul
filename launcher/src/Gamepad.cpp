@@ -169,7 +169,6 @@ CGamepad::CGamepad()
  m_RightStickCurve{ EStickCurveType::Sigmoid, 2.0f, 0.60f, 8.0f, 0.70f, 0.90f },
  m_fRightStickScale(0.4f),
  m_bInvertLookY(0),
- m_fGyroAim(0.0f),
  m_iActivePadId(0),
  m_iPrevButtons(0),
  m_fPrevLeftStickX(0.0f),
@@ -393,12 +392,6 @@ void CGamepad::LoadSettings()
     //axis table (IK_JoyV footnote) for the launcher/script split.
     bool bMissInvertLookY         = !GConfig->GetBool(kSection, L"InvertLookY",                      m_bInvertLookY);
 
-    //Gyro aiming while L2 is held (Poll, StickResponse::GyroLook): axis units
-    //per rad/s of the pad's rotation, added to the right stick. 0 is off; the
-    //in-game Gyro Aiming setting writes its levels here.
-    bool bMissGyroAim             = !GConfig->GetFloat(kSection, L"GyroAim",                         m_fGyroAim);
-    m_fGyroAim = std::min(3000.0f, std::max(0.0f, m_fGyroAim));
-
     auto ClampCurve = [](SStickCurve& Curve)
     {
         Curve.fPower        = std::min(10.0f,  std::max(0.1f,  Curve.fPower));
@@ -435,7 +428,6 @@ void CGamepad::LoadSettings()
     if (bMissSigStrengthRight) { GConfig->SetFloat(kSection, L"StickCurveSigmoidStrengthRight",           m_RightStickCurve.fSigStrength);    bAnyMissing = true; }
     if (bMissScaleRight)       { GConfig->SetFloat(kSection, L"StickScaleRight",                          m_fRightStickScale);                bAnyMissing = true; }
     if (bMissInvertLookY)      { GConfig->SetBool(kSection,  L"InvertLookY",                              m_bInvertLookY);                     bAnyMissing = true; }
-    if (bMissGyroAim)          { GConfig->SetFloat(kSection, L"GyroAim",                                  m_fGyroAim);                         bAnyMissing = true; }
 
     if (bAnyMissing)
     {
@@ -603,7 +595,7 @@ void CGamepad::LoadAxisMap()
     //(Reload -> ReleaseAll), so dropping their fPrev state here can't strand a
     //held value on a slot the new map no longer emits on.
     m_AxisMap.clear();
-    m_bWantGyro     = (m_fGyroAim > 0.0f);  //gyro aiming (Poll) reads it too
+    m_bWantGyro     = false;
     m_bWantAccel    = false;
     m_bWantTouchpad = false;
 
@@ -977,8 +969,7 @@ void CGamepad::EmitStickAxes(UEngine* const pEngine, UViewport* const pViewport,
                              const int iRawX, const int iRawY, const int iDeadzone,
                              const SStickCurve& Curve, const float fScale,
                              const EInputKey eKeyX, const EInputKey eKeyY,
-                             float& fOutX, float& fOutY,
-                             const float fAddX, const float fAddY)
+                             float& fOutX, float& fOutY)
 {
     //fOutX/fOutY are passed by reference and hold the previous tick's
     //post-deadzone value on entry. Snapshot before the new value overwrites
@@ -986,10 +977,9 @@ void CGamepad::EmitStickAxes(UEngine* const pEngine, UViewport* const pViewport,
     const float fPrevX = fOutX;
     const float fPrevY = fOutY;
 
-    //fAddX/fAddY are added after the curve: gyro aiming's look (Poll).
     const StickResponse::SAxes Out = StickResponse::Shape(iRawX, iRawY, iDeadzone, Curve, fScale);
-    fOutX = Out.fX + fAddX;
-    fOutY = Out.fY + fAddY;
+    fOutX = Out.fX;
+    fOutY = Out.fY;
 
     EmitAxisOrZeroEdge(pEngine, pViewport, eKeyX, fOutX, fPrevX);
     EmitAxisOrZeroEdge(pEngine, pViewport, eKeyY, fOutY, fPrevY);
@@ -1422,27 +1412,11 @@ void CGamepad::Poll(UEngine* const pEngine, UViewport* const pViewport, const bo
     //emitted. iRightY is already clamped to [-32767, 32767] (NegateY),
     //so this negation cannot overflow.
     const int iRightYForEmit = m_bInvertLookY ? -iRightY : iRightY;
-
-    //Gyro aiming: while L2 is past its threshold, the pad's rotation adds to
-    //the right stick (StickResponse::GyroLook). SDL's gyro is pitch, yaw,
-    //roll in rad/s.
-    StickResponse::SAxes Gyro = { 0.0f, 0.0f };
-    if (m_fGyroAim > 0.0f &&
-        StickResponse::Trigger(iLeftTrig, TriggerThresholdFor(false)) > 0.0f)
-    {
-        float aGyroAim[3] = { 0.0f, 0.0f, 0.0f };
-        if (SDL_GetGamepadSensorData(pPad, SDL_SENSOR_GYRO, aGyroAim, 3))
-        {
-            Gyro = StickResponse::GyroLook(aGyroAim[1], aGyroAim[0], m_fGyroAim, true,
-                                           m_bInvertLookY != 0);
-        }
-    }
     EmitStickAxes(pEngine, pViewport,
                   iRightX, iRightYForEmit, m_iRightStickDeadzone,
                   m_RightStickCurve, m_fRightStickScale,
                   IK_JoyU, IK_JoyV,
-                  m_fPrevRightStickX, m_fPrevRightStickY,
-                  Gyro.fX, Gyro.fY);
+                  m_fPrevRightStickX, m_fPrevRightStickY);
     m_fPrevLeftTrigger  = EmitTriggerAxis(pEngine, pViewport, iLeftTrig,  TriggerThresholdFor(false), m_fPrevLeftTrigger,  IK_JoyZ);
     m_fPrevRightTrigger = EmitTriggerAxis(pEngine, pViewport, iRightTrig, TriggerThresholdFor(true),  m_fPrevRightTrigger, IK_JoyR);
 

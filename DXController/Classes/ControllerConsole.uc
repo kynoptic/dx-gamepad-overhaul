@@ -673,27 +673,6 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
             return true;
         }
     }
-    else if (Key == IK_Joy7)
-    {
-        // Controller merge: Create in play: a tap opens the last persona
-        // screen (TogglePlayerMenuWindow, the launcher's binding), a hold
-        // picks one (RolePickerWindow). With a screen in front the binding
-        // closes it as before.
-        root = ControllerRootWindow(p.rootWindow);
-        if (Action == IST_Release && root != None && root.rolePicker != None
-            && root.rolePicker.IsHeld(Key))
-        {
-            root.rolePicker.Release(p);
-            return true;
-        }
-        if (Action == IST_Press && root != None && root.rolePicker != None && GetBelt(p) != None
-            && !root.IsAnyUIForeground() && !p.RestrictInput()
-            && (root.radial == None || !root.radial.bOpen))
-        {
-            root.rolePicker.Press(Key, root.rolePicker.ScreenSlot(), p);
-            return true;
-        }
-    }
     else if (Key == IK_Joy16)
     {
         // Controller merge: the touchpad in play: a tap quick-saves, a hold

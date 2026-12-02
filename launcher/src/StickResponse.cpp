@@ -103,30 +103,4 @@ float Trigger(const int iRaw, const int iThreshold255)
                     static_cast<float>(iRaw - iT) * kAxisRange / static_cast<float>(32767 - iT));
 }
 
-SAxes GyroLook(const float fYawRate, const float fPitchRate, const float fScale,
-               const bool bAiming, const bool bInvertY)
-{
-    if (!bAiming || !(fScale > 0.0f))
-    {
-        return SAxes{ 0.0f, 0.0f };
-    }
-    //Remap each rate from the deadzone so the output starts at zero there.
-    auto Remap = [](const float fRate) -> float
-    {
-        const float fMag = std::fabs(fRate) - kGyroDeadzone;
-        if (fMag <= 0.0f)
-        {
-            return 0.0f;
-        }
-        return (fRate < 0.0f) ? -fMag : fMag;
-    };
-    const float fX = -Remap(fYawRate) * fScale;
-    float fY = Remap(fPitchRate) * fScale;
-    if (bInvertY)
-    {
-        fY = -fY;
-    }
-    return SAxes{ fX, fY };
-}
-
 }

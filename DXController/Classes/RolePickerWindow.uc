@@ -20,14 +20,13 @@
 //   L3 (GearSlot)   switch L3's toggle (ToggleGear)    augmentations you can
 //                                                      switch, charged gear:
 //                                                      make it L3's toggle
-//   Create          last persona screen                persona screens: open
 //   Touchpad        quick save; held, quick load       none
 //   Square, on a    interact; held, carry the body     none
 //   body or weapon  or swap the weapon
 //   (InteractSlot)
 //
 // The slot numbers past the belt's 0-9 name each list; HUDObjectBelt owns
-// the ones it builds, ScreenSlot and SaveSlot are this class's.
+// the ones it builds, SaveSlot and InteractSlot are this class's.
 // DrawWindow only reads.
 //=============================================================================
 class RolePickerWindow extends HUDBaseWindow;
@@ -35,7 +34,6 @@ class RolePickerWindow extends HUDBaseWindow;
 const HoldSeconds      = 0.3;
 const DoubleTapSeconds = 0.25;
 const Cell             = 52.0;  // one icon's square in the strip
-const TextCell         = 100.0; // one persona screen's cell
 const IconSize         = 44.0;
 const Pad              = 4.0;   // strip border inside its backdrop
 const BeltHeight       = 69.0;  // HUDObjectBelt's height, the strip sits above it
@@ -51,17 +49,9 @@ var transient bool  bStickArmed; // the stick came back near the centre since th
 var transient int   lastTapKey;
 var transient float lastTapTime;
 
-// The strip's entries: an inventory item or augmentation (entryActor), or
-// a persona screen (entryClass, entryLabel).
+// The strip's entries: inventory items and augmentations.
 var transient Actor   entryActor[12];
-var transient class<PersonaScreenBaseWindow> entryClass[12];
-var transient string  entryLabel[12];
 var transient int     numEntries;
-
-static function int ScreenSlot()
-{
-    return 13;
-}
 
 static function int SaveSlot()
 {
@@ -169,8 +159,6 @@ function Release(DeusExPlayer p)
         else
             p.InteractOrReload();
     }
-    else if (slot == ScreenSlot())
-        p.TogglePlayerMenuWindow();
     else if (slot == belt.GearSlot())
         belt.ToggleGear(p);
     else if (slot == belt.AmmoSlot())
@@ -223,12 +211,6 @@ function ApplyPick(DeusExPlayer p, HUDObjectBelt belt, int slot, int i)
 {
     local Inventory item;
 
-    if (slot == ScreenSlot())
-    {
-        if (entryClass[i] != None)
-            p.InvokeUIScreen(entryClass[i]);
-        return;
-    }
     if (slot == belt.GearSlot())
     {
         belt.pickedGear = entryActor[i];    // L3 switches it from now on
@@ -264,24 +246,8 @@ function BuildEntries(DeusExPlayer p, HUDObjectBelt belt, int slot)
 
     numEntries = 0;
     for (i = 0; i < MaxEntries; i++)
-    {
         entryActor[i] = None;
-        entryClass[i] = None;
-        entryLabel[i] = "";
-    }
 
-    if (slot == ScreenSlot())
-    {
-        AddScreen(Class'DeusEx.PersonaScreenInventory',     "Inventory");
-        AddScreen(Class'DeusEx.PersonaScreenHealth',        "Health");
-        AddScreen(Class'DeusEx.PersonaScreenAugmentations', "Augmentations");
-        AddScreen(Class'DeusEx.PersonaScreenSkills',        "Skills");
-        AddScreen(Class'DeusEx.PersonaScreenGoals',         "Goals");
-        AddScreen(Class'DeusEx.PersonaScreenConversations', "Conversations");
-        AddScreen(Class'DeusEx.PersonaScreenImages',        "Images");
-        AddScreen(Class'DeusEx.PersonaScreenLogs',          "Logs");
-        return;
-    }
     if ((slot == SaveSlot()) || (slot == InteractSlot()))
         return;
 
@@ -304,15 +270,6 @@ function BuildEntries(DeusExPlayer p, HUDObjectBelt belt, int slot)
     }
 }
 
-function AddScreen(class<PersonaScreenBaseWindow> screen, string label)
-{
-    if (numEntries >= MaxEntries)
-        return;
-    entryClass[numEntries] = screen;
-    entryLabel[numEntries] = label;
-    numEntries++;
-}
-
 // The entry the strip starts on: the current choice for slot.
 function int StartEntry(DeusExPlayer p, HUDObjectBelt belt, int slot)
 {
@@ -320,13 +277,6 @@ function int StartEntry(DeusExPlayer p, HUDObjectBelt belt, int slot)
     local DeusExWeapon w;
     local int i;
 
-    if (slot == ScreenSlot())
-    {
-        for (i = 0; i < numEntries; i++)
-            if (entryClass[i] == p.LastPersonaScreen)
-                return i;
-        return 0;
-    }
     if (slot == belt.GearSlot())
         chosen = belt.GearChoice(p);
     else if (slot == belt.AmmoSlot())
@@ -388,8 +338,8 @@ event Tick(float deltaSeconds)
 
 // The stick the strip steps with: the one on the other side of the pad
 // from the held button, since that thumb is on the button. R3, Triangle
-// and Square, on the right, use the left stick; the D-pad, L3 and Create,
-// on the left, use the right stick (ControllerConsole routes the axes).
+// and Square, on the right, use the left stick; the D-pad and L3, on the
+// left, use the right stick (ControllerConsole routes the axes).
 function bool UsesLeftStick()
 {
     local HUDObjectBelt belt;
@@ -434,7 +384,7 @@ function Stick(float x, optional bool bLeft)
         class'PadHaptics'.static.Feel(GetPlayer(), "ui_tick", 1.0);
 }
 
-// The entry's icon and its art size, or None for a persona screen.
+// The entry's icon and its art size, or None.
 function Texture EntryIcon(int i, out float srcW, out float srcH)
 {
     local Inventory inv;
@@ -470,8 +420,6 @@ function Texture EntryIcon(int i, out float srcW, out float srcH)
 // The entry's name, with the rounds left for an ammo type.
 function string EntryName(int i)
 {
-    if (entryLabel[i] != "")
-        return entryLabel[i];
     if (Augmentation(entryActor[i]) != None)
         return Augmentation(entryActor[i]).AugmentationName;
     if (Ammo(entryActor[i]) != None)
@@ -494,8 +442,6 @@ event DrawWindow(GC gc)
         return;
 
     cw = Cell;
-    if (entryClass[0] != None)
-        cw = TextCell;
     w = numEntries * cw + Pad * 2;
     h = Cell + Pad * 2;
     x0 = width - w - Pad;
@@ -520,16 +466,6 @@ event DrawWindow(GC gc)
             gc.DrawStretchedTexture(cx + (cw - dw) * 0.5, y0 + Pad + (Cell - dh) * 0.5,
                                     dw, dh, 0, 0, srcW, srcH, tex);
         }
-        else if (entryLabel[i] != "")
-        {
-            c = colText;
-            c.A = 255;
-            gc.SetFont(Font'DeusExUI.FontMenuSmall');
-            gc.SetStyle(DSTY_Normal);
-            gc.SetTextColor(c);
-            gc.SetAlignments(HALIGN_Center, VALIGN_Center);
-            gc.DrawText(cx, y0 + Pad, cw, Cell, entryLabel[i]);
-        }
 
         if (i == highlight)
         {
@@ -542,7 +478,7 @@ event DrawWindow(GC gc)
     }
 
     // the highlighted entry's name above the strip
-    if ((highlight >= 0) && (highlight < numEntries) && (entryClass[highlight] == None))
+    if ((highlight >= 0) && (highlight < numEntries))
     {
         c = colText;
         c.A = 255;

@@ -20,7 +20,7 @@ The layout is fixed in code. The launcher rewrites its pad bindings in `User.ini
 | L3 | Tap (acts on release): switch [L3's toggle](#l3-toggle) on or off, the flashlight unless you picked another. Hold past 0.3 s: pick it | Nothing |
 | R3 | Tap (acts on release): throw, then go back to the weapon in hand. Hold past 0.3 s: pick which throwable ([quick-throw](#quick-throw)) | Pin or unpin |
 | D-pad | Tap (acts on release): belt slots 1-4 ([roles below](#belt-roles)); again, the role's next weapon; twice within 0.25 s, holster. Hold past 0.3 s: pick from the role's whole group | Nothing (with `bStockWheel`, step the highlighted gun's ammo type: right or down forward, up or left back); never a belt slot |
-| Create / Options | Create: tap (acts on release) for the persona screen you used last; hold past 0.3 s to [pick a screen](#persona-screens). Options: main menu | Same |
+| Create / Options | Inventory and persona screens / main menu | Same |
 | Touchpad press | Tap (acts on release): quick save. Hold past 0.3 s: quick load, through the game's confirmation | Nothing |
 
 Walk and run follow the left stick: under 60% deflection you walk, above it you run (DXController's `GamepadWalkRunThreshold`). The pad has no lean; the keyboard's lean keys still work.
@@ -106,10 +106,6 @@ Holding Square past 0.3 s, with nothing to interact with and a gun in hand that 
 A tap of L3 switches its toggle on or off: the flashlight (Light augmentation) until you pick another. Holding L3 past 0.3 s opens a strip of the augmentations you can switch, in hotkey order, then your charged gear: thermoptic camo, tech goggles, ballistic armor, rebreather and hazmat suit. Letting go makes the highlighted one L3's toggle, without switching it, and Circle closes the strip without a change. Single-use gear can't be switched off once on, as in the inventory screen. The pad belt shows the toggle after the Triangle cell, dimmed while it's off.
 
 An L1 tap, released within 0.3 s with nothing pointed at, switches the augmentation you switched last on the pad, from L3 or the augmentation wheel.
-
-### Persona screens
-
-A tap of Create opens the persona screen you used last, the inventory at first. Holding it past 0.3 s opens a strip of the screens: inventory, health, augmentations, skills, goals, conversations, images and logs. Letting go opens the highlighted one, and Circle closes the strip without a change.
 
 ## Item wheel
 
@@ -208,12 +204,11 @@ In move mode (Triangle), Square turns the held weapon a quarter turn when its fo
 
 ## More options
 
-Settings → Controller → More Options (the bottom-bar button) holds three settings, each applied at once:
+Settings → Controller → More Options (the bottom-bar button) holds two settings, each applied at once:
 
 | Row | Values | Default | Effect |
 | --- | --- | --- | --- |
 | Trigger effects | Off, 25%, 50%, 75%, 100% | 100% | How hard a DualSense's triggers resist and kick; Off leaves them free. It writes `TriggerEffects` and `TriggerStrength` on [the haptics page's launcher settings](haptics.md#launcher-settings). |
-| Gyro aiming | Off, Low, Medium, High | Off | While L2 is held, tilting a pad with a gyro, such as a DualSense, turns your aim on top of the right stick. Turning the pad left or right turns the view, tilting it up or down looks up or down, and Invert Look Y flips the tilt too. It writes `GyroAim` in `[DXController.ControllerSettings]`: 300, 600 or 1000 stick units per radian per second of rotation, 0 for off. |
 | Auto ammo pickup | Off, On | Off | Ammo within reach is picked up without pressing Square, unless someone owns it, since taking that is stealing. It writes `bAutoAmmoPickup` in `[DeusEx.HUDObjectBelt]`. |
 
 ## Button prompts
