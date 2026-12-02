@@ -484,7 +484,7 @@
 +			return "Read";
 +		if (D.bPushable)
 +		{
-+			if (!CanBeLifted(D))
++			if (!CanBeLifted(D, True))
 +				return "";
 +			if (inHand != None)
 +			{
@@ -879,7 +879,36 @@
  // FindInventorySlot()
  //
  // Searches through the inventory slot grid and attempts to find a 
-@@ -6062,6 +6850,23 @@
+@@ -5989,7 +6777,9 @@
+ 
+ // check to see if the player can lift a certain decoration taking
+ // into account his muscle augs
+-function bool CanBeLifted(Decoration deco)
++// Controller merge: bQuiet skips the messages, for a check that isn't a
++// lift (the HUD prompt asks every frame, and each message would print)
++function bool CanBeLifted(Decoration deco, optional bool bQuiet)
+ {
+ 	local float augValue, augMult;
+ 	local float maxLift;
+@@ -6010,7 +6800,7 @@
+ 	{
+ 		if (deco.Mass <= maxLift)
+ 			return True;
+-		else
++		else if (!bQuiet)
+ 			ClientMessage(TooHeavyToLift);
+ 
+ 		return False;
+@@ -6019,6 +6809,8 @@
+ 	(deco.IsA('DeusExDecoration') && (DeusExDecoration(deco).GetStackMass(deco) > maxLift)) || 
+ 	(!deco.IsA('DeusExDecoration') && ((deco.StandingCount > 0) || (deco.Mass > maxLift))))
+ 	{
++		if (bQuiet)
++			return False;
+ 		if (deco.IsInState('Burning'))
+ 			ClientMessage(Human(Self).TooHotToLift);
+ 		else if (deco.bPushable)
+@@ -6062,6 +6854,23 @@
  }
  	
  // ----------------------------------------------------------------------
@@ -903,7 +932,7 @@
  // PutCarriedDecorationInHand()
  // ----------------------------------------------------------------------
  
-@@ -6084,10 +6889,22 @@
+@@ -6084,10 +6893,22 @@
  			CarriedDecoration.SetCollision(False, False, False);
  			CarriedDecoration.bCollideWorld = False;
  
@@ -930,7 +959,7 @@
  
  			FrobTarget = None;
  		}
-@@ -7330,6 +8147,12 @@
+@@ -7330,6 +8151,12 @@
  		root = DeusExRootWindow(rootWindow);
  		if (root != None)
  			root.ActivateObjectInBelt(objectNum);
@@ -943,7 +972,7 @@
  	}
  }
  
-@@ -7364,7 +8187,8 @@
+@@ -7364,7 +8191,8 @@
  				if (++slot >= 10)
  					slot = 0;
  			}
@@ -953,7 +982,7 @@
  
  			clientInHandPending = root.hud.belt.GetObjectFromBelt(slot);
  		}
-@@ -7402,7 +8226,8 @@
+@@ -7402,7 +8230,8 @@
  				if (--slot <= -1)
  					slot = 9;
  			}
@@ -963,7 +992,7 @@
  
  			clientInHandPending = root.hud.belt.GetObjectFromBelt(slot);
  		}
-@@ -7888,6 +8713,24 @@
+@@ -7888,6 +8717,24 @@
  {
  	if (!InConversation())
  		Super.PlayerInput(DeltaTime);
@@ -988,7 +1017,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -10606,6 +11449,12 @@
+@@ -10606,6 +11453,12 @@
  
     PlayHit(Damage,HitLocation,damageType,Momentum);
  
@@ -1001,7 +1030,7 @@
  	// if we actually took the full damage, flash the screen and play the sound
     // DEUS_EX AMSD DXReduceDamage is slow.  Pass in the result from earlier.
  	if (!DamageReduced) 
-@@ -10639,6 +11488,21 @@
+@@ -10639,6 +11492,21 @@
  			ShakeView(0.15 + 0.002 * Damage, Damage * 30, 0.3 * Damage); 
  		}
  	}
@@ -1023,7 +1052,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -11281,6 +12145,24 @@
+@@ -11281,6 +12149,24 @@
  	SkillPointsTotal = 115900;
  	SkillPointsAvail = 115900;
  }
@@ -1048,7 +1077,7 @@
  
  // ----------------------------------------------------------------------
  // AllAugs()
-@@ -13322,6 +14204,335 @@
+@@ -13322,6 +14208,335 @@
  	DeusExRootWindow(rootWindow).PopWindow();
  	ShowInventoryWindow();
  }
