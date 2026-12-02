@@ -1,6 +1,6 @@
 --- a/HUDObjectBelt.uc
 +++ b/HUDObjectBelt.uc
-@@ -8,6 +8,138 @@
+@@ -8,6 +8,140 @@
  
  var int	KeyRingSlot;
  var Bool bInteractive;
@@ -97,6 +97,8 @@
 +// Controller merge: the pad row's cell for the throwable R3 throws
 +// (UpdateThrowSlot), made the first time the pad row shows.
 +var HUDObjectSlot throwCell;
++// Controller merge: the pad row's cell for the item a Triangle tap uses
++var HUDObjectSlot healCell;
 +
 +// A tool to apply to a target once it is in hand (the keypad screen's
 +// Bypass), and the weapon to return to the player's hand once a
@@ -139,7 +141,7 @@
  
  // Defaults
  var Texture texBackgroundLeft;
-@@ -29,6 +161,1225 @@
+@@ -29,6 +163,1278 @@
  	CreateNanoKeySlot();
  
  	PopulateBelt();
@@ -842,6 +844,8 @@
 +// the PS20 comes after the throwables on R3.
 +function int RoleOrder(Inventory item)
 +{
++	if (IsConsumable(item))
++		return ConsumeOrder(item);
 +	if (WeaponRank(item) == 22)
 +		return 96;
 +	return WeaponRank(item);
@@ -856,6 +860,8 @@
 +{
 +	local int rank;
 +
++	if (slot == ConsumeSlot())
++		return IsConsumable(item);
 +	if (!IsUsableWeapon(item))
 +		return False;
 +	if ((SupersededBy(item, p) != None) && !IsPinned(item))
@@ -885,6 +891,8 @@
 +{
 +	local int rank;
 +
++	if (slot == ConsumeSlot())
++		return IsConsumable(item);
 +	if (!IsUsableWeapon(item))
 +		return False;
 +
@@ -1036,6 +1044,35 @@
 +	return 10;
 +}
 +
++// The role number for Triangle's consumables (InRole, BuildRoleList), so
++// its hold picks from them as R3's hold picks a one-shot.
++static function int ConsumeSlot()
++{
++	return 11;
++}
++
++// Triangle's consumables: medkits, bioelectric cells, and food and drink,
++// alcohol included. Cigarettes and drugs stay in the inventory screen.
++function bool IsConsumable(Inventory item)
++{
++	return (ConsumeOrder(item) < 1000);
++}
++
++// The order Triangle's strip lists consumables; 1000 for anything else.
++function int ConsumeOrder(Inventory item)
++{
++	if (item == None)					return 1000;
++	if (item.IsA('MedKit'))				return 200;
++	if (item.IsA('BioelectricCell'))	return 201;
++	if (item.IsA('Candybar'))			return 202;
++	if (item.IsA('Sodacan'))			return 203;
++	if (item.IsA('SoyFood'))			return 204;
++	if (item.IsA('WineBottle'))			return 205;
++	if (item.IsA('Liquor40oz'))			return 206;
++	if (item.IsA('LiquorBottle'))		return 207;
++	return 1000;
++}
++
 +// Starts a throw. Returns False, doing nothing, with no grenade; True when
 +// a throw started or one is already under way.
 +function bool QuickThrow(DeusExPlayer p)
@@ -1106,10 +1143,10 @@
 +//
 +// Controller merge: while the pad is in use (PadPrompts.bPadInUse, kept by
 +// ControllerConsole), the HUD belt shows only the D-pad's slots 1-4 and,
-+// after them, the throwable R3 throws (throwCell). Slots 5-9 and the
-+// nanokey ring stay on the weapon wheel and in the inventory screen's
-+// belt. The hidden slots take no width, the row shrinks to five cells, and
-+// DrawBackground and DrawBorder close the frame after them.
++// after them, the one-shot R3 uses (throwCell) and the item a Triangle tap
++// uses (healCell). Slots 5-9 and the nanokey ring stay in the inventory
++// screen's belt. The hidden slots take no width, the row shrinks to six
++// cells, and DrawBackground and DrawBorder close the frame after them.
 +// ----------------------------------------------------------------------
 +
 +// The width of the belt's slots (the radio box around them)
@@ -1121,11 +1158,11 @@
 +}
 +
 +// The width of the row the frame closes around: the slots, and on the pad
-+// the throwable's cell
++// the R3 and Triangle cells
 +function float RowWidth()
 +{
 +	if (bPadRow)
-+		return SlotsWidth() + 51;
++		return SlotsWidth() + 102;
 +	return SlotsWidth();
 +}
 +
@@ -1144,6 +1181,14 @@
 +		throwCell.item = g;
 +		throwCell.UpdateItemText();
 +	}
++	if (healCell == None)
++		return;
++	g = p.QuickHealItem();
++	if (healCell.item != g)
++	{
++		healCell.item = g;
++		healCell.UpdateItemText();
++	}
 +}
 +
 +function UpdatePadRow()
@@ -1160,13 +1205,23 @@
 +		throwCell.SetObjectNumber(ThrowSlot());
 +		throwCell.AllowDragging(False);
 +		throwCell.SetPos(10 + 204, 6);
++		healCell = HUDObjectSlot(NewChild(Class'HUDObjectSlot'));
++		healCell.SetObjectNumber(ConsumeSlot());
++		healCell.AllowDragging(False);
++		healCell.SetPos(10 + 204 + 51, 6);
 +	}
 +	if (throwCell != None)
 +	{
 +		if (bPadRow)
++		{
 +			throwCell.Show();
++			healCell.Show();
++		}
 +		else
++		{
 +			throwCell.Hide();
++			healCell.Hide();
++		}
 +	}
 +
 +	for (i=0; i<10; i++)
@@ -1365,7 +1420,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -109,7 +1460,8 @@
+@@ -109,7 +1515,8 @@
  		gc.SetTileColor(colBackground);
  
  	gc.DrawTexture(  2, 6, 9, 54, 0, 0, texBackgroundLeft);
@@ -1375,7 +1430,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -133,6 +1485,14 @@
+@@ -133,6 +1540,14 @@
  		else
  			gc.SetTileColor(colBorder);
  
@@ -1390,7 +1445,7 @@
  		gc.DrawTexture(  0, 0, 256, 69, 0, 0, texBorder[0]);
  		gc.DrawTexture(256, 0, 256, 69, 0, 0, texBorder[1]);
  		gc.DrawTexture(512, 0,  29, 69, 0, 0, texBorder[2]);
-@@ -281,6 +1641,13 @@
+@@ -281,6 +1696,13 @@
           FirstPos = 1;
           if ((Player.Level.NetMode != NM_Standalone) && (Player.bBeltIsMPInventory))
              FirstPos = 0;
@@ -1404,7 +1459,7 @@
  			for (i=FirstPos; IsValidPos(i); i++)
           {
  				if ((objects[i].GetItem() == None) && ( (Player.Level.NetMode == NM_Standalone) || (!Player.bBeltIsMPInventory) || (newItem.TestMPBeltSpot(i))))
-@@ -288,6 +1655,7 @@
+@@ -288,6 +1710,7 @@
  					break;
              }
           }
@@ -1412,7 +1467,7 @@
  			if (!IsValidPos(i))
  			{
  				if (bOverride)
-@@ -331,6 +1699,64 @@
+@@ -331,6 +1754,64 @@
  }
  
  // ----------------------------------------------------------------------
@@ -1477,7 +1532,7 @@
  // GetObjectFromBelt()
  // ----------------------------------------------------------------------
  
-@@ -407,6 +1833,7 @@
+@@ -407,6 +1888,7 @@
  
  defaultproperties
  {

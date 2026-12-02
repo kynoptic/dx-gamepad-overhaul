@@ -184,7 +184,7 @@
  		{
  			ClientMessage(Sprintf(InventoryFull, Inventory(FrobTarget).itemName, Inventory(FrobTarget).invSlotsX, Inventory(FrobTarget).invSlotsY));
  			bCanPickup = False;
-@@ -5598,6 +5698,702 @@
+@@ -5598,6 +5698,770 @@
  }
  
  // ----------------------------------------------------------------------
@@ -707,6 +707,74 @@
 +}
 +
 +// ----------------------------------------------------------------------
++// Triangle's consumables
++//
++// Controller merge: a Triangle tap heals with the smallest heal that has
++// no ill effect (QuickHealItem): a candy bar or soda can (+2), soy food
++// (+5), then a medkit. Wine and liquor heal 2 too but make the player
++// drunk, so a tap never picks them. A Triangle hold picks any consumable
++// (DXController's RolePickerWindow) and uses it at once (UseConsumable).
++// ----------------------------------------------------------------------
++
++// The item a Triangle tap uses, whether or not the player is hurt, or None.
++function Inventory QuickHealItem()
++{
++	local Inventory inv;
++
++	inv = FindInventoryType(class'Candybar');
++	if (inv == None)
++		inv = FindInventoryType(class'Sodacan');
++	if (inv == None)
++		inv = FindInventoryType(class'SoyFood');
++	if (inv == None)
++		inv = FindInventoryType(class'MedKit');
++	return inv;
++}
++
++// Any body part below full health.
++function bool IsHurtAnywhere()
++{
++	return ((HealthHead < default.HealthHead) || (HealthTorso < default.HealthTorso) ||
++	        (HealthLegRight < default.HealthLegRight) || (HealthLegLeft < default.HealthLegLeft) ||
++	        (HealthArmRight < default.HealthArmRight) || (HealthArmLeft < default.HealthArmLeft));
++}
++
++// A Triangle tap: heals with QuickHealItem while hurt, and says why not
++// otherwise.
++function QuickHealTap()
++{
++	local Inventory inv;
++
++	if (RestrictInput())
++		return;
++	inv = QuickHealItem();
++	if (inv == None)
++		ClientMessage("Quick heal: nothing to heal with");
++	else if (!IsHurtAnywhere())
++		ClientMessage("Quick heal: no damage to treat");
++	else
++		UseConsumable(inv);
++}
++
++// Uses inv where it is, as the item wheel does: a medkit on the most
++// damaged part (QuickHeal), anything else as the inventory screen's Use,
++// leaving the weapon in hand.
++function UseConsumable(Inventory inv)
++{
++	if ((inv == None) || (inv.Owner != Self) || RestrictInput())
++		return;
++	if (inv.IsA('MedKit'))
++	{
++		if (!QuickHeal())
++			ClientMessage("Quick heal: no damage to treat");
++		return;
++	}
++	if (inHandPending == inv)
++		SetInHandPending(None);
++	inv.Activate();
++}
++
++// ----------------------------------------------------------------------
 +// QuickHeal()
 +//
 +// Controller merge: uses one medkit on the most damaged body part, by
@@ -887,7 +955,7 @@
  // FindInventorySlot()
  //
  // Searches through the inventory slot grid and attempts to find a 
-@@ -5989,7 +6785,9 @@
+@@ -5989,7 +6853,9 @@
  
  // check to see if the player can lift a certain decoration taking
  // into account his muscle augs
@@ -898,7 +966,7 @@
  {
  	local float augValue, augMult;
  	local float maxLift;
-@@ -6010,7 +6808,7 @@
+@@ -6010,7 +6876,7 @@
  	{
  		if (deco.Mass <= maxLift)
  			return True;
@@ -907,7 +975,7 @@
  			ClientMessage(TooHeavyToLift);
  
  		return False;
-@@ -6019,6 +6817,8 @@
+@@ -6019,6 +6885,8 @@
  	(deco.IsA('DeusExDecoration') && (DeusExDecoration(deco).GetStackMass(deco) > maxLift)) || 
  	(!deco.IsA('DeusExDecoration') && ((deco.StandingCount > 0) || (deco.Mass > maxLift))))
  	{
@@ -916,7 +984,7 @@
  		if (deco.IsInState('Burning'))
  			ClientMessage(Human(Self).TooHotToLift);
  		else if (deco.bPushable)
-@@ -6062,6 +6862,23 @@
+@@ -6062,6 +6930,23 @@
  }
  	
  // ----------------------------------------------------------------------
@@ -940,7 +1008,7 @@
  // PutCarriedDecorationInHand()
  // ----------------------------------------------------------------------
  
-@@ -6084,10 +6901,22 @@
+@@ -6084,10 +6969,22 @@
  			CarriedDecoration.SetCollision(False, False, False);
  			CarriedDecoration.bCollideWorld = False;
  
@@ -967,7 +1035,7 @@
  
  			FrobTarget = None;
  		}
-@@ -7330,6 +8159,12 @@
+@@ -7330,6 +8227,12 @@
  		root = DeusExRootWindow(rootWindow);
  		if (root != None)
  			root.ActivateObjectInBelt(objectNum);
@@ -980,7 +1048,7 @@
  	}
  }
  
-@@ -7364,7 +8199,8 @@
+@@ -7364,7 +8267,8 @@
  				if (++slot >= 10)
  					slot = 0;
  			}
@@ -990,7 +1058,7 @@
  
  			clientInHandPending = root.hud.belt.GetObjectFromBelt(slot);
  		}
-@@ -7402,7 +8238,8 @@
+@@ -7402,7 +8306,8 @@
  				if (--slot <= -1)
  					slot = 9;
  			}
@@ -1000,7 +1068,7 @@
  
  			clientInHandPending = root.hud.belt.GetObjectFromBelt(slot);
  		}
-@@ -7888,6 +8725,24 @@
+@@ -7888,6 +8793,24 @@
  {
  	if (!InConversation())
  		Super.PlayerInput(DeltaTime);
@@ -1025,7 +1093,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -10606,6 +11461,12 @@
+@@ -10606,6 +11529,12 @@
  
     PlayHit(Damage,HitLocation,damageType,Momentum);
  
@@ -1038,7 +1106,7 @@
  	// if we actually took the full damage, flash the screen and play the sound
     // DEUS_EX AMSD DXReduceDamage is slow.  Pass in the result from earlier.
  	if (!DamageReduced) 
-@@ -10639,6 +11500,21 @@
+@@ -10639,6 +11568,21 @@
  			ShakeView(0.15 + 0.002 * Damage, Damage * 30, 0.3 * Damage); 
  		}
  	}
@@ -1060,7 +1128,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -11281,6 +12157,24 @@
+@@ -11281,6 +12225,24 @@
  	SkillPointsTotal = 115900;
  	SkillPointsAvail = 115900;
  }
@@ -1085,7 +1153,7 @@
  
  // ----------------------------------------------------------------------
  // AllAugs()
-@@ -13322,6 +14216,335 @@
+@@ -13322,6 +14284,335 @@
  	DeusExRootWindow(rootWindow).PopWindow();
  	ShowInventoryWindow();
  }

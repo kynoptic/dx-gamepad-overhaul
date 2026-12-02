@@ -79,15 +79,15 @@ event PostRender(Canvas C)
 }
 
 // Controller merge: R1 and Triangle trade their actions in play and on the
-// weapon wheel. R1 opens the weapon wheel on a press and closes it on the
-// release, and a tap swaps to the previous weapon; Triangle leans while held and pins the
-// highlighted entry on the wheel, and L1 flips the wheel between weapons and
-// tools. Screens keep the stock buttons (keypad
+// item wheel. R1 opens the item wheel on a press and closes it on the
+// release, and a tap swaps to the previous weapon; Triangle heals on a tap,
+// picks a consumable on a hold (RolePickerWindow) and pins the
+// highlighted entry on the wheel. Screens keep the stock buttons (keypad
 // Bypass and the inventory's move mode on Triangle, the next tab on R1), so a
 // press is swapped only while no UI screen owns the foreground; the pause
 // menu's quick-save is the Menuing state's and never comes here. A release
 // or repeat follows its press, so a screen opening or closing mid-press
-// can't leave a lean or a wheel hold stuck.
+// can't leave a picker or a wheel hold stuck.
 function EInputKey SwapPlayButton(EInputKey Key, EInputAction Action, DeusExPlayer p)
 {
     local ControllerRootWindow root;
@@ -376,8 +376,8 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
         //   Square    interact with what you look at; with nothing to
         //             interact with, a tap reloads and a hold steps the
         //             held gun's ammo (HUDObjectBelt.BeginAmmoHold); in
-        //             the weapon wheel, step the highlighted gun's ammo
-        //   Triangle  press: open the weapon wheel; release equips the
+        //             the stock weapon page, step the highlighted gun's ammo
+        //   Triangle  press: open the item wheel; release equips the
         //             highlighted entry, and a tap with nothing highlighted
         //             draws the previous weapon
         //   L3        flashlight (Light augmentation)
@@ -532,10 +532,11 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
     }
     else if (Key == IK_Joy6)
     {
-        // Controller merge: Joy6 is a quick heal on a tap and lean while held
-        // (DeusExPlayer.OnGamepadAugWheel and PlayerInput), and pins or unpins the
-        // highlighted entry in the latched weapon wheel, whose page flip is L1. In play it arrives from
-        // the physical Triangle (SwapPlayButton); on a screen it is R1.
+        // Controller merge: Joy6 heals on a tap and picks a consumable on a
+        // hold (RolePickerWindow), and pins or unpins the highlighted entry
+        // in the latched item wheel. In play it arrives from the physical
+        // Triangle (SwapPlayButton); on a screen it is R1. The pad has no
+        // lean; the keyboard's lean keys still work.
         root = ControllerRootWindow(p.rootWindow);
         if (Action == IST_Press)
         {
@@ -544,9 +545,13 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
                 root.radial.TogglePinHighlighted();   // L1 flips the page
                 return true;
             }
-            if (!p.bGamepadRBHeld && !p.RestrictInput() && root != None && !root.IsAnyUIForeground())
+            // In play the role picker takes Triangle and acts on the
+            // release: a tap heals, a hold picks a consumable to use
+            // (RolePickerWindow, HUDObjectBelt.ConsumeSlot)
+            if (!p.RestrictInput() && root != None && !root.IsAnyUIForeground()
+                && root.rolePicker != None && GetBelt(p) != None)
             {
-                p.OnGamepadAugWheel(true);
+                root.rolePicker.Press(Key, GetBelt(p).ConsumeSlot(), p);
                 return true;
             }
             if (root != None && root.IsAnyUIForeground())
@@ -555,9 +560,9 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
         }
         if (Action == IST_Release)
         {
-            if (p.bGamepadRBHeld)
+            if (root != None && root.rolePicker != None && root.rolePicker.IsHeld(Key))
             {
-                p.OnGamepadAugWheel(false);
+                root.rolePicker.Release(p);
                 return true;
             }
             if (root != None && root.IsAnyUIForeground())

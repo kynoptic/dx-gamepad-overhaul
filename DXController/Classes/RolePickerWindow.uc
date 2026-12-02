@@ -12,9 +12,12 @@
 //     the role's weapons opens above the belt, on the one chosen now. The
 //     right stick steps along it, letting go of the D-pad draws the
 //     highlighted weapon, and Circle closes it without a change.
-// R3 comes here too, as the throwables' role (HUDObjectBelt.ThrowSlot): a
+// R3 comes here too, as the one-shots' role (HUDObjectBelt.ThrowSlot): a
 // tap throws (HUDObjectBelt.QuickThrow), and the hold's strip picks which
-// throwable R3 throws, without throwing it.
+// one-shot R3 uses, without using it. So does Triangle, as the
+// consumables' role (HUDObjectBelt.ConsumeSlot): a tap heals with the
+// smallest heal that has no ill effect (DeusExPlayer.QuickHealTap), and
+// the hold's strip uses the highlighted consumable at once.
 // DrawWindow only reads.
 //=============================================================================
 class RolePickerWindow extends HUDBaseWindow;
@@ -111,6 +114,8 @@ function Release(DeusExPlayer p)
             return;
         if (slot == belt.ThrowSlot())
             belt.lastGrenade = item;    // R3 throws it from now on
+        else if (slot == belt.ConsumeSlot())
+            p.UseConsumable(item);
         else if (item != p.inHandPending)
             DrawItem(p, belt, item);
         return;
@@ -120,6 +125,11 @@ function Release(DeusExPlayer p)
     {
         if (!belt.QuickThrow(p))
             p.ClientMessage("Nothing to throw");
+        return;
+    }
+    if (slot == belt.ConsumeSlot())
+    {
+        p.QuickHealTap();
         return;
     }
 
@@ -184,13 +194,15 @@ event Tick(float deltaSeconds)
     // the throwable it throws
     if (heldSlot == belt.ThrowSlot())
         chosen = belt.QuickGrenade(p);
+    else if (heldSlot == belt.ConsumeSlot())
+        chosen = p.QuickHealItem();
     else
         chosen = p.inHandPending;
     highlight = -1;
     for (i = 0; i < belt.numRoleItems; i++)
         if (belt.roleItems[i] == chosen)
             highlight = i;
-    if ((highlight < 0) && (heldSlot != belt.ThrowSlot()))
+    if ((highlight < 0) && (heldSlot >= 0) && (heldSlot <= 9))
     {
         chosen = belt.GetObjectFromBelt(heldSlot);
         for (i = 0; i < belt.numRoleItems; i++)

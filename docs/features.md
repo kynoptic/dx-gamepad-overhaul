@@ -13,7 +13,7 @@ The layout is fixed in code. The launcher rewrites its pad bindings in `User.ini
 | Cross | Jump | Confirm |
 | Circle | Crouch while held | Close without a change |
 | Square | Interact with what you look at, or put down a carried body or crate. With nothing to interact with: tap to reload (on release); hold past 0.3 s to step the held gun's ammo type | Nothing (with `bStockWheel`, step the highlighted gun's ammo type) |
-| Triangle | Tap: quick heal, one medkit on the most damaged part. Hold past 0.25 s: lean, toward the side the left stick points; you stand still while leaning | Pin or unpin |
+| Triangle | Tap (acts on release): heal with the smallest heal that has no ill effect. Hold past 0.3 s: pick a consumable to use ([consumables](#consumables)) | Pin or unpin |
 | R2 / L2 | Fire / scope or laser | Confirm / scope or laser |
 | L1 | Augmentation wheel while held; Circle closes it without a change | Nothing (with `bStockWheel`, flip weapons and items) |
 | R1 | Press: open the [item wheel](#item-wheel). Tap under 0.3 s with nothing highlighted: previous weapon (on release) | Release: equip the highlighted entry, or close without a change when nothing is highlighted |
@@ -23,7 +23,7 @@ The layout is fixed in code. The launcher rewrites its pad bindings in `User.ini
 | Create / Options | Inventory and persona screens / main menu | Same |
 | Touchpad press | Quick save | Nothing |
 
-Walk and run follow the left stick: under 60% deflection you walk, above it you run (DXController's `GamepadWalkRunThreshold`). Lean pushes the stick past half its travel for a full lean, as the keyboard lean keys do.
+Walk and run follow the left stick: under 60% deflection you walk, above it you run (DXController's `GamepadWalkRunThreshold`). The pad has no lean; the keyboard's lean keys still work.
 
 On the in-game pause menu, Triangle quick-saves and Square quick-loads, through the game's own load confirmation; each closes the menu first. The title screen and the settings menus don't offer them.
 
@@ -49,7 +49,7 @@ A D-pad tap acts when you let go, so a press can still become a hold. Two quick 
 
 Holding a direction past 0.3 s, on a role whose group has two or more weapons, opens a strip of the whole group above the belt, starting on the one you hold. The right stick steps along it while the view holds still, letting go of the D-pad draws the highlighted weapon, and Circle closes the strip without a change. The highlighted weapon's name shows above the strip.
 
-While you play on the pad, the HUD belt shows only slots 1–4 and, after them, the throwable R3 throws, marked with R3. Slots 5–9 and the nanokey ring stay in the inventory screen, and the full row returns as soon as you press a key, click or move the mouse.
+While you play on the pad, the HUD belt shows only slots 1–4 and, after them, the one-shot R3 uses, marked with R3, and the item a Triangle tap uses, marked with Triangle. Slots 5–9 and the nanokey ring stay in the inventory screen, and the full row returns as soon as you press a key, click or move the mouse.
 
 | Slot | D-pad | Role | Holds, and taps cycle | The hold's strip adds |
 | --- | --- | --- | --- | --- |
@@ -83,6 +83,12 @@ Slots 5–9, which the keyboard's number keys and the inventory screen reach, ho
 R3 holds the one-shots: the grenades, throwing knives and the PS20, which fires once and is gone. A tap of R3 draws one, throws or fires it as soon as it's up, and puts the weapon you held back in your hand. It uses the one-shot you picked or held last while you still carry it, else the first you carry of LAM, gas grenade, EMP grenade, scramble grenade, throwing knives and PS20. Drawing something else before the throw cancels it, and with nothing to throw R3 says so in the message log.
 
 Holding R3 past 0.3 s, with two or more kinds of one-shot, opens a strip of them above the belt, as a D-pad hold does for a role. The right stick steps along it, letting go of R3 makes the highlighted one the one R3 uses, without using it, and Circle closes the strip without a change.
+
+### Consumables
+
+A tap of Triangle, while you're hurt, heals with the smallest heal that has no ill effect: a candy bar or soda can (+2), then soy food (+5), then a medkit on the most damaged body part. Wine and liquor heal too but make you drunk, so a tap never uses them. With nothing to heal with, or no damage, it says so in the message log.
+
+Holding Triangle past 0.3 s, with two or more kinds of consumable, opens a strip above the belt of medkits, bioelectric cells, and food and drink, alcohol included. The right stick steps along it, letting go of Triangle uses the highlighted one at once, as the item wheel does, and Circle closes the strip without a change. Cigarettes and drugs stay in the inventory screen.
 
 ## Item wheel
 

@@ -16,8 +16,8 @@ Everything here comes on top of DXController's own features. [The controls page]
 
 ### Layout and wheels
 
-- **A modern layout.** Square interacts with what you look at, or reloads. A Triangle tap uses a medkit on your most damaged body part, and a hold leans toward the left stick. L3 switches the flashlight, Circle crouches while held, and the touchpad quick-saves. On the pause menu, Triangle quick-saves and Square quick-loads.
-- **Weapon wheel.** Hold R1, point and let go to equip. On the wheel you step a gun's ammo type, pin items so they always show, holster, and flip with L1 to a tools page of medkits, cells, charged gear and other items you use. A quick R1 tap draws your previous weapon, and time slows while a wheel is open.
+- **A modern layout.** Square interacts with what you look at, or reloads, and a hold changes the gun's ammo. A Triangle tap heals with the smallest heal that has no ill effect, and a hold picks a medkit, cell, food or drink to use. R3 throws a grenade or fires the PS20 and puts your gun back, and a hold picks which. L3 switches the flashlight, Circle crouches while held, and the touchpad quick-saves. On the pause menu, Triangle quick-saves and Square quick-loads.
+- **Item wheel.** Hold R1, point and let go to use medkits, cells, charged gear and other items, or pin them so they always show. A quick R1 tap draws your previous weapon, and time slows while a wheel is open.
 - **Augmentation wheel.** Hold L1 for the augmentations you can switch, labelled with their F-keys, and release on one to toggle it.
 - **Aim slowdown.** The right stick turns slower while your aim rests on a hostile; it never pulls toward a target.
 
@@ -25,7 +25,7 @@ Everything here comes on top of DXController's own features. [The controls page]
 
 ### Belt, inventory and ammo
 
-- **Curated belt.** The game fills the belt for you. The D-pad slots hold the best melee weapon, sidearm, non-lethal weapon and long gun, the other slots hold the rest, and empty or outclassed weapons stay off. The `WhyBelt` console command explains where each item went.
+- **Curated belt.** The game fills the belt for you. The D-pad slots hold a melee weapon, sidearm, non-lethal weapon and long gun: tap again to cycle, double-tap to holster, or hold to pick from every weapon of that kind, heavy weapons included. On a pad the belt shows just those four, the R3 one-shot and the Triangle item. The `WhyBelt` console command explains where each item went.
 - **Inventory.** Square on the inventory screen arranges the grid, a long weapon turns a quarter turn in move mode, and a pickup that doesn't fit repacks the grid to make room.
 - **Ammo switching.** When the loaded ammo runs out, the weapon loads a matching type you carry, such as shotgun sabot after shells. An optional setting draws another weapon when the gun in hand runs dry.
 

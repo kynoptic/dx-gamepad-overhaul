@@ -10,12 +10,18 @@ What changes for players in each release of Deus Ex Gamepad Overhaul. Build and 
 - **Added holstering with a quick double-tap on the D-pad.**
 - **Added a weapon picker on a held D-pad direction.** It lists every weapon of that slot's group, heavy weapons on down; taps now act when you let go.
 - **Added a quick-use for one-shot weapons on R3.** A tap throws a grenade or knife or fires the PS20, then puts your weapon back; a hold picks which.
+- **Added a picker for medkits, cells, food and drink.** Hold Triangle, then let go on one to use it at once.
 - **Added ammo switching on a held reload button.** With nothing to interact with, a tap of Square now reloads when you let go.
 
 ### Changed
 
-- **The HUD belt shows only the D-pad slots and the R3 one-shot on a pad.** The full row returns when you use the keyboard or mouse.
+- **The HUD belt shows only the D-pad slots and the R3 and heal items on a pad.** The full row returns when you use the keyboard or mouse.
 - **The R1 wheel now holds items only.** Every weapon is on the D-pad or R3.
+- **Quick heal now uses the smallest heal with no ill effect.** A Triangle tap uses candy bars and soda first, then soy food, then medkits.
+
+### Removed
+
+- **The pad no longer leans.** The keyboard's lean keys still work.
 
 ### Fixed
 
