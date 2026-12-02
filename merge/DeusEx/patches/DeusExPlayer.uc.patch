@@ -184,7 +184,7 @@
  		{
  			ClientMessage(Sprintf(InventoryFull, Inventory(FrobTarget).itemName, Inventory(FrobTarget).invSlotsX, Inventory(FrobTarget).invSlotsY));
  			bCanPickup = False;
-@@ -5598,6 +5698,782 @@
+@@ -5598,6 +5698,804 @@
  }
  
  // ----------------------------------------------------------------------
@@ -724,14 +724,28 @@
 +// Controller merge: a Triangle tap heals with the smallest heal that has
 +// no ill effect (QuickHealItem): a candy bar or soda can (+2), soy food
 +// (+5), then a medkit. Wine and liquor heal 2 too but make the player
-+// drunk, so a tap never picks them. A Triangle hold picks any consumable
-+// (DXController's RolePickerWindow) and uses it at once (UseConsumable).
++// drunk, so a tap never picks them on its own. A Triangle hold picks any
++// consumable (DXController's RolePickerWindow) as the one a tap uses from
++// then on, without using it.
 +// ----------------------------------------------------------------------
 +
-+// The item a Triangle tap uses, whether or not the player is hurt, or None.
++// The item a Triangle tap uses, whether or not the player is hurt, or None:
++// the consumable picked on Triangle's strip while it's still carried
++// (HUDObjectBelt.pickedConsumable), else the smallest heal with no ill
++// effect.
 +function Inventory QuickHealItem()
 +{
 +	local Inventory inv;
++	local DeusExRootWindow root;
++
++	root = DeusExRootWindow(rootWindow);
++	if ((root != None) && (root.hud != None) && (root.hud.belt != None))
++	{
++		inv = root.hud.belt.pickedConsumable;
++		if ((inv != None) && (inv.Owner == Self) && !inv.bDeleteMe &&
++		    root.hud.belt.IsConsumable(inv))
++			return inv;
++	}
 +
 +	inv = FindInventoryType(class'Candybar');
 +	if (inv == None)
@@ -751,8 +765,9 @@
 +	        (HealthArmRight < default.HealthArmRight) || (HealthArmLeft < default.HealthArmLeft));
 +}
 +
-+// A Triangle tap: heals with QuickHealItem while hurt, and says why not
-+// otherwise.
++// A Triangle tap: uses QuickHealItem while it would help, and says why not
++// otherwise. A bioelectric cell helps while bioenergy is below full;
++// anything else while a body part is hurt.
 +function QuickHealTap()
 +{
 +	local Inventory inv;
@@ -762,6 +777,13 @@
 +	inv = QuickHealItem();
 +	if (inv == None)
 +		ClientMessage("Quick heal: nothing to heal with");
++	else if (inv.IsA('BioelectricCell'))
++	{
++		if (Energy >= EnergyMax)
++			ClientMessage("Bioenergy is full");
++		else
++			UseConsumable(inv);
++	}
 +	else if (!IsHurtAnywhere())
 +		ClientMessage("Quick heal: no damage to treat");
 +	else
@@ -967,7 +989,7 @@
  // FindInventorySlot()
  //
  // Searches through the inventory slot grid and attempts to find a 
-@@ -5989,7 +6865,9 @@
+@@ -5989,7 +6887,9 @@
  
  // check to see if the player can lift a certain decoration taking
  // into account his muscle augs
@@ -978,7 +1000,7 @@
  {
  	local float augValue, augMult;
  	local float maxLift;
-@@ -6010,7 +6888,7 @@
+@@ -6010,7 +6910,7 @@
  	{
  		if (deco.Mass <= maxLift)
  			return True;
@@ -987,7 +1009,7 @@
  			ClientMessage(TooHeavyToLift);
  
  		return False;
-@@ -6019,6 +6897,8 @@
+@@ -6019,6 +6919,8 @@
  	(deco.IsA('DeusExDecoration') && (DeusExDecoration(deco).GetStackMass(deco) > maxLift)) || 
  	(!deco.IsA('DeusExDecoration') && ((deco.StandingCount > 0) || (deco.Mass > maxLift))))
  	{
@@ -996,7 +1018,7 @@
  		if (deco.IsInState('Burning'))
  			ClientMessage(Human(Self).TooHotToLift);
  		else if (deco.bPushable)
-@@ -6062,6 +6942,23 @@
+@@ -6062,6 +6964,23 @@
  }
  	
  // ----------------------------------------------------------------------
@@ -1020,7 +1042,7 @@
  // PutCarriedDecorationInHand()
  // ----------------------------------------------------------------------
  
-@@ -6084,10 +6981,22 @@
+@@ -6084,10 +7003,22 @@
  			CarriedDecoration.SetCollision(False, False, False);
  			CarriedDecoration.bCollideWorld = False;
  
@@ -1047,7 +1069,7 @@
  
  			FrobTarget = None;
  		}
-@@ -7330,6 +8239,12 @@
+@@ -7330,6 +8261,12 @@
  		root = DeusExRootWindow(rootWindow);
  		if (root != None)
  			root.ActivateObjectInBelt(objectNum);
@@ -1060,7 +1082,7 @@
  	}
  }
  
-@@ -7364,7 +8279,8 @@
+@@ -7364,7 +8301,8 @@
  				if (++slot >= 10)
  					slot = 0;
  			}
@@ -1070,7 +1092,7 @@
  
  			clientInHandPending = root.hud.belt.GetObjectFromBelt(slot);
  		}
-@@ -7402,7 +8318,8 @@
+@@ -7402,7 +8340,8 @@
  				if (--slot <= -1)
  					slot = 9;
  			}
@@ -1080,7 +1102,7 @@
  
  			clientInHandPending = root.hud.belt.GetObjectFromBelt(slot);
  		}
-@@ -7888,6 +8805,24 @@
+@@ -7888,6 +8827,24 @@
  {
  	if (!InConversation())
  		Super.PlayerInput(DeltaTime);
@@ -1105,7 +1127,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -10606,6 +11541,12 @@
+@@ -10606,6 +11563,12 @@
  
     PlayHit(Damage,HitLocation,damageType,Momentum);
  
@@ -1118,7 +1140,7 @@
  	// if we actually took the full damage, flash the screen and play the sound
     // DEUS_EX AMSD DXReduceDamage is slow.  Pass in the result from earlier.
  	if (!DamageReduced) 
-@@ -10639,6 +11580,21 @@
+@@ -10639,6 +11602,21 @@
  			ShakeView(0.15 + 0.002 * Damage, Damage * 30, 0.3 * Damage); 
  		}
  	}
@@ -1140,7 +1162,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -11281,6 +12237,24 @@
+@@ -11281,6 +12259,24 @@
  	SkillPointsTotal = 115900;
  	SkillPointsAvail = 115900;
  }
@@ -1165,7 +1187,7 @@
  
  // ----------------------------------------------------------------------
  // AllAugs()
-@@ -13322,6 +14296,335 @@
+@@ -13322,6 +14318,335 @@
  	DeusExRootWindow(rootWindow).PopWindow();
  	ShowInventoryWindow();
  }

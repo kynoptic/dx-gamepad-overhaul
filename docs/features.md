@@ -13,7 +13,7 @@ The layout is fixed in code. The launcher rewrites its pad bindings in `User.ini
 | Cross | Jump | Confirm |
 | Circle | Crouch while held; a tap under 0.3 s keeps you crouched until the next Circle | Close without a change |
 | Square | Interact with what you look at, or put down a carried body or crate; on a body or weapon with a hold, [hold to carry or swap](#interact-holds). With nothing to interact with: tap to reload (on release); hold past 0.3 s to pick the held gun's ammo ([ammo strip](#ammo-strip)) | Nothing (with `bStockWheel`, step the highlighted gun's ammo type) |
-| Triangle | Tap (acts on release): heal with the smallest heal that has no ill effect. Hold past 0.3 s: pick a consumable to use ([consumables](#consumables)) | Pin or unpin |
+| Triangle | Tap (acts on release): heal with your picked consumable, else the smallest heal that has no ill effect. Hold past 0.3 s: pick the consumable a tap uses ([consumables](#consumables)) | Pin or unpin |
 | R2 / L2 | Fire / scope or laser | Confirm / scope or laser |
 | L1 | Augmentation wheel while held; Circle closes it without a change. Tap under 0.3 s with nothing pointed at: switch the augmentation you switched last | Nothing (with `bStockWheel`, flip weapons and items) |
 | R1 | Press: open the [item wheel](#item-wheel). Tap under 0.3 s with nothing highlighted: previous weapon (on release) | Release: equip the highlighted entry, or close without a change when nothing is highlighted |
@@ -88,7 +88,7 @@ Holding R3 past 0.3 s, with two or more kinds of one-shot, opens a strip of them
 
 A tap of Triangle, while you're hurt, heals with the smallest heal that has no ill effect: a candy bar or soda can (+2), then soy food (+5), then a medkit on the most damaged body part. Wine and liquor heal too but make you drunk, so a tap never uses them. With nothing to heal with, or no damage, it says so in the message log.
 
-Holding Triangle past 0.3 s, with two or more kinds of consumable, opens a strip above the belt of medkits, bioelectric cells, and food and drink, alcohol included. The right stick steps along it, letting go of Triangle uses the highlighted one at once, as the item wheel does, and Circle closes the strip without a change. Cigarettes and drugs stay in the inventory screen.
+Holding Triangle past 0.3 s, with two or more kinds of consumable, opens a strip above the belt of medkits, bioelectric cells, and food and drink, alcohol included. The right stick steps along it, letting go of Triangle makes the highlighted one what a tap uses from then on, without using it, and Circle closes the strip without a change. A tap uses your pick while you carry it, a bioelectric cell while your bioenergy is below full and anything else while you're hurt; with none left, the tap goes back to the smallest heal with no ill effect. The pad belt's Triangle cell shows what a tap will use. Cigarettes and drugs stay in the inventory screen.
 
 ### Interact holds
 

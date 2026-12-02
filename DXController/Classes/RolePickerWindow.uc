@@ -12,7 +12,8 @@
 //   D-pad (1-4)     cycle the role (NextInRole), draw  the role's group:
 //                   the slot, or twice quickly holster draw it
 //   R3 (ThrowSlot)  use the one-shot (QuickThrow)      one-shots: R3 uses it
-//   Triangle        heal (QuickHealTap)                consumables: use it
+//   Triangle        heal (QuickHealTap)                consumables: a tap uses
+//                                                      it
 //   Square (Ammo)   reload                             the held gun's ammo:
 //                                                      load it
 //   L3 (GearSlot)   switch L3's toggle (ToggleGear)    augmentations you can
@@ -241,7 +242,7 @@ function ApplyPick(DeusExPlayer p, HUDObjectBelt belt, int slot, int i)
     else if (slot == belt.ThrowSlot())
         belt.lastGrenade = item;            // R3 uses it from now on
     else if (slot == belt.ConsumeSlot())
-        p.UseConsumable(item);
+        belt.pickedConsumable = item;       // a Triangle tap uses it from now on
     else if ((p.CarriedDecoration == None) && (item != p.inHandPending))
         DrawItem(p, belt, item);
 }
