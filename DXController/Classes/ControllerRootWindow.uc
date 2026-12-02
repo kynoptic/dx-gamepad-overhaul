@@ -52,8 +52,6 @@ var ControllerHintOverlay hintOverlay;
 // read-only bottom-left notice overlay. See AutoSaveManager.
 var AutoSaveManager autoSave;
 var AutoSaveToastWindow autoSaveToast;
-// Controller merge: the D-pad's role label (ControllerConsole.ShowRoleLabel)
-var RoleLabelWindow roleLabel;
 
 // Nav controller registry. Keyed by screen class via parallel arrays.
 // Entries populated in InitWindow. Concrete classes are instantiated
@@ -102,9 +100,6 @@ event InitWindow()
 
     autoSaveToast = AutoSaveToastWindow(NewChild(Class'AutoSaveToastWindow'));
     autoSaveToast.SetWindowAlignments(HALIGN_Full, VALIGN_Full, 0, 0);
-
-    roleLabel = RoleLabelWindow(NewChild(Class'RoleLabelWindow'));
-    roleLabel.SetWindowAlignments(HALIGN_Full, VALIGN_Full, 0, 0);
 
     RegisterNavControllers();
     cursorMode = CM_Gamepad;

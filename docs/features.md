@@ -45,8 +45,6 @@ Slots 1–4 are the D-pad's, pressed without looking, so each holds a role and s
 
 Pressing a slot's direction while you hold one of its role's weapons draws the role's next one, in the order of the table below, and back round to the first. The cycle skips what the belt hides (an empty gun, a superseded crowbar or baton) and the crossbow without tranquilizer darts. A role with one weapon does nothing more. The slot then keeps the weapon you cycled to. Only the D-pad cycles; the number keys draw the slot.
 
-When a D-pad press draws a weapon from a role with more than one, a label above the belt names the role, the weapon and its place, such as `Melee: Sword (2 of 3)`, for 1.5 s. It follows the HUD prompts setting ([Button prompts](#button-prompts)).
-
 Two quick presses of the same direction, within 0.25 s, holster what's in your hand. Cycling two weapons ahead therefore needs a short pause between presses.
 
 While you play on the pad, the HUD belt shows only slots 1–4. Slots 5–9 and the nanokey ring stay on the weapon wheel and in the inventory screen, and the full row returns as soon as you press a key, click or move the mouse.

@@ -165,7 +165,6 @@ function NoteInputDevice(EInputKey Key, EInputAction Action, float Delta)
 //    hand or being drawn (inHandPending) is one of the role's weapons,
 //    draws the role's next one (HUDObjectBelt.NextInRole).
 //  - Otherwise the binding draws the slot as before.
-// The role's label shows either way when it has more than one weapon.
 // Returns true when the press was used here, so the binding doesn't run.
 // Only the D-pad does this: the number keys keep the stock behaviour, and
 // the weapon wheel's confirm calls ActivateBelt on the gun in hand to
@@ -188,8 +187,6 @@ function bool DPadPress(EInputKey Key, DeusExPlayer p, ControllerRootWindow root
     {
         lastDPadKey = 0;
         p.PutInHand(None);
-        if (root.roleLabel != None)
-            root.roleLabel.ShowLabel(p, "");
         return true;
     }
     lastDPadKey = Key;
@@ -202,16 +199,12 @@ function bool DPadPress(EInputKey Key, DeusExPlayer p, ControllerRootWindow root
 
     item = belt.NextInRole(p, slot, p.inHandPending);
     if (item == None)
-    {
-        ShowRoleLabel(p, root, belt, slot, belt.GetObjectFromBelt(slot));
         return false;
-    }
 
     p.PutInHand(item);
     // the slot's own draw loads tranquilizer darts into the crossbow
     if (item.IsA('WeaponMiniCrossbow'))
         p.LoadTranqForRole(belt);
-    ShowRoleLabel(p, root, belt, slot, item);
     return true;
 }
 
@@ -230,25 +223,6 @@ function int BeltSlotFor(EInputKey Key, DeusExPlayer p)
     if (!(Left(binding, 13) ~= "ActivateBelt "))
         return -1;
     return Int(Mid(binding, 13));
-}
-
-// Shows "Melee: Sword (2 of 3)" above the belt for the weapon a role slot
-// draws, while HUD prompts are on, when the role has more than one weapon.
-function ShowRoleLabel(DeusExPlayer p, ControllerRootWindow root, HUDObjectBelt belt,
-                       int slot, Inventory item)
-{
-    local int place, count;
-
-    if ((item == None) || (root.roleLabel == None))
-        return;
-    class'PadPrompts'.static.Refresh(p);
-    if (!class'PadPrompts'.static.Active(root))
-        return;
-    place = belt.RolePlace(p, slot, item, count);
-    if ((count < 2) || (place < 1))
-        return;
-    root.roleLabel.ShowLabel(p, belt.RoleLabel(slot) $ ": " $ item.ItemName
-                             $ " (" $ place $ " of " $ count $ ")");
 }
 
 event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)

@@ -130,7 +130,7 @@
  
  // Defaults
  var Texture texBackgroundLeft;
-@@ -29,6 +152,1133 @@
+@@ -29,6 +152,1100 @@
  	CreateNanoKeySlot();
  
  	PopulateBelt();
@@ -848,39 +848,6 @@
 +	return False;
 +}
 +
-+// The role's name for the D-pad's cycle label, or "" for a slot with no role.
-+static function string RoleLabel(int slot)
-+{
-+	switch (slot)
-+	{
-+		case 1: return "Melee";
-+		case 2: return "Sidearm";
-+		case 3: return "Non-lethal";
-+		case 4: return "Long gun";
-+	}
-+	return "";
-+}
-+
-+// Where item stands in role slot's cycle: returns its place, counting from
-+// 1 in belt order, and sets count to the role's number of weapons.
-+function int RolePlace(DeusExPlayer p, int slot, Inventory item, out int count)
-+{
-+	local Inventory inv;
-+	local int place, rank;
-+
-+	count = 0;
-+	rank = WeaponRank(item);
-+	for (inv=p.Inventory; inv != None; inv=inv.Inventory)
-+	{
-+		if (!InRole(p, slot, inv))
-+			continue;
-+		count++;
-+		if (WeaponRank(inv) <= rank)
-+			place++;
-+	}
-+	return place;
-+}
-+
 +// ----------------------------------------------------------------------
 +// Square hold
 +//
@@ -1264,7 +1231,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -109,7 +1359,8 @@
+@@ -109,7 +1326,8 @@
  		gc.SetTileColor(colBackground);
  
  	gc.DrawTexture(  2, 6, 9, 54, 0, 0, texBackgroundLeft);
@@ -1274,7 +1241,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -133,6 +1384,14 @@
+@@ -133,6 +1351,14 @@
  		else
  			gc.SetTileColor(colBorder);
  
@@ -1289,7 +1256,7 @@
  		gc.DrawTexture(  0, 0, 256, 69, 0, 0, texBorder[0]);
  		gc.DrawTexture(256, 0, 256, 69, 0, 0, texBorder[1]);
  		gc.DrawTexture(512, 0,  29, 69, 0, 0, texBorder[2]);
-@@ -281,6 +1540,13 @@
+@@ -281,6 +1507,13 @@
           FirstPos = 1;
           if ((Player.Level.NetMode != NM_Standalone) && (Player.bBeltIsMPInventory))
              FirstPos = 0;
@@ -1303,7 +1270,7 @@
  			for (i=FirstPos; IsValidPos(i); i++)
           {
  				if ((objects[i].GetItem() == None) && ( (Player.Level.NetMode == NM_Standalone) || (!Player.bBeltIsMPInventory) || (newItem.TestMPBeltSpot(i))))
-@@ -288,6 +1554,7 @@
+@@ -288,6 +1521,7 @@
  					break;
              }
           }
@@ -1311,7 +1278,7 @@
  			if (!IsValidPos(i))
  			{
  				if (bOverride)
-@@ -331,6 +1598,64 @@
+@@ -331,6 +1565,64 @@
  }
  
  // ----------------------------------------------------------------------
@@ -1376,7 +1343,7 @@
  // GetObjectFromBelt()
  // ----------------------------------------------------------------------
  
-@@ -407,6 +1732,7 @@
+@@ -407,6 +1699,7 @@
  
  defaultproperties
  {
