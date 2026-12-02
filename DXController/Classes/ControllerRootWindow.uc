@@ -52,6 +52,9 @@ var ControllerHintOverlay hintOverlay;
 // read-only bottom-left notice overlay. See AutoSaveManager.
 var AutoSaveManager autoSave;
 var AutoSaveToastWindow autoSaveToast;
+// Controller merge: the D-pad's tap, double-tap and hold-to-pick
+// (ControllerConsole.DPadPress)
+var RolePickerWindow rolePicker;
 
 // Nav controller registry. Keyed by screen class via parallel arrays.
 // Entries populated in InitWindow. Concrete classes are instantiated
@@ -100,6 +103,9 @@ event InitWindow()
 
     autoSaveToast = AutoSaveToastWindow(NewChild(Class'AutoSaveToastWindow'));
     autoSaveToast.SetWindowAlignments(HALIGN_Full, VALIGN_Full, 0, 0);
+
+    rolePicker = RolePickerWindow(NewChild(Class'RolePickerWindow'));
+    rolePicker.SetWindowAlignments(HALIGN_Full, VALIGN_Full, 0, 0);
 
     RegisterNavControllers();
     cursorMode = CM_Gamepad;

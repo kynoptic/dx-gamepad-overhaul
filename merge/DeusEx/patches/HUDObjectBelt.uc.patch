@@ -1,6 +1,6 @@
 --- a/HUDObjectBelt.uc
 +++ b/HUDObjectBelt.uc
-@@ -8,6 +8,129 @@
+@@ -8,6 +8,134 @@
  
  var int	KeyRingSlot;
  var Bool bInteractive;
@@ -89,6 +89,11 @@
 +// (UpdatePadRow).
 +var bool bPadRow;
 +
++// Controller merge: the weapons of one role slot in belt order, for the
++// D-pad hold's picker (BuildRoleList, DXController's RolePickerWindow).
++var Inventory roleItems[10];
++var int numRoleItems;
++
 +// A tool to apply to a target once it is in hand (the keypad screen's
 +// Bypass), and the weapon to return to the player's hand once a
 +// contextual pick or hack ends (ArmOrUseTool, KeypadBypass)
@@ -130,7 +135,7 @@
  
  // Defaults
  var Texture texBackgroundLeft;
-@@ -29,6 +152,1100 @@
+@@ -29,6 +157,1125 @@
  	CreateNanoKeySlot();
  
  	PopulateBelt();
@@ -848,6 +853,31 @@
 +	return False;
 +}
 +
++// Fills roleItems[0..numRoleItems-1] with role slot's weapons (InRole) in
++// belt order, the order the D-pad cycles them.
++function BuildRoleList(DeusExPlayer p, int slot)
++{
++	local Inventory inv;
++	local int i;
++
++	numRoleItems = 0;
++	for (inv=p.Inventory; inv != None; inv=inv.Inventory)
++	{
++		if ((numRoleItems >= ArrayCount(roleItems)) || !InRole(p, slot, inv))
++			continue;
++		i = numRoleItems;
++		while ((i > 0) && (WeaponRank(roleItems[i-1]) > WeaponRank(inv)))
++		{
++			roleItems[i] = roleItems[i-1];
++			i--;
++		}
++		roleItems[i] = inv;
++		numRoleItems++;
++	}
++	for (i=numRoleItems; i<ArrayCount(roleItems); i++)
++		roleItems[i] = None;
++}
++
 +// ----------------------------------------------------------------------
 +// Square hold
 +//
@@ -1231,7 +1261,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -109,7 +1326,8 @@
+@@ -109,7 +1356,8 @@
  		gc.SetTileColor(colBackground);
  
  	gc.DrawTexture(  2, 6, 9, 54, 0, 0, texBackgroundLeft);
@@ -1241,7 +1271,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -133,6 +1351,14 @@
+@@ -133,6 +1381,14 @@
  		else
  			gc.SetTileColor(colBorder);
  
@@ -1256,7 +1286,7 @@
  		gc.DrawTexture(  0, 0, 256, 69, 0, 0, texBorder[0]);
  		gc.DrawTexture(256, 0, 256, 69, 0, 0, texBorder[1]);
  		gc.DrawTexture(512, 0,  29, 69, 0, 0, texBorder[2]);
-@@ -281,6 +1507,13 @@
+@@ -281,6 +1537,13 @@
           FirstPos = 1;
           if ((Player.Level.NetMode != NM_Standalone) && (Player.bBeltIsMPInventory))
              FirstPos = 0;
@@ -1270,7 +1300,7 @@
  			for (i=FirstPos; IsValidPos(i); i++)
           {
  				if ((objects[i].GetItem() == None) && ( (Player.Level.NetMode == NM_Standalone) || (!Player.bBeltIsMPInventory) || (newItem.TestMPBeltSpot(i))))
-@@ -288,6 +1521,7 @@
+@@ -288,6 +1551,7 @@
  					break;
              }
           }
@@ -1278,7 +1308,7 @@
  			if (!IsValidPos(i))
  			{
  				if (bOverride)
-@@ -331,6 +1565,64 @@
+@@ -331,6 +1595,64 @@
  }
  
  // ----------------------------------------------------------------------
@@ -1343,7 +1373,7 @@
  // GetObjectFromBelt()
  // ----------------------------------------------------------------------
  
-@@ -407,6 +1699,7 @@
+@@ -407,6 +1729,7 @@
  
  defaultproperties
  {

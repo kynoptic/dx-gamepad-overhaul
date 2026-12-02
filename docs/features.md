@@ -19,7 +19,7 @@ The layout is fixed in code. The launcher rewrites its pad bindings in `User.ini
 | R1 | Press: open the weapon wheel. Tap under 0.3 s with nothing highlighted: previous weapon (on release) | Release: equip the highlighted entry, or close without a change when nothing is highlighted |
 | L3 | Flashlight (Light augmentation) on or off | Nothing |
 | R3 | Throw a grenade, then go back to the weapon in hand ([grenade quick-throw](#grenade-quick-throw)) | Pin or unpin |
-| D-pad | Belt slots 1-4 ([roles below](#belt-roles)); pressed again, the role's next weapon; double-tapped within 0.25 s, holster | Step the highlighted gun's ammo type: right or down forward, up or left back; never a belt slot |
+| D-pad | Tap (acts on release): belt slots 1-4 ([roles below](#belt-roles)); again, the role's next weapon; twice within 0.25 s, holster. Hold past 0.3 s: pick from the role's weapons | Step the highlighted gun's ammo type: right or down forward, up or left back; never a belt slot |
 | Create / Options | Inventory and persona screens / main menu | Same |
 | Touchpad press | Quick save | Nothing |
 
@@ -45,7 +45,9 @@ Slots 1–4 are the D-pad's, pressed without looking, so each holds a role and s
 
 Pressing a slot's direction while you hold one of its role's weapons draws the role's next one, in the order of the table below, and back round to the first. The cycle skips what the belt hides (an empty gun, a superseded crowbar or baton) and the crossbow without tranquilizer darts. A role with one weapon does nothing more. The slot then keeps the weapon you cycled to. Only the D-pad cycles; the number keys draw the slot.
 
-Two quick presses of the same direction, within 0.25 s, holster what's in your hand. Cycling two weapons ahead therefore needs a short pause between presses.
+A D-pad tap acts when you let go, so a press can still become a hold. Two quick taps of the same direction, within 0.25 s, holster what's in your hand, so cycling two weapons ahead needs a short pause between taps.
+
+Holding a direction past 0.3 s, on a role with two or more weapons, opens a strip of them above the belt, starting on the one you hold. The right stick steps along it while the view holds still, letting go of the D-pad draws the highlighted weapon, and Circle closes the strip without a change. The highlighted weapon's name shows above the strip.
 
 While you play on the pad, the HUD belt shows only slots 1–4. Slots 5–9 and the nanokey ring stay on the weapon wheel and in the inventory screen, and the full row returns as soon as you press a key, click or move the mouse.
 

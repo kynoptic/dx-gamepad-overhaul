@@ -21,12 +21,6 @@ class ControllerConsole extends RFConsole;
 var transient bool bTriangleSwapped;
 var transient bool bR1Swapped;
 
-// Controller merge: the last D-pad direction pressed in play and when, for
-// the double-tap that holsters (DPadPress).
-var transient byte lastDPadKey;
-var transient float lastDPadTime;
-const DPadDoubleTapSeconds = 0.25;
-
 // True if Key is one of the gamepad slots fed by the launcher's gamepad backend:
 // buttons IK_Joy1..16 (0xC8-0xD7), D-pad (0xF0-0xF3), and the stick /
 // trigger axes JoyX/Y/Z/R (0xE0-0xE3) + JoyU/V (0xE8-0xE9). KeyEvent is
@@ -158,53 +152,25 @@ function NoteInputDevice(EInputKey Key, EInputAction Action, float Delta)
     }
 }
 
-// Controller merge: a D-pad press in play with no wheel open.
-//  - A second press of the same direction within DPadDoubleTapSeconds
-//    holsters whatever is in hand.
-//  - On a role slot ("ActivateBelt <slot>", slots 1-4), when the item in
-//    hand or being drawn (inHandPending) is one of the role's weapons,
-//    draws the role's next one (HUDObjectBelt.NextInRole).
-//  - Otherwise the binding draws the slot as before.
-// Returns true when the press was used here, so the binding doesn't run.
-// Only the D-pad does this: the number keys keep the stock behaviour, and
-// the weapon wheel's confirm calls ActivateBelt on the gun in hand to
-// change its ammo type.
+// Controller merge: a D-pad press in play with no wheel open. A direction
+// bound to a belt slot ("ActivateBelt <slot>") goes to the role picker,
+// which acts on the release: a tap cycles, draws or (twice quickly)
+// holsters, and a hold opens a strip of the role's weapons
+// (RolePickerWindow). Returns true when the picker took the press, so the
+// binding doesn't run. Only the D-pad does this: the number keys keep the
+// stock behaviour, and the weapon wheel's confirm calls ActivateBelt on
+// the gun in hand to change its ammo type.
 function bool DPadPress(EInputKey Key, DeusExPlayer p, ControllerRootWindow root)
 {
-    local HUDObjectBelt belt;
-    local Inventory item;
-    local float now;
     local int slot;
 
-    if (p.RestrictInput() || (p.CarriedDecoration != None))
+    if (p.RestrictInput() || (p.CarriedDecoration != None) || (root.rolePicker == None)
+        || (GetBelt(p) == None))
         return false;
-
-    now = p.Level.TimeSeconds;
-    // Level.TimeSeconds restarts at each map load, so an earlier time
-    // never counts as the first tap
-    if ((Key == lastDPadKey) && (now >= lastDPadTime)
-        && ((now - lastDPadTime) < DPadDoubleTapSeconds * FMax(p.Level.TimeDilation, 0.01)))
-    {
-        lastDPadKey = 0;
-        p.PutInHand(None);
-        return true;
-    }
-    lastDPadKey = Key;
-    lastDPadTime = now;
-
-    belt = GetBelt(p);
     slot = BeltSlotFor(Key, p);
-    if ((belt == None) || (slot < 0))
+    if (slot < 0)
         return false;
-
-    item = belt.NextInRole(p, slot, p.inHandPending);
-    if (item == None)
-        return false;
-
-    p.PutInHand(item);
-    // the slot's own draw loads tranquilizer darts into the crossbow
-    if (item.IsA('WeaponMiniCrossbow'))
-        p.LoadTranqForRole(belt);
+    root.rolePicker.Press(Key, slot, p);
     return true;
 }
 
@@ -365,6 +331,14 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
                 Delta = -Delta;
 
             root = ControllerRootWindow(p.rootWindow);
+            // Controller merge: the D-pad's role strip is open: the right
+            // stick steps along it and the view holds still
+            if (root != None && root.rolePicker != None && root.rolePicker.bOpen)
+            {
+                if (Key == IK_JoyU)
+                    root.rolePicker.Stick(Delta);
+                return true;
+            }
             if (root != None && root.radial != None && root.radial.IsViewLocked())
             {
                 // UpdateStick short-circuits when !bOpen, so calling it during
@@ -418,6 +392,13 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
         root = ControllerRootWindow(p.rootWindow);
         if (Key == IK_Joy2 && Action == IST_Release)
             p.OnGamepadCrouchRelease();
+        // Circle closes the D-pad's role strip without a change
+        if (Key == IK_Joy2 && Action == IST_Press && root != None && root.rolePicker != None
+            && root.rolePicker.bOpen)
+        {
+            root.rolePicker.Cancel();
+            return true;
+        }
         // A Square release always ends the hold; it reloads only in play
         if (Key == IK_Joy3 && Action == IST_Release && GetBelt(p) != None)
             GetBelt(p).EndAmmoHold(p, (root != None) && !root.IsAnyUIForeground());
@@ -602,11 +583,17 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
                 root.radial.CycleHighlightedAmmo(Key == IK_UnknownF0 || Key == IK_UnknownF2);
             return true;
         }
-        // In play: a double-tap holsters, and pressing a role slot again
-        // cycles through the role
+        // In play the role picker takes belt-slot presses and acts on the
+        // release (DPadPress)
         if (Action == IST_Press && root != None && !root.IsAnyUIForeground()
             && (root.radial == None || !root.radial.bOpen) && DPadPress(Key, p, root))
             return true;
+        if (Action == IST_Release && root != None && root.rolePicker != None
+            && root.rolePicker.IsHeld(Key))
+        {
+            root.rolePicker.Release(p);
+            return true;
+        }
     }
 
     return Super.KeyEvent(Key, Action, Delta);
