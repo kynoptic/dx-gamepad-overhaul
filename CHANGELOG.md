@@ -6,7 +6,7 @@ What changes for players in each release of Deus Ex Gamepad Overhaul. Build and 
 
 ### Added
 
-- **Added weapon cycling on the D-pad.** Pressing a direction again while you hold that slot's weapon draws the next weapon of the same role.
+- **Added weapon cycling on the D-pad.** Pressing a direction again while you hold that slot's weapon draws the next weapon of the same role, and the slot keeps it.
 
 ### Fixed
 

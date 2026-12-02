@@ -41,15 +41,15 @@ In single-player the game decides what is on the belt, and the weapon wheel (hol
 
 ### Belt roles
 
-Slots 1–4 are the D-pad's, pressed without looking, so each holds a role and stays put. Each holds the best usable weapon for its role, or stays empty; a gun with no usable ammo never takes a role.
+Slots 1–4 are the D-pad's, pressed without looking, so each holds a role and stays put. Each holds the role's weapon you held last, else the best usable one, or stays empty; a gun with no usable ammo never takes a role.
 
-Pressing a slot's direction while you hold one of its role's weapons draws the role's next one, in the order of the table below, and back round to the first. The cycle skips what the belt hides (an empty gun, a superseded crowbar or baton) and the crossbow without tranquilizer darts. A role with one weapon does nothing more. Only the D-pad cycles; the number keys draw the slot.
+Pressing a slot's direction while you hold one of its role's weapons draws the role's next one, in the order of the table below, and back round to the first. The cycle skips what the belt hides (an empty gun, a superseded crowbar or baton) and the crossbow without tranquilizer darts. A role with one weapon does nothing more. The slot then keeps the weapon you cycled to. Only the D-pad cycles; the number keys draw the slot.
 
 | Slot | D-pad | Role | Holds |
 | --- | --- | --- | --- |
-| 1 | up | melee | Dragon's Tooth, else crowbar, sword, combat knife |
+| 1 | up | melee | the melee weapon you held last; else Dragon's Tooth, crowbar, sword, combat knife |
 | 2 | left | sidearm | the pistol you held last, so a chosen silenced pistol sticks; else the one that hits harder per shot, the 10mm pistol over the stealth pistol |
-| 3 | right | non-lethal | the mini-crossbow while you carry tranquilizer darts, loading them when the slot draws it; else a riot prod with charge, else baton, else pepper spray |
+| 3 | right | non-lethal | the non-lethal weapon you held last; else the mini-crossbow while you carry tranquilizer darts, loading them when the slot draws it; else a riot prod with charge, else baton, else pepper spray |
 | 4 | down | long gun | the long gun you held last, else sniper rifle, assault shotgun, sawed-off shotgun, assault rifle |
 
 ### Other weapons

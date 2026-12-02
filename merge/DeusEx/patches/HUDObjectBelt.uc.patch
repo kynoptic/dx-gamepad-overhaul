@@ -1,6 +1,6 @@
 --- a/HUDObjectBelt.uc
 +++ b/HUDObjectBelt.uc
-@@ -8,6 +8,105 @@
+@@ -8,6 +8,107 @@
  
  var int	KeyRingSlot;
  var Bool bInteractive;
@@ -64,6 +64,8 @@
 +// D-pad's long-gun and sidearm roles prefer
 +var Inventory lastLongGun;
 +var Inventory lastSidearm;
++var Inventory lastMelee;
++var Inventory lastNonLethal;
 +
 +// A tool to apply to a target once it is in hand (the keypad screen's
 +// Bypass), and the weapon to return to the player's hand once a
@@ -106,7 +108,7 @@
  
  // Defaults
  var Texture texBackgroundLeft;
-@@ -29,6 +128,873 @@
+@@ -29,6 +130,885 @@
  	CreateNanoKeySlot();
  
  	PopulateBelt();
@@ -202,6 +204,10 @@
 +		lastLongGun = held;
 +	if ((WeaponRank(held) >= 20) && (WeaponRank(held) <= 21))
 +		lastSidearm = held;
++	if ((WeaponRank(held) >= 10) && (WeaponRank(held) <= 19))
++		lastMelee = held;
++	if (InRole(p, 3, held))
++		lastNonLethal = held;
 +
 +	if (default.bSwitchOnEmpty &&
 +	    (held != None) && (held == lastHeld) && bLastHeldHadAmmo && !bHasAmmo)
@@ -652,10 +658,13 @@
 +	return ((DeusExWeapon(item) != None) && !IsEmptyWeapon(item) && !IsDryWeapon(item));
 +}
 +
-+// Melee: the lowest-ranked usable melee weapon (Dragon's Tooth, crowbar,
-+// sword, combat knife).
++// Melee: the melee weapon held most recently while it still fits the role,
++// so a weapon cycled to on the D-pad sticks; else the lowest-ranked usable
++// one (Dragon's Tooth, crowbar, sword, combat knife).
 +function Inventory RoleMelee(DeusExPlayer p)
 +{
++	if ((lastMelee != None) && (lastMelee.Owner == p) && InRole(p, 1, lastMelee))
++		return lastMelee;
 +	return LowestRankIn(p, 10, 19);
 +}
 +
@@ -683,13 +692,18 @@
 +	return best;
 +}
 +
-+// Non-lethal: the mini-crossbow while tranquilizer darts are carried
++// Non-lethal: the non-lethal weapon held most recently while it still fits
++// the role, so a weapon cycled to on the D-pad sticks; else the
++// mini-crossbow while tranquilizer darts are carried
 +// (DeusExPlayer.ActivateBelt loads them when the slot draws it), else the
 +// riot prod with charge, else the baton, else pepper spray. Ranged first,
 +// since the slot is for a stealth approach that has gone wrong.
 +function Inventory RoleNonLethal(DeusExPlayer p)
 +{
 +	local Inventory inv;
++
++	if ((lastNonLethal != None) && (lastNonLethal.Owner == p) && InRole(p, 3, lastNonLethal))
++		return lastNonLethal;
 +
 +	inv = TranqCrossbow(p);
 +	if (inv != None)
@@ -980,7 +994,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -281,6 +1247,13 @@
+@@ -281,6 +1261,13 @@
           FirstPos = 1;
           if ((Player.Level.NetMode != NM_Standalone) && (Player.bBeltIsMPInventory))
              FirstPos = 0;
@@ -994,7 +1008,7 @@
  			for (i=FirstPos; IsValidPos(i); i++)
           {
  				if ((objects[i].GetItem() == None) && ( (Player.Level.NetMode == NM_Standalone) || (!Player.bBeltIsMPInventory) || (newItem.TestMPBeltSpot(i))))
-@@ -288,6 +1261,7 @@
+@@ -288,6 +1275,7 @@
  					break;
              }
           }
@@ -1002,7 +1016,7 @@
  			if (!IsValidPos(i))
  			{
  				if (bOverride)
-@@ -331,6 +1305,64 @@
+@@ -331,6 +1319,64 @@
  }
  
  // ----------------------------------------------------------------------
@@ -1067,7 +1081,7 @@
  // GetObjectFromBelt()
  // ----------------------------------------------------------------------
  
-@@ -407,6 +1439,7 @@
+@@ -407,6 +1453,7 @@
  
  defaultproperties
  {
