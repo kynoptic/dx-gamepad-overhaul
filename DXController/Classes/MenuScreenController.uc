@@ -107,6 +107,12 @@ event InitWindow()
     actionButtons[0].key    = "PROMPTS";
     actionButtons[1].align  = HALIGN_Right;
     actionButtons[1].action = AB_OK;
+    // Controller merge: More Options (trigger effects, gyro aiming, auto
+    // ammo pickup), beside Button Prompts
+    actionButtons[2].align  = HALIGN_Left;
+    actionButtons[2].action = AB_Other;
+    actionButtons[2].text   = "More Options";
+    actionButtons[2].key    = "MORE";
 
     Super.InitWindow();
     RepackLayout();
@@ -221,6 +227,8 @@ function ProcessAction(String actionKey)
 {
     if (actionKey == "PROMPTS")
         root.InvokeMenuScreen(Class'MenuScreenButtonPrompts');
+    else if (actionKey == "MORE")
+        root.InvokeMenuScreen(Class'MenuScreenMoreOptions');
     else
         Super.ProcessAction(actionKey);
 }

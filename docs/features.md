@@ -199,6 +199,16 @@ On the inventory screen, Square repacks the grid. Items are laid out first-fit f
 
 In move mode (Triangle), Square turns the held weapon a quarter turn when its footprint isn't square: the crowbar, sword, sawed-off shotgun, sniper rifle, LAW, Dragon's Tooth, GEP gun, flamethrower and plasma rifle. Circle restores both the original cell and the original orientation. The rotation survives saves and level changes.
 
+## More options
+
+Settings → Controller → More Options (the bottom-bar button) holds three settings, each applied at once:
+
+| Row | Values | Default | Effect |
+| --- | --- | --- | --- |
+| Trigger effects | Off, 25%, 50%, 75%, 100% | 100% | How hard a DualSense's triggers resist and kick; Off leaves them free. It writes `TriggerEffects` and `TriggerStrength` on [the haptics page's launcher settings](haptics.md#launcher-settings). |
+| Gyro aiming | Off, Low, Medium, High | Off | While L2 is held, tilting a pad with a gyro, such as a DualSense, turns your aim on top of the right stick. Turning the pad left or right turns the view, tilting it up or down looks up or down, and Invert Look Y flips the tilt too. It writes `GyroAim` in `[DXController.ControllerSettings]`: 300, 600 or 1000 stick units per radian per second of rotation, 0 for off. |
+| Auto ammo pickup | Off, On | Off | Ammo within reach is picked up without pressing Square, unless someone owns it, since taking that is stealing. It writes `bAutoAmmoPickup` in `[DeusEx.HUDObjectBelt]`. |
+
 ## Button prompts
 
 Button prompts follow `[DXController.ControllerGlyphs]` in `DeusEx.ini`. In game, Settings → Controller → Button Prompts (the bottom-bar button) edits all three keys and applies them immediately. All three are optional:

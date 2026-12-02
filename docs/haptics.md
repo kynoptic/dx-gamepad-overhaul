@@ -104,8 +104,8 @@ The launcher's settings are in `[DXController.Haptics]` in the main ini, `Docume
 | --- | --- | --- |
 | `Enabled` | `True` | `False` turns every cue and trigger effect off |
 | `RumbleStrength` | `1.0` | Scales every rumble cue, 0 to 2 |
-| `TriggerEffects` | `True` | `False` leaves the triggers alone |
-| `TriggerStrength` | `1.0` | Scales trigger resistance, 0 to 1 |
+| `TriggerEffects` | `True` | `False` leaves the triggers alone. Settings → Controller → More Options → Trigger Effects sets it with `TriggerStrength` |
+| `TriggerStrength` | `1.0` | Scales trigger resistance, 0 to 1; the menu offers 25%, 50%, 75% and 100% |
 | `HDHaptics` | `True` | `False` keeps every cue on rumble even when the pad has its audio device |
 | `HDStrength` | `1.0` | Scales every HD cue, 0 to 2 |
 | `HDRecipes` | `True` | `False` plays the rumble recipes as waveforms on HD output instead of the HD set |

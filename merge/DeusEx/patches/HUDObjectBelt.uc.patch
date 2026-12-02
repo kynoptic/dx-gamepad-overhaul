@@ -1,6 +1,6 @@
 --- a/HUDObjectBelt.uc
 +++ b/HUDObjectBelt.uc
-@@ -8,6 +8,140 @@
+@@ -8,6 +8,146 @@
  
  var int	KeyRingSlot;
  var Bool bInteractive;
@@ -81,6 +81,12 @@
 +// ChargedPickup; None means the Light augmentation. lastAug is the
 +// augmentation toggled last on the pad, which an L1 tap toggles again.
 +var Actor pickedGear;
++
++// Controller merge: ammo you walk over is picked up without interacting
++// (AutoPickupAmmo). Off by default, since it changes play; the More
++// Options page switches it. autoAmmoTimer spaces the checks.
++var globalconfig bool bAutoAmmoPickup;
++var float autoAmmoTimer;
 +var Augmentation lastAug;
 +
 +// Controller merge: the HUD belt shows only the D-pad's slots 1-4
@@ -141,7 +147,7 @@
  
  // Defaults
  var Texture texBackgroundLeft;
-@@ -29,6 +163,1397 @@
+@@ -29,6 +169,1439 @@
  	CreateNanoKeySlot();
  
  	PopulateBelt();
@@ -220,6 +226,15 @@
 +
 +	RunPendingActions(p, deltaSeconds);
 +	RunQuickThrow(p, deltaSeconds);
++	if (default.bAutoAmmoPickup)
++	{
++		autoAmmoTimer -= deltaSeconds;
++		if (autoAmmoTimer <= 0)
++		{
++			autoAmmoTimer = 0.25;
++			AutoPickupAmmo(p, root);
++		}
++	}
 +	UpdatePadRow();
 +	UpdateThrowSlot(p);
 +	class'PadHaptics'.static.Tick(p, deltaSeconds);
@@ -1080,6 +1095,39 @@
 +}
 +
 +// ----------------------------------------------------------------------
++// Auto ammo pickup
++//
++// Controller merge: picks up loose ammo within reach as an interact press
++// would (ParseRightClick on it), one box per check. Skips ammo someone
++// owns, since taking it is stealing and alerts them; ammo out of sight;
++// and any check while a screen is open or the player carries a body or a
++// crate.
++// ----------------------------------------------------------------------
++
++function AutoPickupAmmo(DeusExPlayer p, DeusExRootWindow root)
++{
++	local Ammo a;
++	local Actor oldTarget;
++
++	if ((root.GetTopWindow() != None) || p.RestrictInput() || (p.CarriedDecoration != None) ||
++	    ((p.inHand != None) && p.inHand.IsA('POVCorpse')))
++		return;
++
++	foreach p.RadiusActors(class'Ammo', a, 64)
++	{
++		if ((a.Owner != None) || a.bDeleteMe || a.bHidden || a.bOwned ||
++		    !p.FastTrace(a.Location, p.Location))
++			continue;
++		oldTarget = p.FrobTarget;
++		p.FrobTarget = a;
++		p.ParseRightClick();
++		if (p.FrobTarget == a)
++			p.FrobTarget = oldTarget;
++		return;
++	}
++}
++
++// ----------------------------------------------------------------------
 +// Quick-throw
 +//
 +// Controller merge: R3 in play (RolePickerWindow). Draws a one-shot,
@@ -1539,7 +1587,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -109,7 +1634,8 @@
+@@ -109,7 +1682,8 @@
  		gc.SetTileColor(colBackground);
  
  	gc.DrawTexture(  2, 6, 9, 54, 0, 0, texBackgroundLeft);
@@ -1549,7 +1597,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -133,6 +1659,14 @@
+@@ -133,6 +1707,14 @@
  		else
  			gc.SetTileColor(colBorder);
  
@@ -1564,7 +1612,7 @@
  		gc.DrawTexture(  0, 0, 256, 69, 0, 0, texBorder[0]);
  		gc.DrawTexture(256, 0, 256, 69, 0, 0, texBorder[1]);
  		gc.DrawTexture(512, 0,  29, 69, 0, 0, texBorder[2]);
-@@ -281,6 +1815,13 @@
+@@ -281,6 +1863,13 @@
           FirstPos = 1;
           if ((Player.Level.NetMode != NM_Standalone) && (Player.bBeltIsMPInventory))
              FirstPos = 0;
@@ -1578,7 +1626,7 @@
  			for (i=FirstPos; IsValidPos(i); i++)
           {
  				if ((objects[i].GetItem() == None) && ( (Player.Level.NetMode == NM_Standalone) || (!Player.bBeltIsMPInventory) || (newItem.TestMPBeltSpot(i))))
-@@ -288,6 +1829,7 @@
+@@ -288,6 +1877,7 @@
  					break;
              }
           }
@@ -1586,7 +1634,7 @@
  			if (!IsValidPos(i))
  			{
  				if (bOverride)
-@@ -331,6 +1873,64 @@
+@@ -331,6 +1921,64 @@
  }
  
  // ----------------------------------------------------------------------
@@ -1651,7 +1699,7 @@
  // GetObjectFromBelt()
  // ----------------------------------------------------------------------
  
-@@ -407,6 +2007,7 @@
+@@ -407,6 +2055,7 @@
  
  defaultproperties
  {

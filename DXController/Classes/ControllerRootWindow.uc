@@ -165,6 +165,7 @@ function RegisterNavControllers()
     RegisterNav(Class'MenuScreenController',          Class'OptionsNavController');
     RegisterNav(Class'MenuScreenAutoSave',            Class'OptionsNavController');
     RegisterNav(Class'MenuScreenButtonPrompts',       Class'OptionsNavController');
+    RegisterNav(Class'MenuScreenMoreOptions',         Class'OptionsNavController');
     // Omitted: MenuScreenCustomizeKeys — list-based key binding UI.
 
     // New Game screen — Real Name field + portrait + skills list +

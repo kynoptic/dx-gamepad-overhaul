@@ -30,3 +30,6 @@ var config float  StickCurveSigmoidMidpointLeft,  StickCurveSigmoidMidpointRight
 var config float  StickCurveSigmoidStrengthLeft,  StickCurveSigmoidStrengthRight;
 var config float  StickScaleRight;
 var config bool   InvertLookY;
+// Controller merge: gyro aiming while L2 is held, in axis units per rad/s
+// (CGamepad::m_fGyroAim); 0 is off. MenuChoice_GyroAim writes its levels.
+var config float  GyroAim;

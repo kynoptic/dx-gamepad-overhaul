@@ -75,4 +75,18 @@ namespace StickResponse
     //rather than the value down. Returns 0 at or below the threshold, else a
     //linear remap of (iT, 32767] to (0, 1000].
     float Trigger(const int iRaw, const int iThreshold255);
+
+    //Gyro rates below this (rad/s) are a resting pad's noise.
+    constexpr float kGyroDeadzone = 0.02f;
+
+    //Gyro aiming: the pad's rotation rate (rad/s, SDL's yaw and pitch) as a
+    //look contribution added to the right stick's axes. Nothing unless
+    //bAiming (L2 past its threshold) and fScale > 0. Yaw turning the pad left
+    //turns the view left (negative X); pitch tilting it up looks up
+    //(positive Y), flipped by bInvertY. Each rate is remapped from
+    //kGyroDeadzone so the output starts at zero there, then scaled by
+    //fScale axis units per rad/s. Not clamped: a fast flick may exceed the
+    //stick's 1000, which is what a flick asks for.
+    SAxes GyroLook(const float fYawRate, const float fPitchRate, const float fScale,
+                   const bool bAiming, const bool bInvertY);
 }

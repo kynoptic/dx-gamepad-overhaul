@@ -16,6 +16,9 @@ What changes for players in each release of Deus Ex Gamepad Overhaul. Build and 
 - **Added a persona screen picker.** Hold Create to choose a screen; a tap opens the last one.
 - **Added quick load on a held touchpad.** A tap still quick-saves.
 - **Added a quick tap on L1 that repeats your last augmentation switch.**
+- **Added gyro aiming while you hold L2.** Settings → Controller → More Options sets it.
+- **Added auto ammo pickup as a setting, off by default.**
+- **Added trigger effect strength to the in-game settings.**
 - **Added a crouch toggle on a quick tap.** A Circle tap keeps you crouched; holding Circle still crouches while held.
 
 ### Changed
