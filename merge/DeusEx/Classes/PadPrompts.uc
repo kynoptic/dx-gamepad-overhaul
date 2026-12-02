@@ -28,6 +28,7 @@ var transient Texture interactGlyph;      // the interact button (Square or X)
 var transient bool    bPadInUse;          // the last input in play was the pad (ControllerConsole)
 var transient Texture throwGlyph;         // R3, on the pad row's one-shot cell
 var transient Texture healGlyph;          // Triangle, on the pad row's consumable cell
+var transient Texture gearGlyph;          // L3, on the pad row's toggle cell
 
 // Gamepad keys as the key-binding screen names them, with the button each
 // one is on under DXController's default launcher map (SDL south = Joy1).
@@ -132,14 +133,17 @@ static function RefreshBelt(PlayerPawn p)
 		default.beltGlyphs[i] = None;
 	default.throwGlyph = None;
 	default.healGlyph = None;
+	default.gearGlyph = None;
 
 	if (!default.bPadPresent)
 		return;
 
-	// the pad row's one-shot and consumable cells (HUDObjectBelt.throwCell,
-	// healCell) are R3's and Triangle's
+	// the pad row's one-shot, consumable and toggle cells
+	// (HUDObjectBelt.throwCell, healCell, gearCell) are R3's, Triangle's
+	// and L3's
 	default.throwGlyph = LoadGlyph("rs");
 	default.healGlyph = LoadGlyph("y");
+	default.gearGlyph = LoadGlyph("ls");
 	MapBeltKey(p, "JoyPovUp",    "dpad_up");
 	MapBeltKey(p, "JoyPovDown",  "dpad_down");
 	MapBeltKey(p, "JoyPovLeft",  "dpad_left");

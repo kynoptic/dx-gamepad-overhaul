@@ -21,6 +21,16 @@ class ControllerConsole extends RFConsole;
 var transient bool bTriangleSwapped;
 var transient bool bR1Swapped;
 
+// Controller merge: Circle's tap-to-latch crouch (CircleRelease): when the
+// press went down, whether it crouched (a press that closed a strip or
+// wheel didn't), and whether a tap left the crouch on. l1DownTime is when
+// L1 opened the augmentation wheel, for its tap (L1Tapped).
+var transient float circleDownTime;
+var transient bool bCirclePressCrouched;
+var transient bool bCrouchLatched;
+var transient float l1DownTime;
+const PadTapSeconds = 0.3;
+
 // True if Key is one of the gamepad slots fed by the launcher's gamepad backend:
 // buttons IK_Joy1..16 (0xC8-0xD7), D-pad (0xF0-0xF3), and the stick /
 // trigger axes JoyX/Y/Z/R (0xE0-0xE3) + JoyU/V (0xE8-0xE9). KeyEvent is
@@ -189,6 +199,50 @@ function int BeltSlotFor(EInputKey Key, DeusExPlayer p)
     if (!(Left(binding, 13) ~= "ActivateBelt "))
         return -1;
     return Int(Mid(binding, 13));
+}
+
+// Controller merge: Circle's release. A press that crouched and was let
+// go within PadTapSeconds, in play, keeps the crouch on until the next
+// Circle press is let go; a longer press, or one with a screen in front,
+// stands up. A press that closed a strip or wheel changes nothing.
+function CircleRelease(DeusExPlayer p, ControllerRootWindow root)
+{
+    local float now;
+
+    if (!bCirclePressCrouched)
+        return;
+    bCirclePressCrouched = false;
+    if (bCrouchLatched)
+    {
+        bCrouchLatched = false;
+        p.OnGamepadCrouchRelease();
+        return;
+    }
+    // Level.TimeSeconds restarts at each map load: an earlier time is no tap
+    now = p.Level.TimeSeconds;
+    if ((root != None) && !root.IsAnyUIForeground() && (now >= circleDownTime)
+        && ((now - circleDownTime) < PadTapSeconds * FMax(p.Level.TimeDilation, 0.01)))
+    {
+        bCrouchLatched = true;
+        return;
+    }
+    p.OnGamepadCrouchRelease();
+}
+
+// Controller merge: L1 was let go within PadTapSeconds of opening the
+// augmentation wheel. The wheel slows time, so the press is measured at
+// the speed the game ran before it opened, as RadialMenuWindow's
+// EndTriangleHold does.
+function bool L1Tapped(DeusExPlayer p, ControllerRootWindow root)
+{
+    local float held;
+
+    held = p.Level.TimeSeconds - l1DownTime;
+    if (held < 0)
+        return false;
+    if (root.radial.bSlowed && p.Level.TimeDilation > 0.0)
+        held *= root.radial.savedDilation / p.Level.TimeDilation;
+    return held < PadTapSeconds;
 }
 
 event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
@@ -372,15 +426,17 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
         // replace the launcher's Joy1-4/9/10 bindings, which it rewrites
         // into User.ini on every start.
         //   Cross     jump (the launcher binding), or confirm a latched wheel
-        //   Circle    crouch while held, or cancel a wheel
+        //   Circle    crouch while held, a tap crouches until the next
+        //             Circle (CircleRelease); or cancel a wheel or strip
         //   Square    interact with what you look at; with nothing to
-        //             interact with, a tap reloads and a hold steps the
-        //             held gun's ammo (HUDObjectBelt.BeginAmmoHold); in
-        //             the stock weapon page, step the highlighted gun's ammo
+        //             interact with, a tap reloads and a hold picks the held
+        //             gun's ammo (RolePickerWindow); in the stock weapon
+        //             page, step the highlighted gun's ammo
         //   Triangle  press: open the item wheel; release equips the
         //             highlighted entry, and a tap with nothing highlighted
         //             draws the previous weapon
-        //   L3        flashlight (Light augmentation)
+        //   L3        tap: switch L3's toggle, the Light augmentation unless
+        //             another was picked; hold: pick it (RolePickerWindow)
         //   R3        tap: throw a throwable and go back to the weapon in
         //             hand; hold: pick which throwable (RolePickerWindow); in
         //             the wheel, pin or unpin
@@ -388,13 +444,11 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
         // physical Triangle (SwapPlayButton); "Triangle" below means Joy4.
         // While a screen owns the foreground (keypad, terminal,
         // conversation) every one of them falls through to the screen. A
-        // Circle release always ends the crouch, so a screen opening
-        // mid-press can't leave it stuck.
+        // Circle release with a screen in front always ends the crouch, so a
+        // screen opening mid-press can't leave it stuck.
         root = ControllerRootWindow(p.rootWindow);
-        if (Key == IK_Joy2 && Action == IST_Release)
-            p.OnGamepadCrouchRelease();
-        // R3's release goes to the role picker, which took its press
-        if (Key == IK_Joy10 && Action == IST_Release && root != None && root.rolePicker != None
+        // The release of a button the role picker took (Square, L3, R3)
+        if (Action == IST_Release && root != None && root.rolePicker != None
             && root.rolePicker.IsHeld(Key))
         {
             root.rolePicker.Release(p);
@@ -407,9 +461,8 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
             root.rolePicker.Cancel();
             return true;
         }
-        // A Square release always ends the hold; it reloads only in play
-        if (Key == IK_Joy3 && Action == IST_Release && GetBelt(p) != None)
-            GetBelt(p).EndAmmoHold(p, (root != None) && !root.IsAnyUIForeground());
+        if (Key == IK_Joy2 && Action == IST_Release)
+            CircleRelease(p, root);
         if (root == None || root.radial == None || root.IsAnyUIForeground())
         {
             if (root != None && root.radial != None && Key == IK_Joy4)
@@ -458,13 +511,19 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
         if (Action == IST_Press)
         {
             if (Key == IK_Joy2)
+            {
                 p.OnGamepadCrouchPress();
+                circleDownTime = p.Level.TimeSeconds;
+                bCirclePressCrouched = true;
+            }
             else if (Key == IK_Joy3)
             {
-                if (p.HasInteractTarget() || (GetBelt(p) == None))
+                // the role picker reloads on a tap and picks the ammo on a
+                // hold, on the release
+                if (p.HasInteractTarget() || (GetBelt(p) == None) || (root.rolePicker == None))
                     p.InteractOrReload();
                 else
-                    GetBelt(p).BeginAmmoHold(p);
+                    root.rolePicker.Press(Key, GetBelt(p).AmmoSlot(), p);
             }
             else if (Key == IK_Joy10)
             {
@@ -479,7 +538,14 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
                     root.radial.BeginTriangleHold();
             }
             else if (Key == IK_Joy9)
-                p.ToggleFlashlight();
+            {
+                // the role picker switches L3's toggle on a tap and picks it
+                // on a hold, on the release
+                if ((GetBelt(p) != None) && (root.rolePicker != None) && !p.RestrictInput())
+                    root.rolePicker.Press(Key, GetBelt(p).GearSlot(), p);
+                else
+                    p.ToggleFlashlight();
+            }
         }
         return true;
     }
@@ -506,6 +572,7 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
                 p.OnGamepadWeaponWheel(true);
                 root.radial.CancelTriangleHold();
                 root.radial.Open(root.radial.WM_Aug);
+                l1DownTime = p.Level.TimeSeconds;
                 return true;
             }
             // A UI screen owns the foreground: L1 belongs to its nav
@@ -522,7 +589,18 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
                 p.OnGamepadWeaponWheel(false);
                 if (root != None && root.radial != None && root.radial.bOpen
                     && root.radial.mode == root.radial.WM_Aug)
-                    root.radial.Close(true);
+                {
+                    // a tap with nothing pointed at switches the augmentation
+                    // switched last again
+                    if (root.radial.highlightedSlot < 0 && L1Tapped(p, root))
+                    {
+                        root.radial.Close(false);
+                        if (GetBelt(p) != None && GetBelt(p).IsSwitchableAug(GetBelt(p).lastAug))
+                            GetBelt(p).ToggleAug(GetBelt(p).lastAug);
+                    }
+                    else
+                        root.radial.Close(true);
+                }
                 return true;
             }
             if (root != None && root.IsAnyUIForeground())
@@ -570,16 +648,49 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
             return true;
         }
     }
+    else if (Key == IK_Joy7)
+    {
+        // Controller merge: Create in play: a tap opens the last persona
+        // screen (TogglePlayerMenuWindow, the launcher's binding), a hold
+        // picks one (RolePickerWindow). With a screen in front the binding
+        // closes it as before.
+        root = ControllerRootWindow(p.rootWindow);
+        if (Action == IST_Release && root != None && root.rolePicker != None
+            && root.rolePicker.IsHeld(Key))
+        {
+            root.rolePicker.Release(p);
+            return true;
+        }
+        if (Action == IST_Press && root != None && root.rolePicker != None && GetBelt(p) != None
+            && !root.IsAnyUIForeground() && !p.RestrictInput()
+            && (root.radial == None || !root.radial.bOpen))
+        {
+            root.rolePicker.Press(Key, root.rolePicker.ScreenSlot(), p);
+            return true;
+        }
+    }
     else if (Key == IK_Joy16)
     {
-        // Controller merge: the touchpad press quick-saves in play. A screen
-        // in front (menus, inventory, keypad) gets it as before, and an open
-        // wheel swallows it.
+        // Controller merge: the touchpad in play: a tap quick-saves, a hold
+        // quick-loads (RolePickerWindow), on the release. A screen in front
+        // (menus, inventory, keypad) gets it as before, and an open wheel
+        // swallows it.
         root = ControllerRootWindow(p.rootWindow);
+        if (Action == IST_Release && root != None && root.rolePicker != None
+            && root.rolePicker.IsHeld(Key))
+        {
+            root.rolePicker.Release(p);
+            return true;
+        }
         if (root == None || root.IsAnyUIForeground())
             return Super.KeyEvent(Key, Action, Delta);
         if (Action == IST_Press && !p.RestrictInput() && (root.radial == None || !root.radial.bOpen))
-            p.QuickSave();
+        {
+            if (root.rolePicker != None && GetBelt(p) != None)
+                root.rolePicker.Press(Key, root.rolePicker.SaveSlot(), p);
+            else
+                p.QuickSave();
+        }
         return true;
     }
     else if (Key == IK_UnknownF0 || Key == IK_UnknownF1 || Key == IK_UnknownF2 || Key == IK_UnknownF3)

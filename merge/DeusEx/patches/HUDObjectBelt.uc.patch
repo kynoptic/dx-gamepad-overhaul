@@ -77,13 +77,11 @@
 +var int throwStage;
 +var float throwTimeLeft;
 +
-+// Controller merge: Square held with nothing to interact with
-+// (BeginAmmoHold): when it went down, and whether the hold has stepped
-+// the ammo yet.
-+var bool bAmmoHoldDown;
-+var bool bAmmoHoldStepped;
-+var float ammoHoldStart;
-+const AmmoHoldSeconds = 0.3;
++// Controller merge: L3's toggle (GearChoice), an Augmentation or a
++// ChargedPickup; None means the Light augmentation. lastAug is the
++// augmentation toggled last on the pad, which an L1 tap toggles again.
++var Actor pickedGear;
++var Augmentation lastAug;
 +
 +// Controller merge: the HUD belt shows only the D-pad's slots 1-4
 +// (UpdatePadRow).
@@ -99,6 +97,8 @@
 +var HUDObjectSlot throwCell;
 +// Controller merge: the pad row's cell for the item a Triangle tap uses
 +var HUDObjectSlot healCell;
++// Controller merge: the pad row's cell for L3's toggle, drawn on or off
++var HUDObjectSlot gearCell;
 +
 +// A tool to apply to a target once it is in hand (the keypad screen's
 +// Bypass), and the weapon to return to the player's hand once a
@@ -141,7 +141,7 @@
  
  // Defaults
  var Texture texBackgroundLeft;
-@@ -29,6 +163,1278 @@
+@@ -29,6 +163,1397 @@
  	CreateNanoKeySlot();
  
  	PopulateBelt();
@@ -220,7 +220,6 @@
 +
 +	RunPendingActions(p, deltaSeconds);
 +	RunQuickThrow(p, deltaSeconds);
-+	RunAmmoHold(p, root);
 +	UpdatePadRow();
 +	UpdateThrowSlot(p);
 +	class'PadHaptics'.static.Tick(p, deltaSeconds);
@@ -862,6 +861,10 @@
 +
 +	if (slot == ConsumeSlot())
 +		return IsConsumable(item);
++	if (slot == AmmoSlot())
++		return IsHeldAmmo(p, item);
++	if (slot == GearSlot())
++		return (ChargedPickup(item) != None);
 +	if (!IsUsableWeapon(item))
 +		return False;
 +	if ((SupersededBy(item, p) != None) && !IsPinned(item))
@@ -891,8 +894,8 @@
 +{
 +	local int rank;
 +
-+	if (slot == ConsumeSlot())
-+		return IsConsumable(item);
++	if ((slot == ConsumeSlot()) || (slot == AmmoSlot()) || (slot == GearSlot()))
++		return InRole(p, slot, item);
 +	if (!IsUsableWeapon(item))
 +		return False;
 +
@@ -913,9 +916,29 @@
 +function BuildRoleList(DeusExPlayer p, int slot)
 +{
 +	local Inventory inv;
++	local DeusExWeapon w;
 +	local int i;
 +
 +	numRoleItems = 0;
++	if (slot == AmmoSlot())
++	{
++		// the gun's ammo types in its own order (AmmoNames)
++		w = DeusExWeapon(p.inHand);
++		for (i=0; (w != None) && (i<ArrayCount(w.AmmoNames)); i++)
++		{
++			if (w.AmmoNames[i] == None)
++				continue;
++			inv = p.FindInventoryType(w.AmmoNames[i]);
++			if ((inv != None) && IsHeldAmmo(p, inv) && (numRoleItems < ArrayCount(roleItems)))
++			{
++				roleItems[numRoleItems] = inv;
++				numRoleItems++;
++			}
++		}
++		for (i=numRoleItems; i<ArrayCount(roleItems); i++)
++			roleItems[i] = None;
++		return;
++	}
 +	for (inv=p.Inventory; inv != None; inv=inv.Inventory)
 +	{
 +		if ((numRoleItems >= ArrayCount(roleItems)) || !InGroup(p, slot, inv))
@@ -934,74 +957,126 @@
 +}
 +
 +// ----------------------------------------------------------------------
-+// Square hold
++// Square's ammo and L3's gear
 +//
-+// Controller merge: Square with nothing to interact with
-+// (ControllerConsole). A tap reloads when it's let go; held past
-+// AmmoHoldSeconds it steps the gun in hand to its next ammo type with
-+// rounds, and the release then does nothing.
++// Controller merge: a Square hold with nothing to interact with lists the
++// held gun's ammo types with rounds (AmmoSlot), and letting go loads the
++// pick (LoadAmmoItem). An L3 tap switches L3's toggle (ToggleGear); an L3
++// hold lists the augmentations you can switch and charged gear (GearSlot)
++// and makes the pick L3's toggle. DXController's RolePickerWindow runs
++// both.
 +// ----------------------------------------------------------------------
 +
-+function BeginAmmoHold(DeusExPlayer p)
++static function int AmmoSlot()
 +{
-+	bAmmoHoldDown = True;
-+	bAmmoHoldStepped = False;
-+	ammoHoldStart = p.Level.TimeSeconds;
++	return 12;
 +}
 +
-+// bApply is False when a screen took the foreground mid-press.
-+function EndAmmoHold(DeusExPlayer p, bool bApply)
++static function int GearSlot()
 +{
-+	if (bAmmoHoldDown && !bAmmoHoldStepped && bApply)
-+		p.ReloadWeapon();
-+	bAmmoHoldDown = False;
++	return 14;
 +}
 +
-+// Level.TimeSeconds runs at the game's speed, so the hold is measured in
-+// real time, as DeusExPlayer.GamepadLeaning does.
-+function RunAmmoHold(DeusExPlayer p, DeusExRootWindow root)
++// item is rounds of an ammo type the gun in hand takes, with some left.
++function bool IsHeldAmmo(DeusExPlayer p, Inventory item)
 +{
-+	if (!bAmmoHoldDown || bAmmoHoldStepped)
-+		return;
-+	if (root.GetTopWindow() != None)
-+	{
-+		bAmmoHoldDown = False;
-+		return;
-+	}
-+	if ((p.Level.TimeSeconds - ammoHoldStart) < AmmoHoldSeconds * FMax(p.Level.TimeDilation, 0.01))
-+		return;
-+	bAmmoHoldStepped = True;
-+	StepHeldAmmo(p);
++	return (AmmoIndex(p, item) >= 0) && (Ammo(item).AmmoAmount > 0);
 +}
 +
-+// Loads the gun in hand with its next ammo type that has rounds, any type
-+// as the weapon wheel steps them; does nothing with one type or none.
-+function StepHeldAmmo(DeusExPlayer p)
++// Where item's type sits in the held gun's AmmoNames, or -1.
++function int AmmoIndex(DeusExPlayer p, Inventory item)
 +{
 +	local DeusExWeapon w;
-+	local int cur, i, n, k, count;
++	local int k;
 +
 +	w = DeusExWeapon(p.inHand);
-+	if ((w == None) || p.bInHandTransition || p.RestrictInput())
-+		return;
++	if ((w == None) || (Ammo(item) == None))
++		return -1;
++	for (k=0; k<ArrayCount(w.AmmoNames); k++)
++		if ((w.AmmoNames[k] != None) && (w.AmmoNames[k] == item.Class))
++			return k;
++	return -1;
++}
 +
-+	cur = -1;
-+	count = ArrayCount(w.AmmoNames);
-+	for (i=0; i<count; i++)
-+		if ((w.AmmoNames[i] != None) && (w.AmmoNames[i] == w.AmmoName))
-+			cur = i;
-+	if (cur < 0)
-+		return;
++// Loads the gun in hand with item's ammo type, once it's up if it's still
++// being drawn.
++function LoadAmmoItem(DeusExPlayer p, Inventory item)
++{
++	local DeusExWeapon w;
++	local int k;
 +
-+	for (n=1; n<count; n++)
-+	{
-+		k = (cur + n) % count;
-+		if ((w.AmmoNames[k] != None) && (w.AmmoAvailable(k) > 0))
-+		{
-+			w.LoadAmmo(k);
-+			return;
-+		}
-+	}
++	w = DeusExWeapon(p.inHand);
++	k = AmmoIndex(p, item);
++	if ((w == None) || (k < 0) || (w.AmmoName == w.AmmoNames[k]))
++		return;
++	if (p.bInHandTransition)
++		QueueAmmoLoad(p, w, k);
++	else
++		w.LoadAmmo(k);
++}
++
++// An installed augmentation the player can switch, as the augmentation
++// wheel lists them.
++function bool IsSwitchableAug(Augmentation aug)
++{
++	return (aug != None) && aug.bHasIt && !aug.bAlwaysActive &&
++	       (aug.HotKeyNum >= 3) && (aug.HotKeyNum <= 12);
++}
++
++// L3's toggle: the one picked last while it's still there, else the Light
++// augmentation, else None.
++function Actor GearChoice(DeusExPlayer p)
++{
++	local Augmentation aug;
++
++	if ((Augmentation(pickedGear) != None) && IsSwitchableAug(Augmentation(pickedGear)))
++		return pickedGear;
++	if ((ChargedPickup(pickedGear) != None) && (pickedGear.Owner == p) && !pickedGear.bDeleteMe)
++		return pickedGear;
++	if (p.AugmentationSystem == None)
++		return None;
++	for (aug = p.AugmentationSystem.FirstAug; aug != None; aug = aug.next)
++		if (aug.IsA('AugLight') && IsSwitchableAug(aug))
++			return aug;
++	return None;
++}
++
++function bool IsGearOn(Actor gear)
++{
++	if (Augmentation(gear) != None)
++		return Augmentation(gear).IsActive();
++	if (ChargedPickup(gear) != None)
++		return gear.IsInState('Activated');
++	return False;
++}
++
++// An L3 tap: switches L3's toggle on or off. Charged gear switches as the
++// inventory screen's Use does; single-use gear can't be switched off.
++function ToggleGear(DeusExPlayer p)
++{
++	local Actor gear;
++
++	if (p.RestrictInput())
++		return;
++	gear = GearChoice(p);
++	if (gear == None)
++		p.ClientMessage("Nothing to switch");
++	else if (Augmentation(gear) != None)
++		ToggleAug(Augmentation(gear));
++	else
++		Inventory(gear).Activate();
++}
++
++// Switches aug on or off and remembers it for an L1 tap.
++function ToggleAug(Augmentation aug)
++{
++	if (aug == None)
++		return;
++	if (aug.IsActive())
++		aug.Deactivate();
++	else
++		aug.Activate();
++	lastAug = aug;
 +}
 +
 +// ----------------------------------------------------------------------
@@ -1143,10 +1218,10 @@
 +//
 +// Controller merge: while the pad is in use (PadPrompts.bPadInUse, kept by
 +// ControllerConsole), the HUD belt shows only the D-pad's slots 1-4 and,
-+// after them, the one-shot R3 uses (throwCell) and the item a Triangle tap
-+// uses (healCell). Slots 5-9 and the nanokey ring stay in the inventory
-+// screen's belt. The hidden slots take no width, the row shrinks to six
-+// cells, and DrawBackground and DrawBorder close the frame after them.
++// after them, the one-shot R3 uses (throwCell), the item a Triangle tap
++// uses (healCell) and L3's toggle (gearCell). Slots 5-9 and the nanokey
++// ring stay in the inventory screen's belt. The hidden slots take no
++// width, the row shrinks to seven cells, and DrawBackground and DrawBorder close the frame after them.
 +// ----------------------------------------------------------------------
 +
 +// The width of the belt's slots (the radio box around them)
@@ -1158,11 +1233,11 @@
 +}
 +
 +// The width of the row the frame closes around: the slots, and on the pad
-+// the R3 and Triangle cells
++// the R3, Triangle and L3 cells
 +function float RowWidth()
 +{
 +	if (bPadRow)
-+		return SlotsWidth() + 102;
++		return SlotsWidth() + 153;
 +	return SlotsWidth();
 +}
 +
@@ -1189,6 +1264,44 @@
 +		healCell.item = g;
 +		healCell.UpdateItemText();
 +	}
++	UpdateGearCell(p);
++}
++
++// Draws L3's toggle in gearCell by its icon (an augmentation is no
++// inventory item the slot could hold), dimmed while it's off.
++function UpdateGearCell(DeusExPlayer p)
++{
++	local Actor gear;
++
++	if (gearCell == None)
++		return;
++	gear = GearChoice(p);
++	gearCell.padIcon = None;
++	if (Augmentation(gear) != None)
++	{
++		gearCell.padIcon = Augmentation(gear).icon;
++		gearCell.padIconW = Augmentation(gear).IconWidth;
++		gearCell.padIconH = Augmentation(gear).IconHeight;
++	}
++	else if (Inventory(gear) != None)
++	{
++		gearCell.padIcon = Inventory(gear).Icon;
++		gearCell.padIconW = 40;		// stock item Icon art inside its padded texture
++		gearCell.padIconH = 35;
++	}
++	gearCell.padIconTint.A = 255;
++	if (IsGearOn(gear))
++	{
++		gearCell.padIconTint.R = 255;
++		gearCell.padIconTint.G = 255;
++		gearCell.padIconTint.B = 255;
++	}
++	else
++	{
++		gearCell.padIconTint.R = 96;
++		gearCell.padIconTint.G = 96;
++		gearCell.padIconTint.B = 96;
++	}
 +}
 +
 +function UpdatePadRow()
@@ -1209,6 +1322,10 @@
 +		healCell.SetObjectNumber(ConsumeSlot());
 +		healCell.AllowDragging(False);
 +		healCell.SetPos(10 + 204 + 51, 6);
++		gearCell = HUDObjectSlot(NewChild(Class'HUDObjectSlot'));
++		gearCell.SetObjectNumber(GearSlot());
++		gearCell.AllowDragging(False);
++		gearCell.SetPos(10 + 204 + 102, 6);
 +	}
 +	if (throwCell != None)
 +	{
@@ -1216,11 +1333,13 @@
 +		{
 +			throwCell.Show();
 +			healCell.Show();
++			gearCell.Show();
 +		}
 +		else
 +		{
 +			throwCell.Hide();
 +			healCell.Hide();
++			gearCell.Hide();
 +		}
 +	}
 +
@@ -1420,7 +1539,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -109,7 +1515,8 @@
+@@ -109,7 +1634,8 @@
  		gc.SetTileColor(colBackground);
  
  	gc.DrawTexture(  2, 6, 9, 54, 0, 0, texBackgroundLeft);
@@ -1430,7 +1549,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -133,6 +1540,14 @@
+@@ -133,6 +1659,14 @@
  		else
  			gc.SetTileColor(colBorder);
  
@@ -1445,7 +1564,7 @@
  		gc.DrawTexture(  0, 0, 256, 69, 0, 0, texBorder[0]);
  		gc.DrawTexture(256, 0, 256, 69, 0, 0, texBorder[1]);
  		gc.DrawTexture(512, 0,  29, 69, 0, 0, texBorder[2]);
-@@ -281,6 +1696,13 @@
+@@ -281,6 +1815,13 @@
           FirstPos = 1;
           if ((Player.Level.NetMode != NM_Standalone) && (Player.bBeltIsMPInventory))
              FirstPos = 0;
@@ -1459,7 +1578,7 @@
  			for (i=FirstPos; IsValidPos(i); i++)
           {
  				if ((objects[i].GetItem() == None) && ( (Player.Level.NetMode == NM_Standalone) || (!Player.bBeltIsMPInventory) || (newItem.TestMPBeltSpot(i))))
-@@ -288,6 +1710,7 @@
+@@ -288,6 +1829,7 @@
  					break;
              }
           }
@@ -1467,7 +1586,7 @@
  			if (!IsValidPos(i))
  			{
  				if (bOverride)
-@@ -331,6 +1754,64 @@
+@@ -331,6 +1873,64 @@
  }
  
  // ----------------------------------------------------------------------
@@ -1532,7 +1651,7 @@
  // GetObjectFromBelt()
  // ----------------------------------------------------------------------
  
-@@ -407,6 +1888,7 @@
+@@ -407,6 +2007,7 @@
  
  defaultproperties
  {

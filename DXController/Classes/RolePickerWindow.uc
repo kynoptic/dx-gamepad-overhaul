@@ -1,43 +1,67 @@
 //=============================================================================
-// RolePickerWindow — the D-pad's tap, double-tap and hold-to-pick.
+// RolePickerWindow — tap, hold and strip for the pad's quick buttons.
 //
 // Controller merge: a full-size child of ControllerRootWindow. In play,
-// ControllerConsole hands it every D-pad press bound to a belt slot
-// ("ActivateBelt <slot>") and holds the binding back; the release decides:
-//   - Tap (let go before HoldSeconds): a second tap of the same direction
-//     within DoubleTapSeconds holsters; else, when the item in hand or
-//     being drawn is one of the role's weapons, the role's next one
-//     (HUDObjectBelt.NextInRole); else the slot, as the binding would.
-//   - Hold past HoldSeconds, on a role with two or more weapons: a strip of
-//     the role's weapons opens above the belt, on the one chosen now. The
-//     right stick steps along it, letting go of the D-pad draws the
-//     highlighted weapon, and Circle closes it without a change.
-// R3 comes here too, as the one-shots' role (HUDObjectBelt.ThrowSlot): a
-// tap throws (HUDObjectBelt.QuickThrow), and the hold's strip picks which
-// one-shot R3 uses, without using it. So does Triangle, as the
-// consumables' role (HUDObjectBelt.ConsumeSlot): a tap heals with the
-// smallest heal that has no ill effect (DeusExPlayer.QuickHealTap), and
-// the hold's strip uses the highlighted consumable at once.
+// ControllerConsole hands it the press of each button below and holds the
+// binding back; the release decides. A hold past HoldSeconds on a list of
+// two or more opens a strip of it above the belt, starting on the current
+// choice: the right stick steps along it, letting go applies the
+// highlighted entry, and Circle closes it without a change.
+//
+//   Button          Tap                               Strip, and letting go
+//   D-pad (1-4)     cycle the role (NextInRole), draw  the role's group:
+//                   the slot, or twice quickly holster draw it
+//   R3 (ThrowSlot)  use the one-shot (QuickThrow)      one-shots: R3 uses it
+//   Triangle        heal (QuickHealTap)                consumables: use it
+//   Square (Ammo)   reload                             the held gun's ammo:
+//                                                      load it
+//   L3 (GearSlot)   switch L3's toggle (ToggleGear)    augmentations you can
+//                                                      switch, charged gear:
+//                                                      make it L3's toggle
+//   Create          last persona screen                persona screens: open
+//   Touchpad        quick save; held, quick load       none
+//
+// The slot numbers past the belt's 0-9 name each list; HUDObjectBelt owns
+// the ones it builds, ScreenSlot and SaveSlot are this class's.
 // DrawWindow only reads.
 //=============================================================================
 class RolePickerWindow extends HUDBaseWindow;
 
 const HoldSeconds      = 0.3;
 const DoubleTapSeconds = 0.25;
-const Cell             = 52.0;  // one weapon's square in the strip
+const Cell             = 52.0;  // one icon's square in the strip
+const TextCell         = 100.0; // one persona screen's cell
 const IconSize         = 44.0;
 const Pad              = 4.0;   // strip border inside its backdrop
 const BeltHeight       = 69.0;  // HUDObjectBelt's height, the strip sits above it
 const NameHeight       = 14.0;
+const MaxEntries       = 12;
 
-var transient int   heldKey;     // the held direction's key code, 0 when none
+var transient int   heldKey;     // the held button's key code, 0 when none
 var transient int   heldSlot;
 var transient float pressTime;
 var transient bool  bOpen;
-var transient int   highlight;   // index into HUDObjectBelt.roleItems
+var transient int   highlight;   // index into the entries
 var transient bool  bStickArmed; // the stick came back near the centre since the last step
 var transient int   lastTapKey;
 var transient float lastTapTime;
+
+// The strip's entries: an inventory item or augmentation (entryActor), or
+// a persona screen (entryClass, entryLabel).
+var transient Actor   entryActor[12];
+var transient class<PersonaScreenBaseWindow> entryClass[12];
+var transient string  entryLabel[12];
+var transient int     numEntries;
+
+static function int ScreenSlot()
+{
+    return 13;
+}
+
+static function int SaveSlot()
+{
+    return 15;
+}
 
 event InitWindow()
 {
@@ -65,7 +89,7 @@ function DeusExPlayer GetPlayer()
     return DeusExPlayer(root.parentPawn);
 }
 
-// A D-pad press bound to belt slot: wait for its release or the hold.
+// A press of one of the buttons above: wait for its release or the hold.
 function Press(int key, int slot, DeusExPlayer p)
 {
     heldKey = key;
@@ -80,58 +104,80 @@ function bool IsHeld(int key)
 }
 
 // Ends the press without doing anything: Circle on the strip, a screen
-// opening, or the weapon wheel.
+// opening, or a wheel.
 function Cancel()
 {
     heldKey = 0;
     bOpen = False;
 }
 
-// The held direction was let go: draws the strip's pick when it's open,
-// else does the tap.
+// Level.TimeSeconds runs at the game's speed, so holds are measured in
+// real time.
+function bool HeldLong(DeusExPlayer p)
+{
+    return (p.Level.TimeSeconds - pressTime) >= HoldSeconds * FMax(p.Level.TimeDilation, 0.01);
+}
+
+// The held button was let go: applies the strip's pick when it's open,
+// else does the tap, or the touchpad's long hold.
 function Release(DeusExPlayer p)
 {
     local HUDObjectBelt belt;
-    local Inventory item;
     local int key, slot;
-    local float now;
-    local bool bWasOpen;
+    local bool bWasOpen, bLong;
 
     key = heldKey;
     slot = heldSlot;
     bWasOpen = bOpen;
+    bLong = HeldLong(p);
     Cancel();
 
     belt = GetBelt();
-    if ((belt == None) || p.RestrictInput() || (p.CarriedDecoration != None))
+    if ((belt == None) || p.RestrictInput())
         return;
 
     if (bWasOpen)
     {
-        if ((highlight >= 0) && (highlight < belt.numRoleItems))
-            item = belt.roleItems[highlight];
-        if ((item == None) || (item.Owner != p))
-            return;
-        if (slot == belt.ThrowSlot())
-            belt.lastGrenade = item;    // R3 throws it from now on
-        else if (slot == belt.ConsumeSlot())
-            p.UseConsumable(item);
-        else if (item != p.inHandPending)
-            DrawItem(p, belt, item);
+        if ((highlight >= 0) && (highlight < numEntries))
+            ApplyPick(p, belt, slot, highlight);
         return;
     }
 
-    if (slot == belt.ThrowSlot())
+    if (slot == SaveSlot())
+    {
+        if (bLong)
+            p.QuickLoad();
+        else
+            p.QuickSave();
+    }
+    else if (slot == ScreenSlot())
+        p.TogglePlayerMenuWindow();
+    else if (slot == belt.GearSlot())
+        belt.ToggleGear(p);
+    else if (slot == belt.AmmoSlot())
+        p.ReloadWeapon();
+    else if (slot == belt.ThrowSlot())
     {
         if (!belt.QuickThrow(p))
             p.ClientMessage("Nothing to throw");
-        return;
     }
-    if (slot == belt.ConsumeSlot())
-    {
+    else if (slot == belt.ConsumeSlot())
         p.QuickHealTap();
+    else
+        TapBeltSlot(p, belt, key, slot);
+}
+
+// A D-pad tap: a second tap of the same direction within DoubleTapSeconds
+// holsters; else, when the item in hand or being drawn is in the role's
+// group, the role's next tap weapon (HUDObjectBelt.NextInRole); else the
+// slot, as the binding would.
+function TapBeltSlot(DeusExPlayer p, HUDObjectBelt belt, int key, int slot)
+{
+    local Inventory item;
+    local float now;
+
+    if (p.CarriedDecoration != None)
         return;
-    }
 
     // Level.TimeSeconds restarts at each map load, so an earlier time
     // never counts as the first tap
@@ -153,6 +199,36 @@ function Release(DeusExPlayer p)
         p.ActivateBelt(slot);
 }
 
+// Letting go on the strip's entry i.
+function ApplyPick(DeusExPlayer p, HUDObjectBelt belt, int slot, int i)
+{
+    local Inventory item;
+
+    if (slot == ScreenSlot())
+    {
+        if (entryClass[i] != None)
+            p.InvokeUIScreen(entryClass[i]);
+        return;
+    }
+    if (slot == belt.GearSlot())
+    {
+        belt.pickedGear = entryActor[i];    // L3 switches it from now on
+        return;
+    }
+
+    item = Inventory(entryActor[i]);
+    if ((item == None) || (item.Owner != p))
+        return;
+    if (slot == belt.AmmoSlot())
+        belt.LoadAmmoItem(p, item);
+    else if (slot == belt.ThrowSlot())
+        belt.lastGrenade = item;            // R3 uses it from now on
+    else if (slot == belt.ConsumeSlot())
+        p.UseConsumable(item);
+    else if ((p.CarriedDecoration == None) && (item != p.inHandPending))
+        DrawItem(p, belt, item);
+}
+
 function DrawItem(DeusExPlayer p, HUDObjectBelt belt, Inventory item)
 {
     p.PutInHand(item);
@@ -161,16 +237,113 @@ function DrawItem(DeusExPlayer p, HUDObjectBelt belt, Inventory item)
         p.LoadTranqForRole(belt);
 }
 
-// Opens the strip once the press has been held long enough, on a role with
-// two or more weapons. A screen, the weapon wheel or a restricted state
-// ends the press.
+// Fills the entries for slot's list.
+function BuildEntries(DeusExPlayer p, HUDObjectBelt belt, int slot)
+{
+    local Augmentation aug;
+    local int i, idx;
+
+    numEntries = 0;
+    for (i = 0; i < MaxEntries; i++)
+    {
+        entryActor[i] = None;
+        entryClass[i] = None;
+        entryLabel[i] = "";
+    }
+
+    if (slot == ScreenSlot())
+    {
+        AddScreen(Class'DeusEx.PersonaScreenInventory',     "Inventory");
+        AddScreen(Class'DeusEx.PersonaScreenHealth',        "Health");
+        AddScreen(Class'DeusEx.PersonaScreenAugmentations', "Augmentations");
+        AddScreen(Class'DeusEx.PersonaScreenSkills',        "Skills");
+        AddScreen(Class'DeusEx.PersonaScreenGoals',         "Goals");
+        AddScreen(Class'DeusEx.PersonaScreenConversations', "Conversations");
+        AddScreen(Class'DeusEx.PersonaScreenImages',        "Images");
+        AddScreen(Class'DeusEx.PersonaScreenLogs',          "Logs");
+        return;
+    }
+    if (slot == SaveSlot())
+        return;
+
+    // L3: the augmentations you can switch in hotkey order, as the
+    // augmentation wheel lists them, then charged gear
+    if ((slot == belt.GearSlot()) && (p.AugmentationSystem != None))
+        for (idx = 3; idx <= 12; idx++)
+            for (aug = p.AugmentationSystem.FirstAug; aug != None; aug = aug.next)
+                if ((aug.HotKeyNum == idx) && belt.IsSwitchableAug(aug) && (numEntries < MaxEntries))
+                {
+                    entryActor[numEntries] = aug;
+                    numEntries++;
+                }
+
+    belt.BuildRoleList(p, slot);
+    for (i = 0; (i < belt.numRoleItems) && (numEntries < MaxEntries); i++)
+    {
+        entryActor[numEntries] = belt.roleItems[i];
+        numEntries++;
+    }
+}
+
+function AddScreen(class<PersonaScreenBaseWindow> screen, string label)
+{
+    if (numEntries >= MaxEntries)
+        return;
+    entryClass[numEntries] = screen;
+    entryLabel[numEntries] = label;
+    numEntries++;
+}
+
+// The entry the strip starts on: the current choice for slot.
+function int StartEntry(DeusExPlayer p, HUDObjectBelt belt, int slot)
+{
+    local Actor chosen;
+    local DeusExWeapon w;
+    local int i;
+
+    if (slot == ScreenSlot())
+    {
+        for (i = 0; i < numEntries; i++)
+            if (entryClass[i] == p.LastPersonaScreen)
+                return i;
+        return 0;
+    }
+    if (slot == belt.GearSlot())
+        chosen = belt.GearChoice(p);
+    else if (slot == belt.AmmoSlot())
+    {
+        w = DeusExWeapon(p.inHand);
+        if ((w != None) && (w.AmmoName != None))
+            chosen = p.FindInventoryType(w.AmmoName);
+    }
+    else if (slot == belt.ThrowSlot())
+        chosen = belt.QuickGrenade(p);
+    else if (slot == belt.ConsumeSlot())
+        chosen = p.QuickHealItem();
+    else
+        chosen = p.inHandPending;
+
+    for (i = 0; i < numEntries; i++)
+        if (entryActor[i] == chosen)
+            return i;
+    // a D-pad role starts on its slot's weapon
+    if ((slot >= 0) && (slot <= 9))
+    {
+        chosen = belt.GetObjectFromBelt(slot);
+        for (i = 0; i < numEntries; i++)
+            if (entryActor[i] == chosen)
+                return i;
+    }
+    return 0;
+}
+
+// Opens the strip once the press has been held long enough, on a list of
+// two or more. A screen, a wheel or a restricted state ends the press.
 event Tick(float deltaSeconds)
 {
     local ControllerRootWindow root;
     local DeusExPlayer p;
     local HUDObjectBelt belt;
-    local Inventory chosen;
-    local int i;
 
     if (heldKey == 0)
         return;
@@ -183,34 +356,13 @@ event Tick(float deltaSeconds)
         Cancel();
         return;
     }
-    if (bOpen || ((p.Level.TimeSeconds - pressTime) < HoldSeconds * FMax(p.Level.TimeDilation, 0.01)))
+    if (bOpen || !HeldLong(p))
         return;
 
-    belt.BuildRoleList(p, heldSlot);
-    if (belt.numRoleItems < 2)
+    BuildEntries(p, belt, heldSlot);
+    if (numEntries < 2)
         return;
-
-    // start on the weapon chosen now, else the slot's; R3's strip starts on
-    // the throwable it throws
-    if (heldSlot == belt.ThrowSlot())
-        chosen = belt.QuickGrenade(p);
-    else if (heldSlot == belt.ConsumeSlot())
-        chosen = p.QuickHealItem();
-    else
-        chosen = p.inHandPending;
-    highlight = -1;
-    for (i = 0; i < belt.numRoleItems; i++)
-        if (belt.roleItems[i] == chosen)
-            highlight = i;
-    if ((highlight < 0) && (heldSlot >= 0) && (heldSlot <= 9))
-    {
-        chosen = belt.GetObjectFromBelt(heldSlot);
-        for (i = 0; i < belt.numRoleItems; i++)
-            if (belt.roleItems[i] == chosen)
-                highlight = i;
-    }
-    if (highlight < 0)
-        highlight = 0;
+    highlight = StartEntry(p, belt, heldSlot);
     bStickArmed = True;
     bOpen = True;
 }
@@ -220,11 +372,9 @@ event Tick(float deltaSeconds)
 // StickScaleRight x 1000 after the launcher's curve.
 function Stick(float x)
 {
-    local HUDObjectBelt belt;
     local float full;
 
-    belt = GetBelt();
-    if (!bOpen || (belt == None))
+    if (!bOpen)
         return;
     full = Class'ControllerSettings'.Default.StickScaleRight;
     if (full <= 0.0)
@@ -240,34 +390,76 @@ function Stick(float x)
         return;
     bStickArmed = False;
     if (x > 0)
-        highlight = Min(highlight + 1, belt.numRoleItems - 1);
+        highlight = Min(highlight + 1, numEntries - 1);
     else
         highlight = Max(highlight - 1, 0);
     if (GetPlayer() != None)
         class'PadHaptics'.static.Feel(GetPlayer(), "ui_tick", 1.0);
 }
 
+// The entry's icon and its art size, or None for a persona screen.
+function Texture EntryIcon(int i, out float srcW, out float srcH)
+{
+    local Inventory inv;
+    local Augmentation aug;
+
+    aug = Augmentation(entryActor[i]);
+    if ((aug != None) && (aug.icon != None))
+    {
+        srcW = aug.IconWidth;
+        srcH = aug.IconHeight;
+        if ((srcW > 0) && (srcH > 0))
+            return aug.icon;
+        return None;
+    }
+    inv = Inventory(entryActor[i]);
+    if (inv == None)
+        return None;
+    if ((inv.largeIcon != None) && (inv.largeIconWidth > 0) && (inv.largeIconHeight > 0))
+    {
+        srcW = inv.largeIconWidth;
+        srcH = inv.largeIconHeight;
+        return inv.largeIcon;
+    }
+    if (inv.Icon != None)
+    {
+        srcW = 40;  // stock item Icon art inside its padded texture
+        srcH = 35;
+        return inv.Icon;
+    }
+    return None;
+}
+
+// The entry's name, with the rounds left for an ammo type.
+function string EntryName(int i)
+{
+    if (entryLabel[i] != "")
+        return entryLabel[i];
+    if (Augmentation(entryActor[i]) != None)
+        return Augmentation(entryActor[i]).AugmentationName;
+    if (Ammo(entryActor[i]) != None)
+        return Ammo(entryActor[i]).ItemName $ " (" $ Ammo(entryActor[i]).AmmoAmount $ ")";
+    if (Inventory(entryActor[i]) != None)
+        return Inventory(entryActor[i]).ItemName;
+    return "";
+}
+
 event DrawWindow(GC gc)
 {
-    local HUDObjectBelt belt;
-    local Inventory inv;
     local Texture tex;
-    local float x0, y0, w, h, cx, srcW, srcH, scale, dw, dh;
-    local int i, n;
+    local float x0, y0, w, h, cw, cx, srcW, srcH, scale, dw, dh;
+    local int i;
     local Color c;
 
     Super.DrawWindow(gc);
 
-    if (!bOpen)
-        return;
-    belt = GetBelt();
-    if (belt == None)
-        return;
-    n = belt.numRoleItems;
-    if (n < 2)
+    if (!bOpen || (numEntries < 2))
         return;
 
-    w = n * Cell + Pad * 2;
+    cw = Cell;
+    if (entryClass[0] != None)
+        cw = TextCell;
+    w = numEntries * cw + Pad * 2;
     h = Cell + Pad * 2;
     x0 = width - w - Pad;
     y0 = height - BeltHeight - h - Pad;
@@ -277,26 +469,10 @@ event DrawWindow(GC gc)
     gc.SetTileColor(colBackground);
     gc.DrawPattern(x0, y0, w, h, 0, 0, Texture'Solid');
 
-    for (i = 0; i < n; i++)
+    for (i = 0; i < numEntries; i++)
     {
-        inv = belt.roleItems[i];
-        cx = x0 + Pad + i * Cell;
-        if (inv == None)
-            continue;
-
-        tex = None;
-        if ((inv.largeIcon != None) && (inv.largeIconWidth > 0) && (inv.largeIconHeight > 0))
-        {
-            tex = inv.largeIcon;
-            srcW = inv.largeIconWidth;
-            srcH = inv.largeIconHeight;
-        }
-        else if (inv.Icon != None)
-        {
-            tex = inv.Icon;
-            srcW = 40;  // stock weapon Icon art inside its padded texture
-            srcH = 35;
-        }
+        cx = x0 + Pad + i * cw;
+        tex = EntryIcon(i, srcW, srcH);
         if (tex != None)
         {
             scale = IconSize / FMax(srcW, srcH);
@@ -304,8 +480,18 @@ event DrawWindow(GC gc)
             dh = srcH * scale;
             gc.SetStyle(DSTY_Masked);
             gc.SetTileColor(MakeColor(255, 255, 255, 255));
-            gc.DrawStretchedTexture(cx + (Cell - dw) * 0.5, y0 + Pad + (Cell - dh) * 0.5,
+            gc.DrawStretchedTexture(cx + (cw - dw) * 0.5, y0 + Pad + (Cell - dh) * 0.5,
                                     dw, dh, 0, 0, srcW, srcH, tex);
+        }
+        else if (entryLabel[i] != "")
+        {
+            c = colText;
+            c.A = 255;
+            gc.SetFont(Font'DeusExUI.FontMenuSmall');
+            gc.SetStyle(DSTY_Normal);
+            gc.SetTextColor(c);
+            gc.SetAlignments(HALIGN_Center, VALIGN_Center);
+            gc.DrawText(cx, y0 + Pad, cw, Cell, entryLabel[i]);
         }
 
         if (i == highlight)
@@ -314,12 +500,12 @@ event DrawWindow(GC gc)
             c.A = 255;
             gc.SetStyle(DSTY_Normal);
             gc.SetTileColor(c);
-            gc.DrawBox(cx, y0 + Pad, Cell, Cell, 0, 0, 2, Texture'Solid');
+            gc.DrawBox(cx, y0 + Pad, cw, Cell, 0, 0, 2, Texture'Solid');
         }
     }
 
-    // the highlighted weapon's name above the strip
-    if ((highlight >= 0) && (highlight < n) && (belt.roleItems[highlight] != None))
+    // the highlighted entry's name above the strip
+    if ((highlight >= 0) && (highlight < numEntries) && (entryClass[highlight] == None))
     {
         c = colText;
         c.A = 255;
@@ -327,8 +513,7 @@ event DrawWindow(GC gc)
         gc.SetStyle(DSTY_Normal);
         gc.SetTextColor(c);
         gc.SetAlignments(HALIGN_Right, VALIGN_Top);
-        gc.DrawText(x0 - 200, y0 - NameHeight - 2, w + 200, NameHeight,
-                    belt.roleItems[highlight].ItemName);
+        gc.DrawText(x0 - 200, y0 - NameHeight - 2, w + 200, NameHeight, EntryName(highlight));
     }
 }
 

@@ -11,7 +11,12 @@ What changes for players in each release of Deus Ex Gamepad Overhaul. Build and 
 - **Added a weapon picker on a held D-pad direction.** It lists every weapon of that slot's group, heavy weapons on down; taps now act when you let go.
 - **Added a quick-use for one-shot weapons on R3.** A tap throws a grenade or knife or fires the PS20, then puts your weapon back; a hold picks which.
 - **Added a picker for medkits, cells, food and drink.** Hold Triangle, then let go on one to use it at once.
-- **Added ammo switching on a held reload button.** With nothing to interact with, a tap of Square now reloads when you let go.
+- **Added an ammo picker on a held reload button.** With nothing to interact with, a tap of Square now reloads when you let go.
+- **Added a switch you choose on L3.** It's the flashlight until you hold L3 to pick an augmentation or charged gear.
+- **Added a persona screen picker.** Hold Create to choose a screen; a tap opens the last one.
+- **Added quick load on a held touchpad.** A tap still quick-saves.
+- **Added a quick tap on L1 that repeats your last augmentation switch.**
+- **Added a crouch toggle on a quick tap.** A Circle tap keeps you crouched; holding Circle still crouches while held.
 
 ### Changed
 

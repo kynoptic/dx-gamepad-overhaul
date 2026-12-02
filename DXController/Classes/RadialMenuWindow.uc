@@ -584,7 +584,14 @@ function Close(bool bApply)
         else if (mode == WM_Aug)
         {
             aug = augSlots[highlightedSlot];
-            if (aug != None)
+            // Controller merge: switched through the belt, which remembers
+            // it for an L1 tap (ControllerConsole.L1Tapped)
+            if (aug != None && GetBelt() != None)
+            {
+                actionLog = "toggle";
+                GetBelt().ToggleAug(aug);
+            }
+            else if (aug != None)
             {
                 if (aug.IsActive())
                 {

@@ -11,17 +11,17 @@ The layout is fixed in code. The launcher rewrites its pad bindings in `User.ini
 | Button (DualSense) | In play | Item wheel open (R1 held) |
 | --- | --- | --- |
 | Cross | Jump | Confirm |
-| Circle | Crouch while held | Close without a change |
-| Square | Interact with what you look at, or put down a carried body or crate. With nothing to interact with: tap to reload (on release); hold past 0.3 s to step the held gun's ammo type | Nothing (with `bStockWheel`, step the highlighted gun's ammo type) |
+| Circle | Crouch while held; a tap under 0.3 s keeps you crouched until the next Circle | Close without a change |
+| Square | Interact with what you look at, or put down a carried body or crate. With nothing to interact with: tap to reload (on release); hold past 0.3 s to pick the held gun's ammo ([ammo strip](#ammo-strip)) | Nothing (with `bStockWheel`, step the highlighted gun's ammo type) |
 | Triangle | Tap (acts on release): heal with the smallest heal that has no ill effect. Hold past 0.3 s: pick a consumable to use ([consumables](#consumables)) | Pin or unpin |
 | R2 / L2 | Fire / scope or laser | Confirm / scope or laser |
-| L1 | Augmentation wheel while held; Circle closes it without a change | Nothing (with `bStockWheel`, flip weapons and items) |
+| L1 | Augmentation wheel while held; Circle closes it without a change. Tap under 0.3 s with nothing pointed at: switch the augmentation you switched last | Nothing (with `bStockWheel`, flip weapons and items) |
 | R1 | Press: open the [item wheel](#item-wheel). Tap under 0.3 s with nothing highlighted: previous weapon (on release) | Release: equip the highlighted entry, or close without a change when nothing is highlighted |
-| L3 | Flashlight (Light augmentation) on or off | Nothing |
+| L3 | Tap (acts on release): switch [L3's toggle](#l3-toggle) on or off, the flashlight unless you picked another. Hold past 0.3 s: pick it | Nothing |
 | R3 | Tap (acts on release): throw, then go back to the weapon in hand. Hold past 0.3 s: pick which throwable ([quick-throw](#quick-throw)) | Pin or unpin |
 | D-pad | Tap (acts on release): belt slots 1-4 ([roles below](#belt-roles)); again, the role's next weapon; twice within 0.25 s, holster. Hold past 0.3 s: pick from the role's whole group | Nothing (with `bStockWheel`, step the highlighted gun's ammo type: right or down forward, up or left back); never a belt slot |
-| Create / Options | Inventory and persona screens / main menu | Same |
-| Touchpad press | Quick save | Nothing |
+| Create / Options | Create: tap (acts on release) for the persona screen you used last; hold past 0.3 s to [pick a screen](#persona-screens). Options: main menu | Same |
+| Touchpad press | Tap (acts on release): quick save. Hold past 0.3 s: quick load, through the game's confirmation | Nothing |
 
 Walk and run follow the left stick: under 60% deflection you walk, above it you run (DXController's `GamepadWalkRunThreshold`). The pad has no lean; the keyboard's lean keys still work.
 
@@ -49,7 +49,7 @@ A D-pad tap acts when you let go, so a press can still become a hold. Two quick 
 
 Holding a direction past 0.3 s, on a role whose group has two or more weapons, opens a strip of the whole group above the belt, starting on the one you hold. The right stick steps along it while the view holds still, letting go of the D-pad draws the highlighted weapon, and Circle closes the strip without a change. The highlighted weapon's name shows above the strip.
 
-While you play on the pad, the HUD belt shows only slots 1–4 and, after them, the one-shot R3 uses, marked with R3, and the item a Triangle tap uses, marked with Triangle. Slots 5–9 and the nanokey ring stay in the inventory screen, and the full row returns as soon as you press a key, click or move the mouse.
+While you play on the pad, the HUD belt shows only slots 1–4 and, after them, the one-shot R3 uses, marked with R3, the item a Triangle tap uses, marked with Triangle, and L3's toggle, marked with L3. Slots 5–9 and the nanokey ring stay in the inventory screen, and the full row returns as soon as you press a key, click or move the mouse.
 
 | Slot | D-pad | Role | Holds, and taps cycle | The hold's strip adds |
 | --- | --- | --- | --- | --- |
@@ -89,6 +89,20 @@ Holding R3 past 0.3 s, with two or more kinds of one-shot, opens a strip of them
 A tap of Triangle, while you're hurt, heals with the smallest heal that has no ill effect: a candy bar or soda can (+2), then soy food (+5), then a medkit on the most damaged body part. Wine and liquor heal too but make you drunk, so a tap never uses them. With nothing to heal with, or no damage, it says so in the message log.
 
 Holding Triangle past 0.3 s, with two or more kinds of consumable, opens a strip above the belt of medkits, bioelectric cells, and food and drink, alcohol included. The right stick steps along it, letting go of Triangle uses the highlighted one at once, as the item wheel does, and Circle closes the strip without a change. Cigarettes and drugs stay in the inventory screen.
+
+### Ammo strip
+
+Holding Square past 0.3 s, with nothing to interact with and a gun in hand that has two or more ammo types with rounds, opens a strip of them above the belt, starting on the loaded type, with the rounds of the highlighted type beside its name. Letting go loads the highlighted type, and Circle closes the strip without a change.
+
+### L3 toggle
+
+A tap of L3 switches its toggle on or off: the flashlight (Light augmentation) until you pick another. Holding L3 past 0.3 s opens a strip of the augmentations you can switch, in hotkey order, then your charged gear: thermoptic camo, tech goggles, ballistic armor, rebreather and hazmat suit. Letting go makes the highlighted one L3's toggle, without switching it, and Circle closes the strip without a change. Single-use gear can't be switched off once on, as in the inventory screen. The pad belt shows the toggle after the Triangle cell, dimmed while it's off.
+
+An L1 tap, released within 0.3 s with nothing pointed at, switches the augmentation you switched last on the pad, from L3 or the augmentation wheel.
+
+### Persona screens
+
+A tap of Create opens the persona screen you used last, the inventory at first. Holding it past 0.3 s opens a strip of the screens: inventory, health, augmentations, skills, goals, conversations, images and logs. Letting go opens the highlighted one, and Circle closes the strip without a change.
 
 ## Item wheel
 

@@ -8,7 +8,22 @@
  
  // Used by DrawWindow()
  var int itemTextPosY;
-@@ -88,6 +89,9 @@
+@@ -65,6 +66,14 @@
+ var localized String RoundsLabel;
+ var localized String CountLabel;
+ 
++// Controller merge: an icon the pad row's L3 cell draws in place of an
++// item (HUDObjectBelt.UpdateGearCell), with its art size and the tint
++// the belt chose (full while on, dim while off). A Color with A=255:
++// SetTileColorRGB would leave the alpha at 0.
++var Texture padIcon;
++var float padIconW, padIconH;
++var Color padIconTint;
++
+ // ----------------------------------------------------------------------
+ // InitWindow()
+ // ----------------------------------------------------------------------
+@@ -88,6 +97,9 @@
  	itemTextPosY = slotFillHeight - 8 + slotIconY;
  
  	StyleChanged();
@@ -18,7 +33,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -195,6 +199,8 @@
+@@ -195,6 +207,8 @@
  
  event DrawWindow(GC gc)
  {
@@ -27,7 +42,23 @@
  	// First draw the background
     DrawHUDBackground(gc);
  
-@@ -262,16 +268,52 @@
+@@ -213,6 +227,15 @@
+ 			slotIconX, slotIconY, 
+ 			slotFillWidth, slotFillHeight, 
+ 			0, 0, Texture'Solid' );
++	}
++
++	// Controller merge: the L3 cell's toggle, by its icon
++	if ((item == None) && (padIcon != None) && (padIconW > 0) && (padIconH > 0))
++	{
++		gc.SetStyle(DSTY_Masked);
++		gc.SetTileColor(padIconTint);
++		gc.DrawStretchedTexture(slotIconX, slotIconY, slotFillWidth, slotFillHeight,
++		                        0, 0, padIconW, padIconH, padIcon);
+ 	}
+ 
+ 	// Don't draw any of this if we're dragging
+@@ -262,16 +285,54 @@
        }
     }
  	
@@ -37,8 +68,8 @@
 -	gc.DrawText(slotNumberX - 1, slotNumberY, 6, 7, objectNum);
 +	// Draw the Object Slot Number in upper-right corner, or the D-pad
 +	// direction bound to this slot while PadPrompts.Active() holds. The pad
-+	// row's R3 and Triangle cells (HUDObjectBelt.throwCell, healCell) show
-+	// their button instead, and no number.
++	// row's R3, Triangle and L3 cells (HUDObjectBelt.throwCell, healCell,
++	// gearCell) show their button instead, and no number.
 +	glyph = None;
 +	if ((objectNum >= 0) && (objectNum <= 9) && class'PadPrompts'.static.Active(Self))
 +		glyph = class'PadPrompts'.default.beltGlyphs[objectNum];
@@ -46,6 +77,8 @@
 +		glyph = class'PadPrompts'.default.throwGlyph;
 +	else if ((objectNum == class'HUDObjectBelt'.static.ConsumeSlot()) && class'PadPrompts'.static.Active(Self))
 +		glyph = class'PadPrompts'.default.healGlyph;
++	else if ((objectNum == class'HUDObjectBelt'.static.GearSlot()) && class'PadPrompts'.static.Active(Self))
++		glyph = class'PadPrompts'.default.gearGlyph;
 +
 +	if (glyph != None)
 +	{
@@ -85,7 +118,7 @@
  		gc.DrawTexture(slotIconX, slotIconY, slotFillWidth, slotFillHeight, 0, 0, item.Icon);
  }
  
-@@ -568,6 +610,7 @@
+@@ -568,6 +629,7 @@
       slotIconY=3
       slotNumberX=38
       slotNumberY=3
