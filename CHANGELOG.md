@@ -9,12 +9,12 @@ What changes for players in each release of Deus Ex Gamepad Overhaul. Build and 
 - **Added weapon cycling on the D-pad.** Pressing a direction again while you hold that slot's weapon draws the next weapon of the same role, and the slot keeps it.
 - **Added holstering with a quick double-tap on the D-pad.**
 - **Added a weapon picker on a held D-pad direction.** The right stick chooses among that slot's role weapons; taps now act when you let go.
-- **Added a grenade quick-throw on R3.** It throws the grenade you held last, then puts your weapon back.
+- **Added a quick-throw on R3.** A tap throws and puts your weapon back; a hold picks the grenade or knives to throw.
 - **Added ammo switching on a held reload button.** With nothing to interact with, a tap of Square now reloads when you let go.
 
 ### Changed
 
-- **The HUD belt shows only the D-pad slots while you play on a pad.** The full row returns when you use the keyboard or mouse.
+- **The HUD belt shows only the D-pad slots and the R3 throwable on a pad.** The full row returns when you use the keyboard or mouse.
 
 ### Fixed
 

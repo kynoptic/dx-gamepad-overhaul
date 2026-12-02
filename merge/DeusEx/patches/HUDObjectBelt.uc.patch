@@ -1,6 +1,6 @@
 --- a/HUDObjectBelt.uc
 +++ b/HUDObjectBelt.uc
-@@ -8,6 +8,134 @@
+@@ -8,6 +8,138 @@
  
  var int	KeyRingSlot;
  var Bool bInteractive;
@@ -94,6 +94,10 @@
 +var Inventory roleItems[10];
 +var int numRoleItems;
 +
++// Controller merge: the pad row's cell for the throwable R3 throws
++// (UpdateThrowSlot), made the first time the pad row shows.
++var HUDObjectSlot throwCell;
++
 +// A tool to apply to a target once it is in hand (the keypad screen's
 +// Bypass), and the weapon to return to the player's hand once a
 +// contextual pick or hack ends (ArmOrUseTool, KeypadBypass)
@@ -135,7 +139,7 @@
  
  // Defaults
  var Texture texBackgroundLeft;
-@@ -29,6 +157,1125 @@
+@@ -29,6 +161,1179 @@
  	CreateNanoKeySlot();
  
  	PopulateBelt();
@@ -216,6 +220,7 @@
 +	RunQuickThrow(p, deltaSeconds);
 +	RunAmmoHold(p, root);
 +	UpdatePadRow();
++	UpdateThrowSlot(p);
 +	class'PadHaptics'.static.Tick(p, deltaSeconds);
 +
 +	curateTimer -= deltaSeconds;
@@ -849,6 +854,7 @@
 +				return (item == TranqCrossbow(p));
 +			return ((rank >= 40) && (rank <= 49));
 +		case 4: return ((rank >= 50) && (rank <= 59));
++		case 10: return ((rank >= 90) && (rank <= 95));		// ThrowSlot
 +	}
 +	return False;
 +}
@@ -956,23 +962,32 @@
 +// throws it once it's up, and puts the weapon in hand before it back.
 +// ----------------------------------------------------------------------
 +
-+// LAM, gas, EMP or scramble grenade, carried and usable; throwing knives
-+// aren't grenades.
++// A throwable: LAM, gas, EMP or scramble grenade, or throwing knives,
++// carried and usable.
 +function bool IsThrowGrenade(Inventory item)
 +{
 +	local int rank;
 +
 +	rank = WeaponRank(item);
-+	return ((rank >= 90) && (rank <= 93) && IsUsableWeapon(item));
++	return ((rank >= 90) && (rank <= 95) && IsUsableWeapon(item));
 +}
 +
-+// The grenade held most recently while it's still carried, else the first
-+// in belt order (LAM, gas, EMP, scramble).
++// The throwable R3 throws: the one held or picked most recently (R3's
++// hold, RolePickerWindow) while it's still carried, else the first in belt
++// order (LAM, gas, EMP, scramble, throwing knives).
 +function DeusExWeapon QuickGrenade(DeusExPlayer p)
 +{
 +	if ((lastGrenade != None) && (lastGrenade.Owner == p) && IsThrowGrenade(lastGrenade))
 +		return DeusExWeapon(lastGrenade);
-+	return DeusExWeapon(LowestRankIn(p, 90, 93));
++	return DeusExWeapon(LowestRankIn(p, 90, 95));
++}
++
++// The role number InRole and BuildRoleList take for the throwables, past
++// the belt's slots 0-9, so R3's hold picks from them as a D-pad hold picks
++// from a slot's role.
++static function int ThrowSlot()
++{
++	return 10;
 +}
 +
 +// Starts a throw. Returns False, doing nothing, with no grenade; True when
@@ -1044,17 +1059,45 @@
 +// Pad row
 +//
 +// Controller merge: while the pad is in use (PadPrompts.bPadInUse, kept by
-+// ControllerConsole), the HUD belt shows only the D-pad's slots 1-4. Slots
-+// 5-9 and the nanokey ring stay on the weapon wheel and in the inventory
-+// screen's belt. The hidden slots take no width, the row shrinks to four
-+// slots, and DrawBackground and DrawBorder close the frame after them.
++// ControllerConsole), the HUD belt shows only the D-pad's slots 1-4 and,
++// after them, the throwable R3 throws (throwCell). Slots 5-9 and the
++// nanokey ring stay on the weapon wheel and in the inventory screen's
++// belt. The hidden slots take no width, the row shrinks to five cells, and
++// DrawBackground and DrawBorder close the frame after them.
 +// ----------------------------------------------------------------------
 +
++// The width of the belt's slots (the radio box around them)
 +function float SlotsWidth()
 +{
 +	if (bPadRow)
 +		return 204;		// four 51-wide slots
 +	return 504;
++}
++
++// The width of the row the frame closes around: the slots, and on the pad
++// the throwable's cell
++function float RowWidth()
++{
++	if (bPadRow)
++		return SlotsWidth() + 51;
++	return SlotsWidth();
++}
++
++// Shows the throwable R3 throws in throwCell. The slot's item is set
++// directly: HUDObjectSlot.SetItem would record the cell as the item's belt
++// position.
++function UpdateThrowSlot(DeusExPlayer p)
++{
++	local Inventory g;
++
++	if ((throwCell == None) || !bPadRow)
++		return;
++	g = QuickGrenade(p);
++	if (throwCell.item != g)
++	{
++		throwCell.item = g;
++		throwCell.UpdateItemText();
++	}
 +}
 +
 +function UpdatePadRow()
@@ -1064,6 +1107,21 @@
 +	if (class'PadPrompts'.default.bPadInUse == bPadRow)
 +		return;
 +	bPadRow = class'PadPrompts'.default.bPadInUse;
++
++	if ((throwCell == None) && bPadRow)
++	{
++		throwCell = HUDObjectSlot(NewChild(Class'HUDObjectSlot'));
++		throwCell.SetObjectNumber(ThrowSlot());
++		throwCell.AllowDragging(False);
++		throwCell.SetPos(10 + 204, 6);
++	}
++	if (throwCell != None)
++	{
++		if (bPadRow)
++			throwCell.Show();
++		else
++			throwCell.Hide();
++	}
 +
 +	for (i=0; i<10; i++)
 +	{
@@ -1084,7 +1142,7 @@
 +		}
 +	}
 +	winSlots.GetParent().SetWidth(SlotsWidth());
-+	SetWidth(SlotsWidth() + 37);
++	SetWidth(RowWidth() + 37);
 +	AskParentForReconfigure();
 +}
 +
@@ -1261,32 +1319,32 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -109,7 +1356,8 @@
+@@ -109,7 +1414,8 @@
  		gc.SetTileColor(colBackground);
  
  	gc.DrawTexture(  2, 6, 9, 54, 0, 0, texBackgroundLeft);
 -	gc.DrawTexture(514, 6, 8, 54, 0, 0, texBackgroundRight);
 +	// Controller merge: the right cap follows the row's width (UpdatePadRow)
-+	gc.DrawTexture(10 + SlotsWidth(), 6, 8, 54, 0, 0, texBackgroundRight);
++	gc.DrawTexture(10 + RowWidth(), 6, 8, 54, 0, 0, texBackgroundRight);
  }
  
  // ----------------------------------------------------------------------
-@@ -133,6 +1381,14 @@
+@@ -133,6 +1439,14 @@
  		else
  			gc.SetTileColor(colBorder);
  
-+		// Controller merge: the pad row crops the frame to its four slots
-+		// and closes it with the right end piece
++		// Controller merge: the pad row crops the frame to its four slots and
++		// the throwable cell, and closes it with the right end piece
 +		if (bPadRow)
 +		{
-+			gc.DrawTexture(0, 0, SlotsWidth() + 8, 69, 0, 0, texBorder[0]);
-+			gc.DrawTexture(SlotsWidth() + 8, 0, 29, 69, 0, 0, texBorder[2]);
++			gc.DrawTexture(0, 0, RowWidth() + 8, 69, 0, 0, texBorder[0]);
++			gc.DrawTexture(RowWidth() + 8, 0, 29, 69, 0, 0, texBorder[2]);
 +			return;
 +		}
  		gc.DrawTexture(  0, 0, 256, 69, 0, 0, texBorder[0]);
  		gc.DrawTexture(256, 0, 256, 69, 0, 0, texBorder[1]);
  		gc.DrawTexture(512, 0,  29, 69, 0, 0, texBorder[2]);
-@@ -281,6 +1537,13 @@
+@@ -281,6 +1595,13 @@
           FirstPos = 1;
           if ((Player.Level.NetMode != NM_Standalone) && (Player.bBeltIsMPInventory))
              FirstPos = 0;
@@ -1300,7 +1358,7 @@
  			for (i=FirstPos; IsValidPos(i); i++)
           {
  				if ((objects[i].GetItem() == None) && ( (Player.Level.NetMode == NM_Standalone) || (!Player.bBeltIsMPInventory) || (newItem.TestMPBeltSpot(i))))
-@@ -288,6 +1551,7 @@
+@@ -288,6 +1609,7 @@
  					break;
              }
           }
@@ -1308,7 +1366,7 @@
  			if (!IsValidPos(i))
  			{
  				if (bOverride)
-@@ -331,6 +1595,64 @@
+@@ -331,6 +1653,64 @@
  }
  
  // ----------------------------------------------------------------------
@@ -1373,7 +1431,7 @@
  // GetObjectFromBelt()
  // ----------------------------------------------------------------------
  
-@@ -407,6 +1729,7 @@
+@@ -407,6 +1787,7 @@
  
  defaultproperties
  {

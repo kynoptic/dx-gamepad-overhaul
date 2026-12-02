@@ -381,8 +381,9 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
         //             highlighted entry, and a tap with nothing highlighted
         //             draws the previous weapon
         //   L3        flashlight (Light augmentation)
-        //   R3        throw a grenade and go back to the weapon in hand
-        //             (HUDObjectBelt.QuickThrow); in the wheel, pin or unpin
+        //   R3        tap: throw a throwable and go back to the weapon in
+        //             hand; hold: pick which throwable (RolePickerWindow); in
+        //             the wheel, pin or unpin
         // In play and on the wheel, Joy4 is the physical R1 and Joy6 the
         // physical Triangle (SwapPlayButton); "Triangle" below means Joy4.
         // While a screen owns the foreground (keypad, terminal,
@@ -392,7 +393,14 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
         root = ControllerRootWindow(p.rootWindow);
         if (Key == IK_Joy2 && Action == IST_Release)
             p.OnGamepadCrouchRelease();
-        // Circle closes the D-pad's role strip without a change
+        // R3's release goes to the role picker, which took its press
+        if (Key == IK_Joy10 && Action == IST_Release && root != None && root.rolePicker != None
+            && root.rolePicker.IsHeld(Key))
+        {
+            root.rolePicker.Release(p);
+            return true;
+        }
+        // Circle closes the role strip without a change
         if (Key == IK_Joy2 && Action == IST_Press && root != None && root.rolePicker != None
             && root.rolePicker.bOpen)
         {
@@ -460,8 +468,10 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
             }
             else if (Key == IK_Joy10)
             {
-                if ((GetBelt(p) != None) && !GetBelt(p).QuickThrow(p))
-                    p.ClientMessage("No grenades to throw");
+                // the role picker throws on a tap and picks the throwable on
+                // a hold, on the release (RolePickerWindow)
+                if ((GetBelt(p) != None) && (root.rolePicker != None) && !p.RestrictInput())
+                    root.rolePicker.Press(Key, GetBelt(p).ThrowSlot(), p);
             }
             else if (Key == IK_Joy4)
             {

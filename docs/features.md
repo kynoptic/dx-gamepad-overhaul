@@ -18,7 +18,7 @@ The layout is fixed in code. The launcher rewrites its pad bindings in `User.ini
 | L1 | Augmentation wheel while held; Circle closes it without a change | Flip weapons and tools |
 | R1 | Press: open the weapon wheel. Tap under 0.3 s with nothing highlighted: previous weapon (on release) | Release: equip the highlighted entry, or close without a change when nothing is highlighted |
 | L3 | Flashlight (Light augmentation) on or off | Nothing |
-| R3 | Throw a grenade, then go back to the weapon in hand ([grenade quick-throw](#grenade-quick-throw)) | Pin or unpin |
+| R3 | Tap (acts on release): throw, then go back to the weapon in hand. Hold past 0.3 s: pick which throwable ([quick-throw](#quick-throw)) | Pin or unpin |
 | D-pad | Tap (acts on release): belt slots 1-4 ([roles below](#belt-roles)); again, the role's next weapon; twice within 0.25 s, holster. Hold past 0.3 s: pick from the role's weapons | Step the highlighted gun's ammo type: right or down forward, up or left back; never a belt slot |
 | Create / Options | Inventory and persona screens / main menu | Same |
 | Touchpad press | Quick save | Nothing |
@@ -49,7 +49,7 @@ A D-pad tap acts when you let go, so a press can still become a hold. Two quick 
 
 Holding a direction past 0.3 s, on a role with two or more weapons, opens a strip of them above the belt, starting on the one you hold. The right stick steps along it while the view holds still, letting go of the D-pad draws the highlighted weapon, and Circle closes the strip without a change. The highlighted weapon's name shows above the strip.
 
-While you play on the pad, the HUD belt shows only slots 1–4. Slots 5–9 and the nanokey ring stay on the weapon wheel and in the inventory screen, and the full row returns as soon as you press a key, click or move the mouse.
+While you play on the pad, the HUD belt shows only slots 1–4 and, after them, the throwable R3 throws, marked with R3. Slots 5–9 and the nanokey ring stay on the weapon wheel and in the inventory screen, and the full row returns as soon as you press a key, click or move the mouse.
 
 | Slot | D-pad | Role | Holds |
 | --- | --- | --- | --- |
@@ -78,9 +78,11 @@ Slots 5–9 hold the other weapons in this order:
 - **Pins override hiding.** A pinned item always shows, even when it is empty, superseded or food while you're healthy.
 - **More than five other weapons:** pinned ones keep their place, then the order above decides which make slots 5–9.
 
-### Grenade quick-throw
+### Quick-throw
 
-R3 draws a grenade, throws it as soon as it's up, and puts the weapon you held back in your hand. It throws the grenade you held last while you still carry it, else the first you carry of LAM, gas, EMP and scramble grenade; throwing knives are left out. Drawing something else before the throw cancels it, and with no grenade R3 says so in the message log.
+A tap of R3 draws a throwable, throws it as soon as it's up, and puts the weapon you held back in your hand. It throws the throwable you picked or held last while you still carry it, else the first you carry of LAM, gas grenade, EMP grenade, scramble grenade and throwing knives. Drawing something else before the throw cancels it, and with nothing to throw R3 says so in the message log.
+
+Holding R3 past 0.3 s, with two or more kinds of throwable, opens a strip of them above the belt, as a D-pad hold does for a role. The right stick steps along it, letting go of R3 makes the highlighted one the throwable R3 throws, without throwing it, and Circle closes the strip without a change.
 
 ## Weapon wheel
 

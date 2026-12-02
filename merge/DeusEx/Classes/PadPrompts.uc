@@ -26,6 +26,7 @@ var transient float   lastRefresh;
 var transient Texture beltGlyphs[10];     // D-pad glyph bound to each belt slot
 var transient Texture interactGlyph;      // the interact button (Square or X)
 var transient bool    bPadInUse;          // the last input in play was the pad (ControllerConsole)
+var transient Texture throwGlyph;         // R3, on the pad row's throwable cell
 
 // Gamepad keys as the key-binding screen names them, with the button each
 // one is on under DXController's default launcher map (SDL south = Joy1).
@@ -128,10 +129,13 @@ static function RefreshBelt(PlayerPawn p)
 
 	for (i = 0; i < BELT_SLOTS; i++)
 		default.beltGlyphs[i] = None;
+	default.throwGlyph = None;
 
 	if (!default.bPadPresent)
 		return;
 
+	// the pad row's throwable cell (HUDObjectBelt.throwCell) is R3's
+	default.throwGlyph = LoadGlyph("rs");
 	MapBeltKey(p, "JoyPovUp",    "dpad_up");
 	MapBeltKey(p, "JoyPovDown",  "dpad_down");
 	MapBeltKey(p, "JoyPovLeft",  "dpad_left");

@@ -27,7 +27,7 @@
  	// First draw the background
     DrawHUDBackground(gc);
  
-@@ -262,16 +268,46 @@
+@@ -262,16 +268,50 @@
        }
     }
  	
@@ -36,10 +36,14 @@
 -	gc.SetTextColor(colObjectNum);
 -	gc.DrawText(slotNumberX - 1, slotNumberY, 6, 7, objectNum);
 +	// Draw the Object Slot Number in upper-right corner, or the D-pad
-+	// direction bound to this slot while PadPrompts.Active() holds
++	// direction bound to this slot while PadPrompts.Active() holds. The pad
++	// row's throwable cell (HUDObjectBelt.throwCell) shows R3 instead, and
++	// no number.
 +	glyph = None;
 +	if ((objectNum >= 0) && (objectNum <= 9) && class'PadPrompts'.static.Active(Self))
 +		glyph = class'PadPrompts'.default.beltGlyphs[objectNum];
++	else if ((objectNum == class'HUDObjectBelt'.static.ThrowSlot()) && class'PadPrompts'.static.Active(Self))
++		glyph = class'PadPrompts'.default.throwGlyph;
 +
 +	if (glyph != None)
 +	{
@@ -48,7 +52,7 @@
 +		gc.DrawStretchedTexture(slotNumberX - 7, slotNumberY - 2, padGlyphSize, padGlyphSize,
 +		                        0, 0, 64, 64, glyph);
 +	}
-+	else
++	else if (objectNum != class'HUDObjectBelt'.static.ThrowSlot())
 +	{
 +		gc.SetAlignments(HALIGN_Right, VALIGN_Center);
 +		gc.SetTextColor(colObjectNum);
@@ -79,7 +83,7 @@
  		gc.DrawTexture(slotIconX, slotIconY, slotFillWidth, slotFillHeight, 0, 0, item.Icon);
  }
  
-@@ -568,6 +604,7 @@
+@@ -568,6 +608,7 @@
       slotIconY=3
       slotNumberX=38
       slotNumberY=3

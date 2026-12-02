@@ -12,6 +12,9 @@
 //     the role's weapons opens above the belt, on the one chosen now. The
 //     right stick steps along it, letting go of the D-pad draws the
 //     highlighted weapon, and Circle closes it without a change.
+// R3 comes here too, as the throwables' role (HUDObjectBelt.ThrowSlot): a
+// tap throws (HUDObjectBelt.QuickThrow), and the hold's strip picks which
+// throwable R3 throws, without throwing it.
 // DrawWindow only reads.
 //=============================================================================
 class RolePickerWindow extends HUDBaseWindow;
@@ -104,8 +107,19 @@ function Release(DeusExPlayer p)
     {
         if ((highlight >= 0) && (highlight < belt.numRoleItems))
             item = belt.roleItems[highlight];
-        if ((item != None) && (item.Owner == p) && (item != p.inHandPending))
+        if ((item == None) || (item.Owner != p))
+            return;
+        if (slot == belt.ThrowSlot())
+            belt.lastGrenade = item;    // R3 throws it from now on
+        else if (item != p.inHandPending)
             DrawItem(p, belt, item);
+        return;
+    }
+
+    if (slot == belt.ThrowSlot())
+    {
+        if (!belt.QuickThrow(p))
+            p.ClientMessage("Nothing to throw");
         return;
     }
 
@@ -166,13 +180,17 @@ event Tick(float deltaSeconds)
     if (belt.numRoleItems < 2)
         return;
 
-    // start on the weapon chosen now, else the slot's
-    chosen = p.inHandPending;
+    // start on the weapon chosen now, else the slot's; R3's strip starts on
+    // the throwable it throws
+    if (heldSlot == belt.ThrowSlot())
+        chosen = belt.QuickGrenade(p);
+    else
+        chosen = p.inHandPending;
     highlight = -1;
     for (i = 0; i < belt.numRoleItems; i++)
         if (belt.roleItems[i] == chosen)
             highlight = i;
-    if (highlight < 0)
+    if ((highlight < 0) && (heldSlot != belt.ThrowSlot()))
     {
         chosen = belt.GetObjectFromBelt(heldSlot);
         for (i = 0; i < belt.numRoleItems; i++)
