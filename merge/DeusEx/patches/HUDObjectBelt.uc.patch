@@ -139,7 +139,7 @@
  
  // Defaults
  var Texture texBackgroundLeft;
-@@ -29,6 +161,1179 @@
+@@ -29,6 +161,1225 @@
  	CreateNanoKeySlot();
  
  	PopulateBelt();
@@ -235,13 +235,13 @@
 +
 +	if ((held != lastHeld) && (DeusExWeapon(lastHeld) != None))
 +		lastUsedWeapon = lastHeld;
-+	if ((WeaponRank(held) >= 50) && (WeaponRank(held) <= 59))
++	if (InGroup(p, 4, held))
 +		lastLongGun = held;
-+	if ((WeaponRank(held) >= 20) && (WeaponRank(held) <= 21))
++	if (InGroup(p, 2, held))
 +		lastSidearm = held;
-+	if ((WeaponRank(held) >= 10) && (WeaponRank(held) <= 19))
++	if (InGroup(p, 1, held))
 +		lastMelee = held;
-+	if (InRole(p, 3, held))
++	if (InGroup(p, 3, held))
 +		lastNonLethal = held;
 +	if (IsThrowGrenade(held))
 +		lastGrenade = held;
@@ -695,12 +695,13 @@
 +	return ((DeusExWeapon(item) != None) && !IsEmptyWeapon(item) && !IsDryWeapon(item));
 +}
 +
-+// Melee: the melee weapon held most recently while it still fits the role,
-+// so a weapon cycled to on the D-pad sticks; else the lowest-ranked usable
-+// one (Dragon's Tooth, crowbar, sword, combat knife).
++// Melee: the melee weapon held most recently while it's still in the
++// role's group (InGroup), so a weapon cycled to or picked on the D-pad
++// sticks; else the lowest-ranked usable one (Dragon's Tooth, crowbar,
++// sword, combat knife).
 +function Inventory RoleMelee(DeusExPlayer p)
 +{
-+	if ((lastMelee != None) && (lastMelee.Owner == p) && InRole(p, 1, lastMelee))
++	if ((lastMelee != None) && (lastMelee.Owner == p) && InGroup(p, 1, lastMelee))
 +		return lastMelee;
 +	return LowestRankIn(p, 10, 19);
 +}
@@ -708,7 +709,7 @@
 +// Sidearm: the pistol held most recently while it's usable, so a chosen
 +// silenced pistol sticks; else the usable pistol that hits hardest per
 +// shot (the 10mm pistol over the stealth pistol). The PS20 is a one-shot
-+// disposable, so it never takes the role.
++// disposable on R3 instead (ThrowSlot).
 +function Inventory RoleSidearm(DeusExPlayer p)
 +{
 +	local Inventory inv, best;
@@ -729,8 +730,9 @@
 +	return best;
 +}
 +
-+// Non-lethal: the non-lethal weapon held most recently while it still fits
-+// the role, so a weapon cycled to on the D-pad sticks; else the
++// Non-lethal: the non-lethal weapon held most recently while it's still in
++// the role's group (InGroup), so a weapon cycled to or picked on the D-pad
++// sticks; else the
 +// mini-crossbow while tranquilizer darts are carried
 +// (DeusExPlayer.ActivateBelt loads them when the slot draws it), else the
 +// riot prod with charge, else the baton, else pepper spray. Ranged first,
@@ -739,7 +741,7 @@
 +{
 +	local Inventory inv;
 +
-+	if ((lastNonLethal != None) && (lastNonLethal.Owner == p) && InRole(p, 3, lastNonLethal))
++	if ((lastNonLethal != None) && (lastNonLethal.Owner == p) && InGroup(p, 3, lastNonLethal))
 +		return lastNonLethal;
 +
 +	inv = TranqCrossbow(p);
@@ -768,12 +770,13 @@
 +	return None;
 +}
 +
-+// Long gun: the one held most recently while it's usable, else the
-+// lowest-ranked usable one (sniper rifle, assault shotgun, sawed-off,
-+// assault rifle).
++// Long gun: the one held most recently while it's still in the role's
++// group (InGroup: long guns, heavy weapons and other mods' weapons), else
++// the lowest-ranked usable long gun (sniper rifle, assault shotgun,
++// sawed-off, assault rifle).
 +function Inventory RoleLongGun(DeusExPlayer p)
 +{
-+	if ((lastLongGun != None) && (lastLongGun.Owner == p) && IsUsableWeapon(lastLongGun))
++	if ((lastLongGun != None) && (lastLongGun.Owner == p) && InGroup(p, 4, lastLongGun))
 +		return lastLongGun;
 +	return LowestRankIn(p, 50, 59);
 +}
@@ -796,26 +799,29 @@
 +	return best;
 +}
 +
-+// The D-pad's press on a role slot whose weapon is already chosen
-+// (ControllerConsole.CycleBeltRole): the role's next weapon after cur, in
-+// belt order and wrapping round. None when cur isn't one of the role's
-+// weapons or is its only one, so the press draws the slot as usual.
++// A D-pad tap on a role slot whose weapon is already chosen
++// (DXController's RolePickerWindow): the role's next tap weapon (InRole)
++// after cur, in belt order and wrapping round; from a weapon only the
++// hold reaches (InGroup), the first tap weapon. None when cur isn't in the
++// role's group or is its only tap weapon, so the tap draws the slot.
 +function Inventory NextInRole(DeusExPlayer p, int slot, Inventory cur)
 +{
 +	local Inventory inv, first, next;
 +	local int rank, curRank, firstRank, nextRank;
 +
-+	if (!IsCurated() || !InRole(p, slot, cur))
++	if (!IsCurated() || !InGroup(p, slot, cur))
 +		return None;
 +
-+	curRank = WeaponRank(cur);
++	curRank = RoleOrder(cur);
++	if (!InRole(p, slot, cur))
++		curRank = -1;		// start the cycle from the first tap weapon
 +	firstRank = 100000;
 +	nextRank = 100000;
 +	for (inv=p.Inventory; inv != None; inv=inv.Inventory)
 +	{
 +		if ((inv == cur) || !InRole(p, slot, inv))
 +			continue;
-+		rank = WeaponRank(inv);
++		rank = RoleOrder(inv);
 +		if (rank < firstRank)
 +		{
 +			firstRank = rank;
@@ -832,9 +838,20 @@
 +	return first;
 +}
 +
-+// Whether item is one of role slot's weapons: usable, not superseded
-+// unless pinned, and in the slot's ranks. The crossbow counts for the
-+// non-lethal slot only while tranquilizer darts are carried.
++// The order a role cycles and lists its weapons: belt rank, except that
++// the PS20 comes after the throwables on R3.
++function int RoleOrder(Inventory item)
++{
++	if (WeaponRank(item) == 22)
++		return 96;
++	return WeaponRank(item);
++}
++
++// Whether item is one of role slot's tap weapons, the ones a D-pad tap
++// cycles: usable, not superseded unless pinned, and in the slot's ranks.
++// The crossbow counts for the non-lethal slot only while tranquilizer
++// darts are carried. R3's one-shots (ThrowSlot) are the throwables and the
++// PS20.
 +function bool InRole(DeusExPlayer p, int slot, Inventory item)
 +{
 +	local int rank;
@@ -854,13 +871,37 @@
 +				return (item == TranqCrossbow(p));
 +			return ((rank >= 40) && (rank <= 49));
 +		case 4: return ((rank >= 50) && (rank <= 59));
-+		case 10: return ((rank >= 90) && (rank <= 95));		// ThrowSlot
++		case 10: return (((rank >= 90) && (rank <= 95)) || (rank == 22));	// ThrowSlot
 +	}
 +	return False;
 +}
 +
-+// Fills roleItems[0..numRoleItems-1] with role slot's weapons (InRole) in
-+// belt order, the order the D-pad cycles them.
++// Whether item is in role slot's group, the weapons a hold's strip lists:
++// the tap weapons and the ones only the hold reaches, so every usable
++// weapon has a place. Superseded melee weapons and the baton, the
++// crossbow with any darts, and on the long-gun slot the heavy weapons and
++// any weapon from another mod.
++function bool InGroup(DeusExPlayer p, int slot, Inventory item)
++{
++	local int rank;
++
++	if (!IsUsableWeapon(item))
++		return False;
++
++	rank = WeaponRank(item);
++	switch (slot)
++	{
++		case 1: return ((rank >= 10) && (rank <= 19));
++		case 2: return ((rank >= 20) && (rank <= 21));
++		case 3: return ((rank == 30) || ((rank >= 40) && (rank <= 49)));
++		case 4: return (((rank >= 50) && (rank <= 69)) || (rank == 80));
++		case 10: return InRole(p, slot, item);
++	}
++	return False;
++}
++
++// Fills roleItems[0..numRoleItems-1] with role slot's group (InGroup) in
++// the order RoleOrder gives, for the hold's strip.
 +function BuildRoleList(DeusExPlayer p, int slot)
 +{
 +	local Inventory inv;
@@ -869,10 +910,10 @@
 +	numRoleItems = 0;
 +	for (inv=p.Inventory; inv != None; inv=inv.Inventory)
 +	{
-+		if ((numRoleItems >= ArrayCount(roleItems)) || !InRole(p, slot, inv))
++		if ((numRoleItems >= ArrayCount(roleItems)) || !InGroup(p, slot, inv))
 +			continue;
 +		i = numRoleItems;
-+		while ((i > 0) && (WeaponRank(roleItems[i-1]) > WeaponRank(inv)))
++		while ((i > 0) && (RoleOrder(roleItems[i-1]) > RoleOrder(inv)))
 +		{
 +			roleItems[i] = roleItems[i-1];
 +			i--;
@@ -956,30 +997,35 @@
 +}
 +
 +// ----------------------------------------------------------------------
-+// Grenade quick-throw
++// Quick-throw
 +//
-+// Controller merge: R3 in play (ControllerConsole). Draws a grenade,
-+// throws it once it's up, and puts the weapon in hand before it back.
++// Controller merge: R3 in play (RolePickerWindow). Draws a one-shot,
++// uses it once it's up, and puts the weapon in hand before it back.
 +// ----------------------------------------------------------------------
 +
-+// A throwable: LAM, gas, EMP or scramble grenade, or throwing knives,
-+// carried and usable.
++// One of R3's one-shots, carried and usable: a LAM, gas, EMP or scramble
++// grenade, throwing knives, or the PS20, which fires once and is gone.
 +function bool IsThrowGrenade(Inventory item)
 +{
 +	local int rank;
 +
 +	rank = WeaponRank(item);
-+	return ((rank >= 90) && (rank <= 95) && IsUsableWeapon(item));
++	return ((((rank >= 90) && (rank <= 95)) || (rank == 22)) && IsUsableWeapon(item));
 +}
 +
-+// The throwable R3 throws: the one held or picked most recently (R3's
-+// hold, RolePickerWindow) while it's still carried, else the first in belt
-+// order (LAM, gas, EMP, scramble, throwing knives).
++// The one-shot R3 uses: the one held or picked most recently (R3's hold,
++// RolePickerWindow) while it's still carried, else the first of LAM, gas,
++// EMP, scramble, throwing knives and the PS20.
 +function DeusExWeapon QuickGrenade(DeusExPlayer p)
 +{
++	local Inventory g;
++
 +	if ((lastGrenade != None) && (lastGrenade.Owner == p) && IsThrowGrenade(lastGrenade))
 +		return DeusExWeapon(lastGrenade);
-+	return DeusExWeapon(LowestRankIn(p, 90, 95));
++	g = LowestRankIn(p, 90, 95);
++	if (g == None)
++		g = LowestRankIn(p, 22, 22);
++	return DeusExWeapon(g);
 +}
 +
 +// The role number InRole and BuildRoleList take for the throwables, past
@@ -1319,7 +1365,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -109,7 +1414,8 @@
+@@ -109,7 +1460,8 @@
  		gc.SetTileColor(colBackground);
  
  	gc.DrawTexture(  2, 6, 9, 54, 0, 0, texBackgroundLeft);
@@ -1329,7 +1375,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -133,6 +1439,14 @@
+@@ -133,6 +1485,14 @@
  		else
  			gc.SetTileColor(colBorder);
  
@@ -1344,7 +1390,7 @@
  		gc.DrawTexture(  0, 0, 256, 69, 0, 0, texBorder[0]);
  		gc.DrawTexture(256, 0, 256, 69, 0, 0, texBorder[1]);
  		gc.DrawTexture(512, 0,  29, 69, 0, 0, texBorder[2]);
-@@ -281,6 +1595,13 @@
+@@ -281,6 +1641,13 @@
           FirstPos = 1;
           if ((Player.Level.NetMode != NM_Standalone) && (Player.bBeltIsMPInventory))
              FirstPos = 0;
@@ -1358,7 +1404,7 @@
  			for (i=FirstPos; IsValidPos(i); i++)
           {
  				if ((objects[i].GetItem() == None) && ( (Player.Level.NetMode == NM_Standalone) || (!Player.bBeltIsMPInventory) || (newItem.TestMPBeltSpot(i))))
-@@ -288,6 +1609,7 @@
+@@ -288,6 +1655,7 @@
  					break;
              }
           }
@@ -1366,7 +1412,7 @@
  			if (!IsValidPos(i))
  			{
  				if (bOverride)
-@@ -331,6 +1653,64 @@
+@@ -331,6 +1699,64 @@
  }
  
  // ----------------------------------------------------------------------
@@ -1431,7 +1477,7 @@
  // GetObjectFromBelt()
  // ----------------------------------------------------------------------
  
-@@ -407,6 +1787,7 @@
+@@ -407,6 +1833,7 @@
  
  defaultproperties
  {

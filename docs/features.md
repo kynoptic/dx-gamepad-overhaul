@@ -8,18 +8,18 @@ Buttons are named as on a DualSense. On an Xbox pad, Cross is A, Circle is B, Sq
 
 The layout is fixed in code. The launcher rewrites its pad bindings in `User.ini` on every start, so an edit there doesn't last.
 
-| Button (DualSense) | In play | Weapon wheel open (R1 held) |
+| Button (DualSense) | In play | Item wheel open (R1 held) |
 | --- | --- | --- |
 | Cross | Jump | Confirm |
 | Circle | Crouch while held | Close without a change |
-| Square | Interact with what you look at, or put down a carried body or crate. With nothing to interact with: tap to reload (on release); hold past 0.3 s to step the held gun's ammo type | Step the highlighted gun's ammo type |
+| Square | Interact with what you look at, or put down a carried body or crate. With nothing to interact with: tap to reload (on release); hold past 0.3 s to step the held gun's ammo type | Nothing (with `bStockWheel`, step the highlighted gun's ammo type) |
 | Triangle | Tap: quick heal, one medkit on the most damaged part. Hold past 0.25 s: lean, toward the side the left stick points; you stand still while leaning | Pin or unpin |
 | R2 / L2 | Fire / scope or laser | Confirm / scope or laser |
-| L1 | Augmentation wheel while held; Circle closes it without a change | Flip weapons and tools |
-| R1 | Press: open the weapon wheel. Tap under 0.3 s with nothing highlighted: previous weapon (on release) | Release: equip the highlighted entry, or close without a change when nothing is highlighted |
+| L1 | Augmentation wheel while held; Circle closes it without a change | Nothing (with `bStockWheel`, flip weapons and items) |
+| R1 | Press: open the [item wheel](#item-wheel). Tap under 0.3 s with nothing highlighted: previous weapon (on release) | Release: equip the highlighted entry, or close without a change when nothing is highlighted |
 | L3 | Flashlight (Light augmentation) on or off | Nothing |
 | R3 | Tap (acts on release): throw, then go back to the weapon in hand. Hold past 0.3 s: pick which throwable ([quick-throw](#quick-throw)) | Pin or unpin |
-| D-pad | Tap (acts on release): belt slots 1-4 ([roles below](#belt-roles)); again, the role's next weapon; twice within 0.25 s, holster. Hold past 0.3 s: pick from the role's weapons | Step the highlighted gun's ammo type: right or down forward, up or left back; never a belt slot |
+| D-pad | Tap (acts on release): belt slots 1-4 ([roles below](#belt-roles)); again, the role's next weapon; twice within 0.25 s, holster. Hold past 0.3 s: pick from the role's whole group | Nothing (with `bStockWheel`, step the highlighted gun's ammo type: right or down forward, up or left back); never a belt slot |
 | Create / Options | Inventory and persona screens / main menu | Same |
 | Touchpad press | Quick save | Nothing |
 
@@ -29,7 +29,7 @@ On the in-game pause menu, Triangle quick-saves and Square quick-loads, through 
 
 While a screen owns the foreground (a keypad, terminal or conversation), Cross, Circle, Square, Triangle and the stick clicks reach the screen unchanged, so Circle backs out and Triangle is the keypad's Bypass.
 
-Compared with DXController, R1 and Triangle trade places only in play and on the weapon wheel. Screens and menus keep the stock buttons: Triangle is still the keypad's Bypass, the inventory's move mode and the pause menu's quick-save, and R1 still steps to the next tab.
+Compared with DXController, R1 and Triangle trade places only in play and on the item wheel. Screens and menus keep the stock buttons: Triangle is still the keypad's Bypass, the inventory's move mode and the pause menu's quick-save, and R1 still steps to the next tab.
 
 ### Interact prompt
 
@@ -37,30 +37,30 @@ While HUD prompts are on ([Button prompts](#button-prompts)), the target you loo
 
 ## Curated belt
 
-In single-player the game decides what is on the belt, and the weapon wheel (hold R1), the number keys and the D-pad all follow it. Slot 0 stays the nanokey ring's. An item you assign to the belt yourself is replaced by the next curation pass, so [pin the item](#pins) instead. `bStockWheel` in [the belt and wheel settings](#belt-and-wheel-settings) turns curation off.
+In single-player the game decides what is on the belt, and the number keys and the D-pad follow it. Slot 0 stays the nanokey ring's. An item you assign to the belt yourself is replaced by the next curation pass, so [pin the item](#pins) instead. `bStockWheel` in [the belt and wheel settings](#belt-and-wheel-settings) turns curation off.
 
 ### Belt roles
 
-Slots 1–4 are the D-pad's, pressed without looking, so each holds a role and stays put. Each holds the role's weapon you held last, else the best usable one, or stays empty; a gun with no usable ammo never takes a role.
+Slots 1–4 are the D-pad's, pressed without looking, so each holds a role and stays put. Each holds the weapon from its group you held last, else the best usable tap weapon, or stays empty; a gun with no usable ammo never takes a role. Between the four slots and R3, every usable weapon you carry has a place, so the item wheel holds no weapons.
 
-Pressing a slot's direction while you hold one of its role's weapons draws the role's next one, in the order of the table below, and back round to the first. The cycle skips what the belt hides (an empty gun, a superseded crowbar or baton) and the crossbow without tranquilizer darts. A role with one weapon does nothing more. The slot then keeps the weapon you cycled to. Only the D-pad cycles; the number keys draw the slot.
+Pressing a slot's direction while you hold one of its role's weapons draws the next of its tap weapons, in the order of the table below, and back round to the first; from a weapon only the hold reaches, it draws the first tap weapon. A role with one tap weapon does nothing more. The slot then keeps the weapon you cycled to. Only the D-pad cycles; the number keys draw the slot.
 
 A D-pad tap acts when you let go, so a press can still become a hold. Two quick taps of the same direction, within 0.25 s, holster what's in your hand, so cycling two weapons ahead needs a short pause between taps.
 
-Holding a direction past 0.3 s, on a role with two or more weapons, opens a strip of them above the belt, starting on the one you hold. The right stick steps along it while the view holds still, letting go of the D-pad draws the highlighted weapon, and Circle closes the strip without a change. The highlighted weapon's name shows above the strip.
+Holding a direction past 0.3 s, on a role whose group has two or more weapons, opens a strip of the whole group above the belt, starting on the one you hold. The right stick steps along it while the view holds still, letting go of the D-pad draws the highlighted weapon, and Circle closes the strip without a change. The highlighted weapon's name shows above the strip.
 
-While you play on the pad, the HUD belt shows only slots 1–4 and, after them, the throwable R3 throws, marked with R3. Slots 5–9 and the nanokey ring stay on the weapon wheel and in the inventory screen, and the full row returns as soon as you press a key, click or move the mouse.
+While you play on the pad, the HUD belt shows only slots 1–4 and, after them, the throwable R3 throws, marked with R3. Slots 5–9 and the nanokey ring stay in the inventory screen, and the full row returns as soon as you press a key, click or move the mouse.
 
-| Slot | D-pad | Role | Holds |
-| --- | --- | --- | --- |
-| 1 | up | melee | the melee weapon you held last; else Dragon's Tooth, crowbar, sword, combat knife |
-| 2 | left | sidearm | the pistol you held last, so a chosen silenced pistol sticks; else the one that hits harder per shot, the 10mm pistol over the stealth pistol |
-| 3 | right | non-lethal | the non-lethal weapon you held last; else the mini-crossbow while you carry tranquilizer darts, loading them when the slot draws it; else a riot prod with charge, else baton, else pepper spray |
-| 4 | down | long gun | the long gun you held last, else sniper rifle, assault shotgun, sawed-off shotgun, assault rifle |
+| Slot | D-pad | Role | Holds, and taps cycle | The hold's strip adds |
+| --- | --- | --- | --- | --- |
+| 1 | up | melee | the melee weapon you held last; else Dragon's Tooth, crowbar, sword, combat knife | the crowbar while a Dragon's Tooth supersedes it |
+| 2 | left | sidearm | the pistol you held last, so a chosen silenced pistol sticks; else the one that hits harder per shot, the 10mm pistol over the stealth pistol | nothing |
+| 3 | right | non-lethal | the non-lethal weapon you held last; else the mini-crossbow while you carry tranquilizer darts, loading them when the slot draws it; else a riot prod with charge, else baton, else pepper spray | the mini-crossbow with any darts, and the baton while a charged riot prod supersedes it |
+| 4 | down | long gun | the weapon from its group you held last, else sniper rifle, assault shotgun, sawed-off shotgun, assault rifle | GEP gun, LAW, plasma rifle, flamethrower, and any weapon from another mod |
 
 ### Other weapons
 
-Slots 5–9 hold the other weapons in this order:
+Slots 5–9, which the keyboard's number keys and the inventory screen reach, hold the other weapons in this order:
 
 | Order | Weapons |
 | --- | --- |
@@ -80,31 +80,31 @@ Slots 5–9 hold the other weapons in this order:
 
 ### Quick-throw
 
-A tap of R3 draws a throwable, throws it as soon as it's up, and puts the weapon you held back in your hand. It throws the throwable you picked or held last while you still carry it, else the first you carry of LAM, gas grenade, EMP grenade, scramble grenade and throwing knives. Drawing something else before the throw cancels it, and with nothing to throw R3 says so in the message log.
+R3 holds the one-shots: the grenades, throwing knives and the PS20, which fires once and is gone. A tap of R3 draws one, throws or fires it as soon as it's up, and puts the weapon you held back in your hand. It uses the one-shot you picked or held last while you still carry it, else the first you carry of LAM, gas grenade, EMP grenade, scramble grenade, throwing knives and PS20. Drawing something else before the throw cancels it, and with nothing to throw R3 says so in the message log.
 
-Holding R3 past 0.3 s, with two or more kinds of throwable, opens a strip of them above the belt, as a D-pad hold does for a role. The right stick steps along it, letting go of R3 makes the highlighted one the throwable R3 throws, without throwing it, and Circle closes the strip without a change.
+Holding R3 past 0.3 s, with two or more kinds of one-shot, opens a strip of them above the belt, as a D-pad hold does for a role. The right stick steps along it, letting go of R3 makes the highlighted one the one R3 uses, without using it, and Circle closes the strip without a change.
 
-## Weapon wheel
+## Item wheel
 
-Pressing R1 opens the weapon wheel at once, and it stays open while you hold R1: the right stick points, and letting go of R1 equips the highlighted entry. Cross or R2 confirms it too without waiting for the release, and Circle closes the wheel without a change.
+Pressing R1 opens the item wheel at once, and it stays open while you hold R1: the right stick points, and letting go of R1 uses or equips the highlighted item. The D-pad and R3 reach every weapon, so the wheel holds items only. With `bStockWheel=True`, which turns belt curation off, the wheel opens on a weapon page of belt slots 0–9 instead, L1 flips between it and the items, and the page has Holster in slot 0 and [ammo choice](#ammo-on-the-wheel). Cross or R2 confirms it too without waiting for the release, and Circle closes the wheel without a change.
 
 - **The highlight stays.** The wheel keeps the last entry you pointed at after the stick returns to centre, so letting go of a recentred stick still equips it. A release with nothing highlighted, because you never pointed at an entry on this page, closes the wheel without a change.
 - **R2 never fires from the wheel.** R2 held for fire when the wheel opens stops firing and has to be released before it can confirm, and an R2 confirm never fires.
 - **A tap draws the previous weapon.** An R1 tap shorter than 0.3 seconds with nothing highlighted draws the weapon you held before, on release. The wheel still flashes up, and the game slows, for the length of the tap.
-- **Holster.** Slot 0 of the weapon page is Holster, which puts away what's in your hand; the nanokey ring stays in belt slot 0 for the 0 key. Confirming an empty slot changes nothing.
+- **Holster** with a quick double-tap of a D-pad direction. Confirming an empty slot changes nothing.
 - **Time slows.** While any wheel is open, game time runs at a quarter of normal speed.
 
 ### Ammo on the wheel
 
-On the weapon page, Square or D-pad right or down steps the highlighted gun to its next ammo type you carry rounds for, and D-pad up or left to the previous one, any type including explosives, shown in the accent colour under its icon; confirming that gun draws it with that type loaded. The D-pad steps ammo with the right thumb still pointing, and never draws a belt slot while the wheel is open. This is the only way to change ammo on a pad. Every gun on the weapon page shows its loaded type and count under its icon.
+On the weapon page that `bStockWheel=True` brings back, Square or D-pad right or down steps the highlighted gun to its next ammo type you carry rounds for, and D-pad up or left to the previous one, any type including explosives, shown in the accent colour under its icon; confirming that gun draws it with that type loaded. The D-pad steps ammo with the right thumb still pointing, and never draws a belt slot while the wheel is open. With the curated belt, hold Square with a gun in hand to step its ammo instead. Every gun on the weapon page shows its loaded type and count under its icon.
 
 ### Pins
 
 Clicking the right stick, or pressing Triangle, while the wheel is open pins or unpins the highlighted item's type. A pinned item always makes the cut while it is usable, and it shows a pushpin on its icon in the wheel and `PINNED` in the centre readout. Pins are saved at once and apply to every save.
 
-### Tools page
+### Items
 
-Pressing L1 while the wheel is open flips to the tools page and back. The tools page lists, in order: medkits, bioelectric cells, charged items (rebreather, ballistic armor, thermoptic camo, tech goggles, hazmat suit), binoculars, flares and fire extinguishers.
+The wheel lists, in order: medkits, bioelectric cells, charged items (rebreather, ballistic armor, thermoptic camo, tech goggles, hazmat suit), binoculars, flares and fire extinguishers.
 
 - **Food and drink** appear only while a body part is below full health and you carry no medkit.
 - **Lockpicks and multitools don't appear:** with [contextual tools](#contextual-tools) on, interacting with a lock or device draws them; with it off, equip them from the inventory screen. A keypad offers Bypass on its own screen whenever you carry a multitool.
@@ -134,7 +134,7 @@ The settings live in `[DeusEx.HUDObjectBelt]` in the main ini (`Deus Ex Gamepad 
 
 | Key | Default | Effect |
 | --- | --- | --- |
-| `bStockWheel` | `False` | `True` turns belt curation off. Pickups are then placed by `bStockBeltPlacement`; the tools page still works. |
+| `bStockWheel` | `False` | `True` turns belt curation off. Pickups are then placed by `bStockBeltPlacement`, and the item wheel opens on a weapon page again, with L1 flipping to the items. |
 | `bStockBeltPlacement` | `False` | Only with `bStockWheel=True`. `False` places each pickup in a category slot: weapons in the first empty of 1–4, grenades in 5 or 6, the lockpick in 7, the multitool in 8, the medkit in 9, then the first empty of 5–9 for each, and other items only in 5–9. `True` restores the stock first-empty-slot placement. |
 | `bKeepEmptyWeapons` | `False` | With `bStockWheel=True`, `False` dims an empty gun on the belt and makes next/previous belt item skip it. `True` restores stock. |
 | `bSwitchOnEmpty` | `False` | `True` draws another weapon when the gun in hand runs dry (its loaded type is out and no matching type is left), once the last shot or dry reload finishes: the weapon you held before if it can fire, else the best pistol, long gun, then melee weapon. It never draws heavy weapons, grenades or throwing knives, and keeps the dry gun when nothing qualifies. Drawing a dry gun yourself doesn't trigger it. |
@@ -167,7 +167,7 @@ When the loaded ammo type runs out and you carry rounds of a type that behaves t
 | GEP gun | | between rockets and white phosphorus rockets |
 | Mini-crossbow | | between tranquilizer and regular darts, or into flare darts |
 
-Square on the weapon wheel, or the keyboard's change-ammo key, still loads any type by hand. The stock game switched only away from a weapon's secondary types, and into any of them, explosives included.
+Holding Square, or the keyboard's change-ammo key, still loads any type by hand. The stock game switched only away from a weapon's secondary types, and into any of them, explosives included.
 
 ## Known codes
 

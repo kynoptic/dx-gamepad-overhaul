@@ -201,7 +201,13 @@ function OpenLatched()
     bRTWaitRelease = player.bGamepadRightTriggerHeld;
     if (bRTWaitRelease)
         player.OnGamepadRightTrigger(0.0);
-    Open(WM_Weapon);
+    // Controller merge: with the curated belt every weapon is on the D-pad
+    // and R3 (RolePickerWindow), so the wheel opens on items only; the
+    // stock wheel (bStockWheel) keeps its weapon page
+    if (ItemsOnly())
+        Open(WM_Tools);
+    else
+        Open(WM_Weapon);
     bLatched = true;
 }
 
@@ -296,9 +302,19 @@ function Inventory HighlightedItem()
 
 // L1 tapped while the weapon wheel is open: swap between the weapon and
 // tools pages. The highlight resets so a stale slot isn't dispatched.
+// The R1 wheel holds items only: the belt is curated, so the D-pad and R3
+// reach every weapon.
+function bool ItemsOnly()
+{
+    local HUDObjectBelt belt;
+
+    belt = GetBelt();
+    return (belt != None) && belt.IsCurated();
+}
+
 function FlipPage()
 {
-    if (!bOpen || bSticky)
+    if (!bOpen || bSticky || ItemsOnly())
         return;
     if (mode == WM_Weapon)
     {
