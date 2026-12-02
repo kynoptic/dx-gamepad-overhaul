@@ -82,13 +82,13 @@ Slots 5–9, which the keyboard's number keys and the inventory screen reach, ho
 
 R3 holds the one-shots: the grenades, throwing knives and the PS20, which fires once and is gone. A tap of R3 draws one, throws or fires it as soon as it's up, and puts the weapon you held back in your hand. It uses the one-shot you picked or held last while you still carry it, else the first you carry of LAM, gas grenade, EMP grenade, scramble grenade, throwing knives and PS20. Drawing something else before the throw cancels it, and with nothing to throw R3 says so in the message log.
 
-Holding R3 past 0.3 s, with two or more kinds of one-shot, opens a strip of them above the belt, as a D-pad hold does for a role. The right stick steps along it, letting go of R3 makes the highlighted one the one R3 uses, without using it, and Circle closes the strip without a change.
+Holding R3 past 0.3 s, with two or more kinds of one-shot, opens a strip of them above the belt, as a D-pad hold does for a role. The left stick steps along it, since your right thumb is on R3, and you stand still while it's open; letting go of R3 makes the highlighted one the one R3 uses, without using it, and Circle closes the strip without a change.
 
 ### Consumables
 
 A tap of Triangle, while you're hurt, heals with the smallest heal that has no ill effect: a candy bar or soda can (+2), then soy food (+5), then a medkit on the most damaged body part. Wine and liquor heal too but make you drunk, so a tap never uses them. With nothing to heal with, or no damage, it says so in the message log.
 
-Holding Triangle past 0.3 s, with two or more kinds of consumable, opens a strip above the belt of medkits, bioelectric cells, and food and drink, alcohol included. The right stick steps along it, letting go of Triangle makes the highlighted one what a tap uses from then on, without using it, and Circle closes the strip without a change. A tap uses your pick while you carry it, a bioelectric cell while your bioenergy is below full and anything else while you're hurt; with none left, the tap goes back to the smallest heal with no ill effect. The pad belt's Triangle cell shows what a tap will use. Cigarettes and drugs stay in the inventory screen.
+Holding Triangle past 0.3 s, with two or more kinds of consumable, opens a strip above the belt of medkits, bioelectric cells, and food and drink, alcohol included. The left stick steps along it, since your right thumb is on Triangle, and you stand still while it's open; letting go of Triangle makes the highlighted one what a tap uses from then on, without using it, and Circle closes the strip without a change. A tap uses your pick while you carry it, a bioelectric cell while your bioenergy is below full and anything else while you're hurt; with none left, the tap goes back to the smallest heal with no ill effect. The pad belt's Triangle cell shows what a tap will use. Cigarettes and drugs stay in the inventory screen.
 
 ### Interact holds
 
@@ -99,7 +99,7 @@ Two targets act on a Square release, so a hold past 0.3 s can do something else,
 
 ### Ammo strip
 
-Holding Square past 0.3 s, with nothing to interact with and a gun in hand that has two or more ammo types with rounds, opens a strip of them above the belt, starting on the loaded type, with the rounds of the highlighted type beside its name. Letting go loads the highlighted type, and Circle closes the strip without a change.
+Holding Square past 0.3 s, with nothing to interact with and a gun in hand that has two or more ammo types with rounds, opens a strip of them above the belt, starting on the loaded type, with the rounds of the highlighted type beside its name. The left stick steps along it, and you stand still while it's open. Letting go loads the highlighted type, and Circle closes the strip without a change.
 
 ### L3 toggle
 

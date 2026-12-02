@@ -5,7 +5,8 @@
 // ControllerConsole hands it the press of each button below and holds the
 // binding back; the release decides. A hold past HoldSeconds on a list of
 // two or more opens a strip of it above the belt, starting on the current
-// choice: the right stick steps along it, letting go applies the
+// choice: the stick on the other side of the pad steps along it
+// (UsesLeftStick), letting go applies the
 // highlighted entry, and Circle closes it without a change.
 //
 //   Button          Tap                               Strip, and letting go
@@ -385,10 +386,26 @@ event Tick(float deltaSeconds)
     bOpen = True;
 }
 
-// Right-stick X while the strip is open: one step per push past half the
-// stick's full deflection, re-armed under a quarter. Full deflection is
+// The stick the strip steps with: the one on the other side of the pad
+// from the held button, since that thumb is on the button. R3, Triangle
+// and Square, on the right, use the left stick; the D-pad, L3 and Create,
+// on the left, use the right stick (ControllerConsole routes the axes).
+function bool UsesLeftStick()
+{
+    local HUDObjectBelt belt;
+
+    belt = GetBelt();
+    if (belt == None)
+        return False;
+    return (heldSlot == belt.ThrowSlot()) || (heldSlot == belt.ConsumeSlot()) ||
+           (heldSlot == belt.AmmoSlot());
+}
+
+// The strip's stick X while it's open (UsesLeftStick picks which): one
+// step per push past half the stick's full deflection, re-armed under a
+// quarter. The left stick's full deflection is 1000; the right stick's is
 // StickScaleRight x 1000 after the launcher's curve.
-function Stick(float x)
+function Stick(float x, optional bool bLeft)
 {
     local float full;
 
@@ -398,6 +415,8 @@ function Stick(float x)
     if (full <= 0.0)
         full = 1.0;
     full = FClamp(full, 0.1, 1.0) * 1000.0;
+    if (bLeft)
+        full = 1000.0;
 
     if (Abs(x) < full * 0.25)
     {

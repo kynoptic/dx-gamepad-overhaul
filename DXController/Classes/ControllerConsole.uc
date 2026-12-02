@@ -357,6 +357,22 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
             }
         }
 
+        // Controller merge: a role strip held on a right-side button (R3,
+        // Triangle, Square) steps with the left stick, and the player
+        // stands still while it's open (RolePickerWindow.UsesLeftStick)
+        if (Key == IK_JoyX || Key == IK_JoyY)
+        {
+            root = ControllerRootWindow(p.rootWindow);
+            if (root != None && root.rolePicker != None && root.rolePicker.bOpen
+                && root.rolePicker.UsesLeftStick())
+            {
+                if (Key == IK_JoyX)
+                    root.rolePicker.Stick(Delta, true);
+                p.OnGamepadLeftStick(0.0, 0.0);
+                return true;
+            }
+        }
+
         if (Key == IK_JoyX)
         {
             p.OnGamepadLeftStick(Delta, p.GamepadStickY);
@@ -385,9 +401,11 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
                 Delta = -Delta;
 
             root = ControllerRootWindow(p.rootWindow);
-            // Controller merge: the D-pad's role strip is open: the right
-            // stick steps along it and the view holds still
-            if (root != None && root.rolePicker != None && root.rolePicker.bOpen)
+            // Controller merge: a role strip held on a left-side button
+            // (the D-pad, L3, Create) is open: the right stick steps along
+            // it and the view holds still
+            if (root != None && root.rolePicker != None && root.rolePicker.bOpen
+                && !root.rolePicker.UsesLeftStick())
             {
                 if (Key == IK_JoyU)
                     root.rolePicker.Stick(Delta);
