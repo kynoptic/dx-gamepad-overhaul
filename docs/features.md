@@ -12,7 +12,7 @@ The layout is fixed in code. The launcher rewrites its pad bindings in `User.ini
 | --- | --- | --- |
 | Cross | Jump | Confirm |
 | Circle | Crouch while held; a tap under 0.3 s keeps you crouched until the next Circle | Close without a change |
-| Square | Interact with what you look at, or put down a carried body or crate. With nothing to interact with: tap to reload (on release); hold past 0.3 s to pick the held gun's ammo ([ammo strip](#ammo-strip)) | Nothing (with `bStockWheel`, step the highlighted gun's ammo type) |
+| Square | Interact with what you look at, or put down a carried body or crate; on a body or weapon with a hold, [hold to carry or swap](#interact-holds). With nothing to interact with: tap to reload (on release); hold past 0.3 s to pick the held gun's ammo ([ammo strip](#ammo-strip)) | Nothing (with `bStockWheel`, step the highlighted gun's ammo type) |
 | Triangle | Tap (acts on release): heal with the smallest heal that has no ill effect. Hold past 0.3 s: pick a consumable to use ([consumables](#consumables)) | Pin or unpin |
 | R2 / L2 | Fire / scope or laser | Confirm / scope or laser |
 | L1 | Augmentation wheel while held; Circle closes it without a change. Tap under 0.3 s with nothing pointed at: switch the augmentation you switched last | Nothing (with `bStockWheel`, flip weapons and items) |
@@ -89,6 +89,13 @@ Holding R3 past 0.3 s, with two or more kinds of one-shot, opens a strip of them
 A tap of Triangle, while you're hurt, heals with the smallest heal that has no ill effect: a candy bar or soda can (+2), then soy food (+5), then a medkit on the most damaged body part. Wine and liquor heal too but make you drunk, so a tap never uses them. With nothing to heal with, or no damage, it says so in the message log.
 
 Holding Triangle past 0.3 s, with two or more kinds of consumable, opens a strip above the belt of medkits, bioelectric cells, and food and drink, alcohol included. The right stick steps along it, letting go of Triangle uses the highlighted one at once, as the item wheel does, and Circle closes the strip without a change. Cigarettes and drugs stay in the inventory screen.
+
+### Interact holds
+
+Two targets act on a Square release, so a hold past 0.3 s can do something else, and the prompt under them says so:
+
+- **A body with items on it** shows "Search, hold to carry". A tap searches it. A hold drops everything on it to the floor around it, holsters what's in your hand and lifts the body, since the game loses whatever a lifted body still holds.
+- **A weapon you have no room for** shows "Take, hold to swap", while you hold a weapon. A tap tries to take it, as before. A hold drops the weapon in your hand in front of you and takes the new one; if the new one still doesn't fit, you take the old one back.
 
 ### Ammo strip
 

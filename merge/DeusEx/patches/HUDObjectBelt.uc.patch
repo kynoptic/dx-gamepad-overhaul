@@ -1,6 +1,6 @@
 --- a/HUDObjectBelt.uc
 +++ b/HUDObjectBelt.uc
-@@ -8,6 +8,146 @@
+@@ -8,6 +8,151 @@
  
  var int	KeyRingSlot;
  var Bool bInteractive;
@@ -87,6 +87,11 @@
 +// Options page switches it. autoAmmoTimer spaces the checks.
 +var globalconfig bool bAutoAmmoPickup;
 +var float autoAmmoTimer;
++
++// Controller merge: a body to lift once the hands are empty (CarryBody),
++// and how long to wait for that.
++var DeusExCarcass pendingCarry;
++var float pendingCarryTimeLeft;
 +var Augmentation lastAug;
 +
 +// Controller merge: the HUD belt shows only the D-pad's slots 1-4
@@ -147,7 +152,7 @@
  
  // Defaults
  var Texture texBackgroundLeft;
-@@ -29,6 +169,1439 @@
+@@ -29,6 +174,1554 @@
  	CreateNanoKeySlot();
  
  	PopulateBelt();
@@ -226,6 +231,7 @@
 +
 +	RunPendingActions(p, deltaSeconds);
 +	RunQuickThrow(p, deltaSeconds);
++	RunPendingCarry(p, deltaSeconds);
 +	if (default.bAutoAmmoPickup)
 +	{
 +		autoAmmoTimer -= deltaSeconds;
@@ -1095,6 +1101,120 @@
 +}
 +
 +// ----------------------------------------------------------------------
++// Interact holds
++//
++// Controller merge: holding Square on what you look at
++// (DXController's RolePickerWindow, InteractHold). On a body with items on
++// it, the items drop to the floor and the body is lifted, since the game
++// loses whatever a lifted body still holds (DeusExCarcass.Frob). On a
++// weapon you have no room for, the weapon in hand is dropped and the new
++// one taken; if it still doesn't fit, the old one is taken back.
++// ----------------------------------------------------------------------
++
++function bool IsCarryHold(DeusExPlayer p, Actor t)
++{
++	local DeusExCarcass c;
++
++	c = DeusExCarcass(t);
++	return (c != None) && !c.bAnimalCarcass && !c.bInvincible && (c.Inventory != None) &&
++	       (p.Level.NetMode == NM_Standalone);
++}
++
++// A weapon lying in the world that the player has no room for (by the
++// inventory grid as it stands), with a weapon in hand to give up.
++function bool IsSwapHold(DeusExPlayer p, Actor t)
++{
++	local DeusExWeapon w;
++
++	w = DeusExWeapon(t);
++	return (w != None) && (w.Owner == None) && (DeusExWeapon(p.inHand) != None) &&
++	       (p.FindInventoryType(w.Class) == None) && !p.FindInventorySlot(w, True);
++}
++
++function bool IsInteractHold(DeusExPlayer p, Actor t)
++{
++	return IsCarryHold(p, t) || IsSwapHold(p, t);
++}
++
++// A Square hold on what the player looks at.
++function InteractHold(DeusExPlayer p)
++{
++	local Actor t;
++
++	t = p.FrobTarget;
++	if (IsCarryHold(p, t))
++		CarryBody(p, DeusExCarcass(t));
++	else if (IsSwapHold(p, t))
++		SwapWeapon(p, DeusExWeapon(t));
++	else
++		p.InteractOrReload();
++}
++
++// Drops the body's items to the floor around it, as Transcended drops an
++// item the player refuses, then lifts the body once the hands are empty.
++function CarryBody(DeusExPlayer p, DeusExCarcass c)
++{
++	local Inventory item, nextItem;
++	local vector loc;
++
++	item = c.Inventory;
++	while (item != None)
++	{
++		nextItem = item.Inventory;
++		c.DeleteInventory(item);
++		loc = c.Location;
++		loc.X += (FRand() - 0.5) * c.CollisionRadius;
++		loc.Y += (FRand() - 0.5) * c.CollisionRadius;
++		item.DropFrom(loc);
++		item = nextItem;
++	}
++	pendingCarry = c;
++	pendingCarryTimeLeft = 3.0;
++	if (p.inHand != None)
++		p.PutInHand(None);
++	RunPendingCarry(p, 0);
++}
++
++// Lifts pendingCarry once the hands are empty, as an interact press on the
++// emptied body does.
++function RunPendingCarry(DeusExPlayer p, float deltaSeconds)
++{
++	if (pendingCarry == None)
++		return;
++	pendingCarryTimeLeft -= deltaSeconds;
++	if (pendingCarry.bDeleteMe || (pendingCarryTimeLeft <= 0) || (p.CarriedDecoration != None))
++	{
++		pendingCarry = None;
++		return;
++	}
++	if ((p.inHand != None) || (p.inHandPending != None) || p.bInHandTransition)
++		return;
++	pendingCarry.Frob(p, None);
++	pendingCarry = None;
++}
++
++function SwapWeapon(DeusExPlayer p, DeusExWeapon w)
++{
++	local Inventory old;
++	local Actor oldTarget;
++
++	old = p.inHand;
++	if (!p.DropItem(old, True))
++		return;
++	oldTarget = p.FrobTarget;
++	p.FrobTarget = w;
++	p.ParseRightClick();
++	if ((w.Owner != p) && (old != None) && !old.bDeleteMe && (old.Owner == None))
++	{
++		// it still didn't fit: take the old one back
++		p.FrobTarget = old;
++		p.ParseRightClick();
++	}
++	if ((p.FrobTarget == w) || (p.FrobTarget == old))
++		p.FrobTarget = oldTarget;
++}
++
++// ----------------------------------------------------------------------
 +// Auto ammo pickup
 +//
 +// Controller merge: picks up loose ammo within reach as an interact press
@@ -1587,7 +1707,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -109,7 +1682,8 @@
+@@ -109,7 +1802,8 @@
  		gc.SetTileColor(colBackground);
  
  	gc.DrawTexture(  2, 6, 9, 54, 0, 0, texBackgroundLeft);
@@ -1597,7 +1717,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -133,6 +1707,14 @@
+@@ -133,6 +1827,14 @@
  		else
  			gc.SetTileColor(colBorder);
  
@@ -1612,7 +1732,7 @@
  		gc.DrawTexture(  0, 0, 256, 69, 0, 0, texBorder[0]);
  		gc.DrawTexture(256, 0, 256, 69, 0, 0, texBorder[1]);
  		gc.DrawTexture(512, 0,  29, 69, 0, 0, texBorder[2]);
-@@ -281,6 +1863,13 @@
+@@ -281,6 +1983,13 @@
           FirstPos = 1;
           if ((Player.Level.NetMode != NM_Standalone) && (Player.bBeltIsMPInventory))
              FirstPos = 0;
@@ -1626,7 +1746,7 @@
  			for (i=FirstPos; IsValidPos(i); i++)
           {
  				if ((objects[i].GetItem() == None) && ( (Player.Level.NetMode == NM_Standalone) || (!Player.bBeltIsMPInventory) || (newItem.TestMPBeltSpot(i))))
-@@ -288,6 +1877,7 @@
+@@ -288,6 +1997,7 @@
  					break;
              }
           }
@@ -1634,7 +1754,7 @@
  			if (!IsValidPos(i))
  			{
  				if (bOverride)
-@@ -331,6 +1921,64 @@
+@@ -331,6 +2041,64 @@
  }
  
  // ----------------------------------------------------------------------
@@ -1699,7 +1819,7 @@
  // GetObjectFromBelt()
  // ----------------------------------------------------------------------
  
-@@ -407,6 +2055,7 @@
+@@ -407,6 +2175,7 @@
  
  defaultproperties
  {

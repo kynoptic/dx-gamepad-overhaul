@@ -184,7 +184,7 @@
  		{
  			ClientMessage(Sprintf(InventoryFull, Inventory(FrobTarget).itemName, Inventory(FrobTarget).invSlotsX, Inventory(FrobTarget).invSlotsY));
  			bCanPickup = False;
-@@ -5598,6 +5698,770 @@
+@@ -5598,6 +5698,782 @@
  }
  
  // ----------------------------------------------------------------------
@@ -463,13 +463,25 @@
 +	}
 +
 +	if (target.IsA('NanoKey') || target.IsA('Inventory'))
++	{
++		// HUDObjectBelt.IsSwapHold: a hold swaps it for the weapon in hand
++		if ((root != None) && (root.hud != None) && (root.hud.belt != None) &&
++		    root.hud.belt.IsSwapHold(Self, target))
++			return "Take, hold to swap";
 +		return "Take";
++	}
 +	if (target.IsA('DeusExCarcass'))
 +	{
 +		// DeusExCarcass.Frob: a body with nothing left on it is lifted,
 +		// with empty hands only, and never an animal's
 +		if (DeusExCarcass(target).Inventory != None)
++		{
++			// HUDObjectBelt.IsCarryHold: a hold drops its items and lifts it
++			if ((root != None) && (root.hud != None) && (root.hud.belt != None) &&
++			    root.hud.belt.IsCarryHold(Self, target))
++				return "Search, hold to carry";
 +			return "Search";
++		}
 +		if (DeusExCarcass(target).bAnimalCarcass)
 +			return "";
 +		if (inHand != None)
@@ -955,7 +967,7 @@
  // FindInventorySlot()
  //
  // Searches through the inventory slot grid and attempts to find a 
-@@ -5989,7 +6853,9 @@
+@@ -5989,7 +6865,9 @@
  
  // check to see if the player can lift a certain decoration taking
  // into account his muscle augs
@@ -966,7 +978,7 @@
  {
  	local float augValue, augMult;
  	local float maxLift;
-@@ -6010,7 +6876,7 @@
+@@ -6010,7 +6888,7 @@
  	{
  		if (deco.Mass <= maxLift)
  			return True;
@@ -975,7 +987,7 @@
  			ClientMessage(TooHeavyToLift);
  
  		return False;
-@@ -6019,6 +6885,8 @@
+@@ -6019,6 +6897,8 @@
  	(deco.IsA('DeusExDecoration') && (DeusExDecoration(deco).GetStackMass(deco) > maxLift)) || 
  	(!deco.IsA('DeusExDecoration') && ((deco.StandingCount > 0) || (deco.Mass > maxLift))))
  	{
@@ -984,7 +996,7 @@
  		if (deco.IsInState('Burning'))
  			ClientMessage(Human(Self).TooHotToLift);
  		else if (deco.bPushable)
-@@ -6062,6 +6930,23 @@
+@@ -6062,6 +6942,23 @@
  }
  	
  // ----------------------------------------------------------------------
@@ -1008,7 +1020,7 @@
  // PutCarriedDecorationInHand()
  // ----------------------------------------------------------------------
  
-@@ -6084,10 +6969,22 @@
+@@ -6084,10 +6981,22 @@
  			CarriedDecoration.SetCollision(False, False, False);
  			CarriedDecoration.bCollideWorld = False;
  
@@ -1035,7 +1047,7 @@
  
  			FrobTarget = None;
  		}
-@@ -7330,6 +8227,12 @@
+@@ -7330,6 +8239,12 @@
  		root = DeusExRootWindow(rootWindow);
  		if (root != None)
  			root.ActivateObjectInBelt(objectNum);
@@ -1048,7 +1060,7 @@
  	}
  }
  
-@@ -7364,7 +8267,8 @@
+@@ -7364,7 +8279,8 @@
  				if (++slot >= 10)
  					slot = 0;
  			}
@@ -1058,7 +1070,7 @@
  
  			clientInHandPending = root.hud.belt.GetObjectFromBelt(slot);
  		}
-@@ -7402,7 +8306,8 @@
+@@ -7402,7 +8318,8 @@
  				if (--slot <= -1)
  					slot = 9;
  			}
@@ -1068,7 +1080,7 @@
  
  			clientInHandPending = root.hud.belt.GetObjectFromBelt(slot);
  		}
-@@ -7888,6 +8793,24 @@
+@@ -7888,6 +8805,24 @@
  {
  	if (!InConversation())
  		Super.PlayerInput(DeltaTime);
@@ -1093,7 +1105,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -10606,6 +11529,12 @@
+@@ -10606,6 +11541,12 @@
  
     PlayHit(Damage,HitLocation,damageType,Momentum);
  
@@ -1106,7 +1118,7 @@
  	// if we actually took the full damage, flash the screen and play the sound
     // DEUS_EX AMSD DXReduceDamage is slow.  Pass in the result from earlier.
  	if (!DamageReduced) 
-@@ -10639,6 +11568,21 @@
+@@ -10639,6 +11580,21 @@
  			ShakeView(0.15 + 0.002 * Damage, Damage * 30, 0.3 * Damage); 
  		}
  	}
@@ -1128,7 +1140,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -11281,6 +12225,24 @@
+@@ -11281,6 +12237,24 @@
  	SkillPointsTotal = 115900;
  	SkillPointsAvail = 115900;
  }
@@ -1153,7 +1165,7 @@
  
  // ----------------------------------------------------------------------
  // AllAugs()
-@@ -13322,6 +14284,335 @@
+@@ -13322,6 +14296,335 @@
  	DeusExRootWindow(rootWindow).PopWindow();
  	ShowInventoryWindow();
  }

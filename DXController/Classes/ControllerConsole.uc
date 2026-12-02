@@ -520,10 +520,17 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
             {
                 // the role picker reloads on a tap and picks the ammo on a
                 // hold, on the release
-                if (p.HasInteractTarget() || (GetBelt(p) == None) || (root.rolePicker == None))
+                // and on a body or a weapon with a hold
+                // (HUDObjectBelt.IsInteractHold) interacts on a tap and
+                // carries or swaps on a hold
+                if ((GetBelt(p) == None) || (root.rolePicker == None))
                     p.InteractOrReload();
-                else
+                else if (!p.HasInteractTarget())
                     root.rolePicker.Press(Key, GetBelt(p).AmmoSlot(), p);
+                else if (GetBelt(p).IsInteractHold(p, p.FrobTarget))
+                    root.rolePicker.Press(Key, root.rolePicker.InteractSlot(), p);
+                else
+                    p.InteractOrReload();
             }
             else if (Key == IK_Joy10)
             {

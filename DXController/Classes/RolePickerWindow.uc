@@ -20,6 +20,9 @@
 //                                                      make it L3's toggle
 //   Create          last persona screen                persona screens: open
 //   Touchpad        quick save; held, quick load       none
+//   Square, on a    interact; held, carry the body     none
+//   body or weapon  or swap the weapon
+//   (InteractSlot)
 //
 // The slot numbers past the belt's 0-9 name each list; HUDObjectBelt owns
 // the ones it builds, ScreenSlot and SaveSlot are this class's.
@@ -61,6 +64,13 @@ static function int ScreenSlot()
 static function int SaveSlot()
 {
     return 15;
+}
+
+// Square on a target with a hold (HUDObjectBelt.IsInteractHold): a tap
+// interacts, a hold carries the body or swaps the weapon.
+static function int InteractSlot()
+{
+    return 16;
 }
 
 event InitWindow()
@@ -149,6 +159,13 @@ function Release(DeusExPlayer p)
             p.QuickLoad();
         else
             p.QuickSave();
+    }
+    else if (slot == InteractSlot())
+    {
+        if (bLong)
+            belt.InteractHold(p);
+        else
+            p.InteractOrReload();
     }
     else if (slot == ScreenSlot())
         p.TogglePlayerMenuWindow();
@@ -263,7 +280,7 @@ function BuildEntries(DeusExPlayer p, HUDObjectBelt belt, int slot)
         AddScreen(Class'DeusEx.PersonaScreenLogs',          "Logs");
         return;
     }
-    if (slot == SaveSlot())
+    if ((slot == SaveSlot()) || (slot == InteractSlot()))
         return;
 
     // L3: the augmentations you can switch in hotkey order, as the
