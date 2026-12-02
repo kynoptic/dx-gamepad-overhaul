@@ -12,14 +12,14 @@ The layout is fixed in code. The launcher rewrites its pad bindings in `User.ini
 | --- | --- | --- |
 | Cross | Jump | Confirm |
 | Circle | Crouch while held | Close without a change |
-| Square | Interact with what you look at, or put down a carried body or crate; otherwise reload | Step the highlighted gun's ammo type |
+| Square | Interact with what you look at, or put down a carried body or crate. With nothing to interact with: tap to reload (on release); hold past 0.3 s to step the held gun's ammo type | Step the highlighted gun's ammo type |
 | Triangle | Tap: quick heal, one medkit on the most damaged part. Hold past 0.25 s: lean, toward the side the left stick points; you stand still while leaning | Pin or unpin |
 | R2 / L2 | Fire / scope or laser | Confirm / scope or laser |
 | L1 | Augmentation wheel while held; Circle closes it without a change | Flip weapons and tools |
 | R1 | Press: open the weapon wheel. Tap under 0.3 s with nothing highlighted: previous weapon (on release) | Release: equip the highlighted entry, or close without a change when nothing is highlighted |
 | L3 | Flashlight (Light augmentation) on or off | Nothing |
-| R3 | Nothing | Pin or unpin |
-| D-pad | Belt slots 1-4 ([roles below](#belt-roles)); pressed again, the role's next weapon | Step the highlighted gun's ammo type: right or down forward, up or left back; never a belt slot |
+| R3 | Throw a grenade, then go back to the weapon in hand ([grenade quick-throw](#grenade-quick-throw)) | Pin or unpin |
+| D-pad | Belt slots 1-4 ([roles below](#belt-roles)); pressed again, the role's next weapon; double-tapped within 0.25 s, holster | Step the highlighted gun's ammo type: right or down forward, up or left back; never a belt slot |
 | Create / Options | Inventory and persona screens / main menu | Same |
 | Touchpad press | Quick save | Nothing |
 
@@ -44,6 +44,12 @@ In single-player the game decides what is on the belt, and the weapon wheel (hol
 Slots 1–4 are the D-pad's, pressed without looking, so each holds a role and stays put. Each holds the role's weapon you held last, else the best usable one, or stays empty; a gun with no usable ammo never takes a role.
 
 Pressing a slot's direction while you hold one of its role's weapons draws the role's next one, in the order of the table below, and back round to the first. The cycle skips what the belt hides (an empty gun, a superseded crowbar or baton) and the crossbow without tranquilizer darts. A role with one weapon does nothing more. The slot then keeps the weapon you cycled to. Only the D-pad cycles; the number keys draw the slot.
+
+When a D-pad press draws a weapon from a role with more than one, a label above the belt names the role, the weapon and its place, such as `Melee: Sword (2 of 3)`, for 1.5 s. It follows the HUD prompts setting ([Button prompts](#button-prompts)).
+
+Two quick presses of the same direction, within 0.25 s, holster what's in your hand. Cycling two weapons ahead therefore needs a short pause between presses.
+
+While you play on the pad, the HUD belt shows only slots 1–4. Slots 5–9 and the nanokey ring stay on the weapon wheel and in the inventory screen, and the full row returns as soon as you press a key, click or move the mouse.
 
 | Slot | D-pad | Role | Holds |
 | --- | --- | --- | --- |
@@ -71,6 +77,10 @@ Slots 5–9 hold the other weapons in this order:
 - **Superseded weapons stay off.** The crowbar while you carry a Dragon's Tooth, and the baton while you carry a riot prod with charge. A weapon with any mod applied is never superseded. Both pistols stay, since the 10mm pistol hits harder than the stealth pistol.
 - **Pins override hiding.** A pinned item always shows, even when it is empty, superseded or food while you're healthy.
 - **More than five other weapons:** pinned ones keep their place, then the order above decides which make slots 5–9.
+
+### Grenade quick-throw
+
+R3 draws a grenade, throws it as soon as it's up, and puts the weapon you held back in your hand. It throws the grenade you held last while you still carry it, else the first you carry of LAM, gas, EMP and scramble grenade; throwing knives are left out. Drawing something else before the throw cancels it, and with no grenade R3 says so in the message log.
 
 ## Weapon wheel
 

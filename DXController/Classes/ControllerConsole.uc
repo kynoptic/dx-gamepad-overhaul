@@ -21,6 +21,12 @@ class ControllerConsole extends RFConsole;
 var transient bool bTriangleSwapped;
 var transient bool bR1Swapped;
 
+// Controller merge: the last D-pad direction pressed in play and when, for
+// the double-tap that holsters (DPadPress).
+var transient byte lastDPadKey;
+var transient float lastDPadTime;
+const DPadDoubleTapSeconds = 0.25;
+
 // True if Key is one of the gamepad slots fed by the launcher's gamepad backend:
 // buttons IK_Joy1..16 (0xC8-0xD7), D-pad (0xF0-0xF3), and the stick /
 // trigger axes JoyX/Y/Z/R (0xE0-0xE3) + JoyU/V (0xE8-0xE9). KeyEvent is
@@ -114,22 +120,106 @@ function EInputKey SwapPlayButton(EInputKey Key, EInputAction Action, DeusExPlay
     return IK_Joy4;
 }
 
-// Controller merge: a D-pad press whose binding is "ActivateBelt <slot>",
-// when the item in hand or being drawn (inHandPending) is one of that
-// role slot's weapons, draws the role's next weapon instead
-// (HUDObjectBelt.NextInRole). Returns true when it did, so the binding
-// doesn't draw the slot. Only the D-pad cycles: the number keys keep the
-// stock behaviour, and the weapon wheel's confirm calls ActivateBelt on
-// the gun in hand to change its ammo type.
-function bool CycleBeltRole(EInputKey Key, DeusExPlayer p)
+// Controller merge: the HUD belt in single-player, or None. The belt runs
+// the Square hold, the grenade throw and the pad row from its Tick, which
+// only runs in single-player.
+function HUDObjectBelt GetBelt(DeusExPlayer p)
 {
-    local string keyName, binding;
     local DeusExRootWindow root;
+
+    if (p.Level.NetMode != NM_Standalone)
+        return None;
+    root = DeusExRootWindow(p.rootWindow);
+    if ((root == None) || (root.hud == None))
+        return None;
+    return root.hud.belt;
+}
+
+// Controller merge: keeps PadPrompts.bPadInUse, which the HUD belt reads
+// to show only the D-pad's slots (HUDObjectBelt.UpdatePadRow). A pad
+// button or a stick pushed past a quarter of its travel sets it; a key,
+// a mouse button or mouse movement clears it.
+function NoteInputDevice(EInputKey Key, EInputAction Action, float Delta)
+{
+    if (Action == IST_Press)
+        class'PadPrompts'.default.bPadInUse = IsGamepadKey(Key);
+    else if (Action == IST_Axis)
+    {
+        if (Key == IK_MouseX || Key == IK_MouseY)
+        {
+            if (Abs(Delta) > 0.5)
+                class'PadPrompts'.default.bPadInUse = false;
+        }
+        else if (Key == IK_JoyX || Key == IK_JoyY || Key == IK_JoyU || Key == IK_JoyV)
+        {
+            if (Abs(Delta) > 250.0)
+                class'PadPrompts'.default.bPadInUse = true;
+        }
+    }
+}
+
+// Controller merge: a D-pad press in play with no wheel open.
+//  - A second press of the same direction within DPadDoubleTapSeconds
+//    holsters whatever is in hand.
+//  - On a role slot ("ActivateBelt <slot>", slots 1-4), when the item in
+//    hand or being drawn (inHandPending) is one of the role's weapons,
+//    draws the role's next one (HUDObjectBelt.NextInRole).
+//  - Otherwise the binding draws the slot as before.
+// The role's label shows either way when it has more than one weapon.
+// Returns true when the press was used here, so the binding doesn't run.
+// Only the D-pad does this: the number keys keep the stock behaviour, and
+// the weapon wheel's confirm calls ActivateBelt on the gun in hand to
+// change its ammo type.
+function bool DPadPress(EInputKey Key, DeusExPlayer p, ControllerRootWindow root)
+{
+    local HUDObjectBelt belt;
     local Inventory item;
+    local float now;
     local int slot;
 
-    if ((p.Level.NetMode != NM_Standalone) || p.RestrictInput() || (p.CarriedDecoration != None))
+    if (p.RestrictInput() || (p.CarriedDecoration != None))
         return false;
+
+    now = p.Level.TimeSeconds;
+    // Level.TimeSeconds restarts at each map load, so an earlier time
+    // never counts as the first tap
+    if ((Key == lastDPadKey) && (now >= lastDPadTime)
+        && ((now - lastDPadTime) < DPadDoubleTapSeconds * FMax(p.Level.TimeDilation, 0.01)))
+    {
+        lastDPadKey = 0;
+        p.PutInHand(None);
+        if (root.roleLabel != None)
+            root.roleLabel.ShowLabel(p, "");
+        return true;
+    }
+    lastDPadKey = Key;
+    lastDPadTime = now;
+
+    belt = GetBelt(p);
+    slot = BeltSlotFor(Key, p);
+    if ((belt == None) || (slot < 0))
+        return false;
+
+    item = belt.NextInRole(p, slot, p.inHandPending);
+    if (item == None)
+    {
+        ShowRoleLabel(p, root, belt, slot, belt.GetObjectFromBelt(slot));
+        return false;
+    }
+
+    p.PutInHand(item);
+    // the slot's own draw loads tranquilizer darts into the crossbow
+    if (item.IsA('WeaponMiniCrossbow'))
+        p.LoadTranqForRole(belt);
+    ShowRoleLabel(p, root, belt, slot, item);
+    return true;
+}
+
+// The belt slot a D-pad direction is bound to ("ActivateBelt <slot>"), or
+// -1 when it's bound to something else.
+function int BeltSlotFor(EInputKey Key, DeusExPlayer p)
+{
+    local string keyName, binding;
 
     if (Key == IK_UnknownF0)      keyName = "JoyPovUp";
     else if (Key == IK_UnknownF1) keyName = "JoyPovDown";
@@ -138,21 +228,27 @@ function bool CycleBeltRole(EInputKey Key, DeusExPlayer p)
 
     binding = p.ConsoleCommand("KEYBINDING " $ keyName);
     if (!(Left(binding, 13) ~= "ActivateBelt "))
-        return false;
+        return -1;
+    return Int(Mid(binding, 13));
+}
 
-    root = DeusExRootWindow(p.rootWindow);
-    if ((root == None) || (root.hud == None) || (root.hud.belt == None))
-        return false;
-    slot = Int(Mid(binding, 13));
-    item = root.hud.belt.NextInRole(p, slot, p.inHandPending);
-    if (item == None)
-        return false;
+// Shows "Melee: Sword (2 of 3)" above the belt for the weapon a role slot
+// draws, while HUD prompts are on, when the role has more than one weapon.
+function ShowRoleLabel(DeusExPlayer p, ControllerRootWindow root, HUDObjectBelt belt,
+                       int slot, Inventory item)
+{
+    local int place, count;
 
-    p.PutInHand(item);
-    // the slot's own draw loads tranquilizer darts into the crossbow
-    if (item.IsA('WeaponMiniCrossbow'))
-        p.LoadTranqForRole(root.hud.belt);
-    return true;
+    if ((item == None) || (root.roleLabel == None))
+        return;
+    class'PadPrompts'.static.Refresh(p);
+    if (!class'PadPrompts'.static.Active(root))
+        return;
+    place = belt.RolePlace(p, slot, item, count);
+    if ((count < 2) || (place < 1))
+        return;
+    root.roleLabel.ShowLabel(p, belt.RoleLabel(slot) $ ": " $ item.ItemName
+                             $ " (" $ place $ " of " $ count $ ")");
 }
 
 event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
@@ -179,6 +275,7 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
         if (ControllerRootWindow(p.rootWindow) != None)
             ControllerRootWindow(p.rootWindow).NoticeGamepadActivity();
     }
+    NoteInputDevice(Key, Action, Delta);
 
     if (Action == IST_Axis)
     {
@@ -328,13 +425,16 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
         // into User.ini on every start.
         //   Cross     jump (the launcher binding), or confirm a latched wheel
         //   Circle    crouch while held, or cancel a wheel
-        //   Square    interact with what you look at, else reload; in the
-        //             weapon wheel, step the highlighted gun's ammo
+        //   Square    interact with what you look at; with nothing to
+        //             interact with, a tap reloads and a hold steps the
+        //             held gun's ammo (HUDObjectBelt.BeginAmmoHold); in
+        //             the weapon wheel, step the highlighted gun's ammo
         //   Triangle  press: open the weapon wheel; release equips the
         //             highlighted entry, and a tap with nothing highlighted
         //             draws the previous weapon
         //   L3        flashlight (Light augmentation)
-        //   R3        nothing in play; in the wheel, pin or unpin
+        //   R3        throw a grenade and go back to the weapon in hand
+        //             (HUDObjectBelt.QuickThrow); in the wheel, pin or unpin
         // In play and on the wheel, Joy4 is the physical R1 and Joy6 the
         // physical Triangle (SwapPlayButton); "Triangle" below means Joy4.
         // While a screen owns the foreground (keypad, terminal,
@@ -344,6 +444,9 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
         root = ControllerRootWindow(p.rootWindow);
         if (Key == IK_Joy2 && Action == IST_Release)
             p.OnGamepadCrouchRelease();
+        // A Square release always ends the hold; it reloads only in play
+        if (Key == IK_Joy3 && Action == IST_Release && GetBelt(p) != None)
+            GetBelt(p).EndAmmoHold(p, (root != None) && !root.IsAnyUIForeground());
         if (root == None || root.radial == None || root.IsAnyUIForeground())
         {
             if (root != None && root.radial != None && Key == IK_Joy4)
@@ -394,7 +497,17 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
             if (Key == IK_Joy2)
                 p.OnGamepadCrouchPress();
             else if (Key == IK_Joy3)
-                p.InteractOrReload();
+            {
+                if (p.HasInteractTarget() || (GetBelt(p) == None))
+                    p.InteractOrReload();
+                else
+                    GetBelt(p).BeginAmmoHold(p);
+            }
+            else if (Key == IK_Joy10)
+            {
+                if ((GetBelt(p) != None) && !GetBelt(p).QuickThrow(p))
+                    p.ClientMessage("No grenades to throw");
+            }
             else if (Key == IK_Joy4)
             {
                 if (!p.RestrictInput() && !root.radial.bOpen)
@@ -515,9 +628,10 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
                 root.radial.CycleHighlightedAmmo(Key == IK_UnknownF0 || Key == IK_UnknownF2);
             return true;
         }
-        // In play, pressing a role slot again cycles through the role
+        // In play: a double-tap holsters, and pressing a role slot again
+        // cycles through the role
         if (Action == IST_Press && root != None && !root.IsAnyUIForeground()
-            && (root.radial == None || !root.radial.bOpen) && CycleBeltRole(Key, p))
+            && (root.radial == None || !root.radial.bOpen) && DPadPress(Key, p, root))
             return true;
     }
 

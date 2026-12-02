@@ -25,6 +25,7 @@ var transient bool    bHUDPrompts;        // the player allows HUD and training 
 var transient float   lastRefresh;
 var transient Texture beltGlyphs[10];     // D-pad glyph bound to each belt slot
 var transient Texture interactGlyph;      // the interact button (Square or X)
+var transient bool    bPadInUse;          // the last input in play was the pad (ControllerConsole)
 
 // Gamepad keys as the key-binding screen names them, with the button each
 // one is on under DXController's default launcher map (SDL south = Joy1).

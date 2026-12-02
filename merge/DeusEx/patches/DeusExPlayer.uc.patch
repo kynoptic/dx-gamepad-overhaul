@@ -184,7 +184,7 @@
  		{
  			ClientMessage(Sprintf(InventoryFull, Inventory(FrobTarget).itemName, Inventory(FrobTarget).invSlotsX, Inventory(FrobTarget).invSlotsY));
  			bCanPickup = False;
-@@ -5598,6 +5698,694 @@
+@@ -5598,6 +5698,702 @@
  }
  
  // ----------------------------------------------------------------------
@@ -386,11 +386,19 @@
 +
 +function InteractOrReload()
 +{
-+	if (((FrobTarget != None) && !FrobTarget.bDeleteMe) || (CarriedDecoration != None) ||
-+	    ((inHand != None) && inHand.IsA('POVCorpse')))
++	if (HasInteractTarget())
 +		ParseRightClick();
 +	else
 +		ReloadWeapon();
++}
++
++// Square interacts rather than reloads: the player looks at something
++// usable, or carries a body or crate. ControllerConsole reads it to start
++// the Square hold (HUDObjectBelt.BeginAmmoHold) only when it's False.
++function bool HasInteractTarget()
++{
++	return (((FrobTarget != None) && !FrobTarget.bDeleteMe) || (CarriedDecoration != None) ||
++	        ((inHand != None) && inHand.IsA('POVCorpse')));
 +}
 +
 +// ----------------------------------------------------------------------
@@ -879,7 +887,7 @@
  // FindInventorySlot()
  //
  // Searches through the inventory slot grid and attempts to find a 
-@@ -5989,7 +6777,9 @@
+@@ -5989,7 +6785,9 @@
  
  // check to see if the player can lift a certain decoration taking
  // into account his muscle augs
@@ -890,7 +898,7 @@
  {
  	local float augValue, augMult;
  	local float maxLift;
-@@ -6010,7 +6800,7 @@
+@@ -6010,7 +6808,7 @@
  	{
  		if (deco.Mass <= maxLift)
  			return True;
@@ -899,7 +907,7 @@
  			ClientMessage(TooHeavyToLift);
  
  		return False;
-@@ -6019,6 +6809,8 @@
+@@ -6019,6 +6817,8 @@
  	(deco.IsA('DeusExDecoration') && (DeusExDecoration(deco).GetStackMass(deco) > maxLift)) || 
  	(!deco.IsA('DeusExDecoration') && ((deco.StandingCount > 0) || (deco.Mass > maxLift))))
  	{
@@ -908,7 +916,7 @@
  		if (deco.IsInState('Burning'))
  			ClientMessage(Human(Self).TooHotToLift);
  		else if (deco.bPushable)
-@@ -6062,6 +6854,23 @@
+@@ -6062,6 +6862,23 @@
  }
  	
  // ----------------------------------------------------------------------
@@ -932,7 +940,7 @@
  // PutCarriedDecorationInHand()
  // ----------------------------------------------------------------------
  
-@@ -6084,10 +6893,22 @@
+@@ -6084,10 +6901,22 @@
  			CarriedDecoration.SetCollision(False, False, False);
  			CarriedDecoration.bCollideWorld = False;
  
@@ -959,7 +967,7 @@
  
  			FrobTarget = None;
  		}
-@@ -7330,6 +8151,12 @@
+@@ -7330,6 +8159,12 @@
  		root = DeusExRootWindow(rootWindow);
  		if (root != None)
  			root.ActivateObjectInBelt(objectNum);
@@ -972,7 +980,7 @@
  	}
  }
  
-@@ -7364,7 +8191,8 @@
+@@ -7364,7 +8199,8 @@
  				if (++slot >= 10)
  					slot = 0;
  			}
@@ -982,7 +990,7 @@
  
  			clientInHandPending = root.hud.belt.GetObjectFromBelt(slot);
  		}
-@@ -7402,7 +8230,8 @@
+@@ -7402,7 +8238,8 @@
  				if (--slot <= -1)
  					slot = 9;
  			}
@@ -992,7 +1000,7 @@
  
  			clientInHandPending = root.hud.belt.GetObjectFromBelt(slot);
  		}
-@@ -7888,6 +8717,24 @@
+@@ -7888,6 +8725,24 @@
  {
  	if (!InConversation())
  		Super.PlayerInput(DeltaTime);
@@ -1017,7 +1025,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -10606,6 +11453,12 @@
+@@ -10606,6 +11461,12 @@
  
     PlayHit(Damage,HitLocation,damageType,Momentum);
  
@@ -1030,7 +1038,7 @@
  	// if we actually took the full damage, flash the screen and play the sound
     // DEUS_EX AMSD DXReduceDamage is slow.  Pass in the result from earlier.
  	if (!DamageReduced) 
-@@ -10639,6 +11492,21 @@
+@@ -10639,6 +11500,21 @@
  			ShakeView(0.15 + 0.002 * Damage, Damage * 30, 0.3 * Damage); 
  		}
  	}
@@ -1052,7 +1060,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -11281,6 +12149,24 @@
+@@ -11281,6 +12157,24 @@
  	SkillPointsTotal = 115900;
  	SkillPointsAvail = 115900;
  }
@@ -1077,7 +1085,7 @@
  
  // ----------------------------------------------------------------------
  // AllAugs()
-@@ -13322,6 +14208,335 @@
+@@ -13322,6 +14216,335 @@
  	DeusExRootWindow(rootWindow).PopWindow();
  	ShowInventoryWindow();
  }

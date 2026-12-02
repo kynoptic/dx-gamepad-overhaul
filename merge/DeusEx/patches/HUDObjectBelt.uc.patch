@@ -1,6 +1,6 @@
 --- a/HUDObjectBelt.uc
 +++ b/HUDObjectBelt.uc
-@@ -8,6 +8,107 @@
+@@ -8,6 +8,129 @@
  
  var int	KeyRingSlot;
  var Bool bInteractive;
@@ -67,6 +67,28 @@
 +var Inventory lastMelee;
 +var Inventory lastNonLethal;
 +
++// Controller merge: the grenade quick-throw on R3 (QuickThrow). lastGrenade
++// is the grenade held most recently; throwGrenade is the one being thrown,
++// throwStage 0 while it comes up and 1 once it's thrown, and
++// throwReturnWeapon goes back in hand afterwards.
++var Inventory lastGrenade;
++var DeusExWeapon throwGrenade;
++var Inventory throwReturnWeapon;
++var int throwStage;
++var float throwTimeLeft;
++
++// Controller merge: Square held with nothing to interact with
++// (BeginAmmoHold): when it went down, and whether the hold has stepped
++// the ammo yet.
++var bool bAmmoHoldDown;
++var bool bAmmoHoldStepped;
++var float ammoHoldStart;
++const AmmoHoldSeconds = 0.3;
++
++// Controller merge: the HUD belt shows only the D-pad's slots 1-4
++// (UpdatePadRow).
++var bool bPadRow;
++
 +// A tool to apply to a target once it is in hand (the keypad screen's
 +// Bypass), and the weapon to return to the player's hand once a
 +// contextual pick or hack ends (ArmOrUseTool, KeypadBypass)
@@ -108,7 +130,7 @@
  
  // Defaults
  var Texture texBackgroundLeft;
-@@ -29,6 +130,885 @@
+@@ -29,6 +152,1133 @@
  	CreateNanoKeySlot();
  
  	PopulateBelt();
@@ -186,6 +208,9 @@
 +		return;
 +
 +	RunPendingActions(p, deltaSeconds);
++	RunQuickThrow(p, deltaSeconds);
++	RunAmmoHold(p, root);
++	UpdatePadRow();
 +	class'PadHaptics'.static.Tick(p, deltaSeconds);
 +
 +	curateTimer -= deltaSeconds;
@@ -208,6 +233,8 @@
 +		lastMelee = held;
 +	if (InRole(p, 3, held))
 +		lastNonLethal = held;
++	if (IsThrowGrenade(held))
++		lastGrenade = held;
 +
 +	if (default.bSwitchOnEmpty &&
 +	    (held != None) && (held == lastHeld) && bLastHeldHadAmmo && !bHasAmmo)
@@ -821,6 +848,249 @@
 +	return False;
 +}
 +
++// The role's name for the D-pad's cycle label, or "" for a slot with no role.
++static function string RoleLabel(int slot)
++{
++	switch (slot)
++	{
++		case 1: return "Melee";
++		case 2: return "Sidearm";
++		case 3: return "Non-lethal";
++		case 4: return "Long gun";
++	}
++	return "";
++}
++
++// Where item stands in role slot's cycle: returns its place, counting from
++// 1 in belt order, and sets count to the role's number of weapons.
++function int RolePlace(DeusExPlayer p, int slot, Inventory item, out int count)
++{
++	local Inventory inv;
++	local int place, rank;
++
++	count = 0;
++	rank = WeaponRank(item);
++	for (inv=p.Inventory; inv != None; inv=inv.Inventory)
++	{
++		if (!InRole(p, slot, inv))
++			continue;
++		count++;
++		if (WeaponRank(inv) <= rank)
++			place++;
++	}
++	return place;
++}
++
++// ----------------------------------------------------------------------
++// Square hold
++//
++// Controller merge: Square with nothing to interact with
++// (ControllerConsole). A tap reloads when it's let go; held past
++// AmmoHoldSeconds it steps the gun in hand to its next ammo type with
++// rounds, and the release then does nothing.
++// ----------------------------------------------------------------------
++
++function BeginAmmoHold(DeusExPlayer p)
++{
++	bAmmoHoldDown = True;
++	bAmmoHoldStepped = False;
++	ammoHoldStart = p.Level.TimeSeconds;
++}
++
++// bApply is False when a screen took the foreground mid-press.
++function EndAmmoHold(DeusExPlayer p, bool bApply)
++{
++	if (bAmmoHoldDown && !bAmmoHoldStepped && bApply)
++		p.ReloadWeapon();
++	bAmmoHoldDown = False;
++}
++
++// Level.TimeSeconds runs at the game's speed, so the hold is measured in
++// real time, as DeusExPlayer.GamepadLeaning does.
++function RunAmmoHold(DeusExPlayer p, DeusExRootWindow root)
++{
++	if (!bAmmoHoldDown || bAmmoHoldStepped)
++		return;
++	if (root.GetTopWindow() != None)
++	{
++		bAmmoHoldDown = False;
++		return;
++	}
++	if ((p.Level.TimeSeconds - ammoHoldStart) < AmmoHoldSeconds * FMax(p.Level.TimeDilation, 0.01))
++		return;
++	bAmmoHoldStepped = True;
++	StepHeldAmmo(p);
++}
++
++// Loads the gun in hand with its next ammo type that has rounds, any type
++// as the weapon wheel steps them; does nothing with one type or none.
++function StepHeldAmmo(DeusExPlayer p)
++{
++	local DeusExWeapon w;
++	local int cur, i, n, k, count;
++
++	w = DeusExWeapon(p.inHand);
++	if ((w == None) || p.bInHandTransition || p.RestrictInput())
++		return;
++
++	cur = -1;
++	count = ArrayCount(w.AmmoNames);
++	for (i=0; i<count; i++)
++		if ((w.AmmoNames[i] != None) && (w.AmmoNames[i] == w.AmmoName))
++			cur = i;
++	if (cur < 0)
++		return;
++
++	for (n=1; n<count; n++)
++	{
++		k = (cur + n) % count;
++		if ((w.AmmoNames[k] != None) && (w.AmmoAvailable(k) > 0))
++		{
++			w.LoadAmmo(k);
++			return;
++		}
++	}
++}
++
++// ----------------------------------------------------------------------
++// Grenade quick-throw
++//
++// Controller merge: R3 in play (ControllerConsole). Draws a grenade,
++// throws it once it's up, and puts the weapon in hand before it back.
++// ----------------------------------------------------------------------
++
++// LAM, gas, EMP or scramble grenade, carried and usable; throwing knives
++// aren't grenades.
++function bool IsThrowGrenade(Inventory item)
++{
++	local int rank;
++
++	rank = WeaponRank(item);
++	return ((rank >= 90) && (rank <= 93) && IsUsableWeapon(item));
++}
++
++// The grenade held most recently while it's still carried, else the first
++// in belt order (LAM, gas, EMP, scramble).
++function DeusExWeapon QuickGrenade(DeusExPlayer p)
++{
++	if ((lastGrenade != None) && (lastGrenade.Owner == p) && IsThrowGrenade(lastGrenade))
++		return DeusExWeapon(lastGrenade);
++	return DeusExWeapon(LowestRankIn(p, 90, 93));
++}
++
++// Starts a throw. Returns False, doing nothing, with no grenade; True when
++// a throw started or one is already under way.
++function bool QuickThrow(DeusExPlayer p)
++{
++	local DeusExWeapon g;
++
++	if (throwGrenade != None)
++		return True;
++	if (p.RestrictInput() || (p.CarriedDecoration != None) ||
++	    ((p.inHand != None) && p.inHand.IsA('POVCorpse')))
++		return True;
++	g = QuickGrenade(p);
++	if (g == None)
++		return False;
++
++	throwGrenade = g;
++	throwReturnWeapon = None;
++	if ((p.inHand != None) && (p.inHand != g))
++		throwReturnWeapon = p.inHand;
++	throwStage = 0;
++	throwTimeLeft = 3.0;
++	if ((p.inHand != g) || (p.inHandPending != g))
++		p.PutInHand(g);
++	return True;
++}
++
++// Fires the grenade once it's up, then puts the earlier weapon back when
++// the throw is over: the grenade went back to idle, or the last one left
++// the hand. Drawing something else, or a grenade that never comes up,
++// ends it without putting anything back.
++function RunQuickThrow(DeusExPlayer p, float deltaSeconds)
++{
++	if (throwGrenade == None)
++		return;
++	throwTimeLeft -= deltaSeconds;
++
++	if (throwStage == 0)
++	{
++		if ((p.inHand == throwGrenade) && !p.bInHandTransition && throwGrenade.IsInState('Idle'))
++		{
++			p.Fire(0);
++			throwStage = 1;
++			throwTimeLeft = 3.0;
++		}
++		else if ((throwTimeLeft <= 0) || throwGrenade.bDeleteMe ||
++		         ((p.inHandPending != throwGrenade) && (p.inHand != throwGrenade)))
++			EndQuickThrow(p, False);
++		return;
++	}
++
++	if ((p.inHandPending != None) && (p.inHandPending != throwGrenade))
++		EndQuickThrow(p, False);		// the player drew something else
++	else if (throwGrenade.bDeleteMe || (p.inHand != throwGrenade) ||
++	         throwGrenade.IsInState('Idle') || (throwTimeLeft <= 0))
++		EndQuickThrow(p, True);
++}
++
++function EndQuickThrow(DeusExPlayer p, bool bReturn)
++{
++	if (bReturn && (throwReturnWeapon != None) && (throwReturnWeapon.Owner == p))
++		p.PutInHand(throwReturnWeapon);
++	throwGrenade = None;
++	throwReturnWeapon = None;
++}
++
++// ----------------------------------------------------------------------
++// Pad row
++//
++// Controller merge: while the pad is in use (PadPrompts.bPadInUse, kept by
++// ControllerConsole), the HUD belt shows only the D-pad's slots 1-4. Slots
++// 5-9 and the nanokey ring stay on the weapon wheel and in the inventory
++// screen's belt. The hidden slots take no width, the row shrinks to four
++// slots, and DrawBackground and DrawBorder close the frame after them.
++// ----------------------------------------------------------------------
++
++function float SlotsWidth()
++{
++	if (bPadRow)
++		return 204;		// four 51-wide slots
++	return 504;
++}
++
++function UpdatePadRow()
++{
++	local int i;
++
++	if (class'PadPrompts'.default.bPadInUse == bPadRow)
++		return;
++	bPadRow = class'PadPrompts'.default.bPadInUse;
++
++	for (i=0; i<10; i++)
++	{
++		if ((i >= 1) && (i <= 4))
++			continue;
++		if (bPadRow)
++		{
++			objects[i].SetWidth(0);
++			objects[i].Hide();
++		}
++		else
++		{
++			if (i == 0)
++				objects[i].SetWidth(44);
++			else
++				objects[i].SetWidth(51);
++			objects[i].Show();
++		}
++	}
++	winSlots.GetParent().SetWidth(SlotsWidth());
++	SetWidth(SlotsWidth() + 37);
++	AskParentForReconfigure();
++}
++
 +static function string RoleName(int slot)
 +{
 +	switch (slot)
@@ -994,7 +1264,32 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -281,6 +1261,13 @@
+@@ -109,7 +1359,8 @@
+ 		gc.SetTileColor(colBackground);
+ 
+ 	gc.DrawTexture(  2, 6, 9, 54, 0, 0, texBackgroundLeft);
+-	gc.DrawTexture(514, 6, 8, 54, 0, 0, texBackgroundRight);
++	// Controller merge: the right cap follows the row's width (UpdatePadRow)
++	gc.DrawTexture(10 + SlotsWidth(), 6, 8, 54, 0, 0, texBackgroundRight);
+ }
+ 
+ // ----------------------------------------------------------------------
+@@ -133,6 +1384,14 @@
+ 		else
+ 			gc.SetTileColor(colBorder);
+ 
++		// Controller merge: the pad row crops the frame to its four slots
++		// and closes it with the right end piece
++		if (bPadRow)
++		{
++			gc.DrawTexture(0, 0, SlotsWidth() + 8, 69, 0, 0, texBorder[0]);
++			gc.DrawTexture(SlotsWidth() + 8, 0, 29, 69, 0, 0, texBorder[2]);
++			return;
++		}
+ 		gc.DrawTexture(  0, 0, 256, 69, 0, 0, texBorder[0]);
+ 		gc.DrawTexture(256, 0, 256, 69, 0, 0, texBorder[1]);
+ 		gc.DrawTexture(512, 0,  29, 69, 0, 0, texBorder[2]);
+@@ -281,6 +1540,13 @@
           FirstPos = 1;
           if ((Player.Level.NetMode != NM_Standalone) && (Player.bBeltIsMPInventory))
              FirstPos = 0;
@@ -1008,7 +1303,7 @@
  			for (i=FirstPos; IsValidPos(i); i++)
           {
  				if ((objects[i].GetItem() == None) && ( (Player.Level.NetMode == NM_Standalone) || (!Player.bBeltIsMPInventory) || (newItem.TestMPBeltSpot(i))))
-@@ -288,6 +1275,7 @@
+@@ -288,6 +1554,7 @@
  					break;
              }
           }
@@ -1016,7 +1311,7 @@
  			if (!IsValidPos(i))
  			{
  				if (bOverride)
-@@ -331,6 +1319,64 @@
+@@ -331,6 +1598,64 @@
  }
  
  // ----------------------------------------------------------------------
@@ -1081,7 +1376,7 @@
  // GetObjectFromBelt()
  // ----------------------------------------------------------------------
  
-@@ -407,6 +1453,7 @@
+@@ -407,6 +1732,7 @@
  
  defaultproperties
  {
