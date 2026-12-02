@@ -27,6 +27,8 @@
     // cap penalizes. The preset sets this too, but its false value does not
     // reach the effective config, so it is repeated here.
     "MD013": false,
+    // Each changelog release repeats Added, Fixed and the other sections.
+    "MD024": { "siblings_only": true },
     // Names this repo's headings and bold list leads use. The preset's own
     // lists are repeated here because a child config replaces the arrays.
     "sentence-case-heading": {
