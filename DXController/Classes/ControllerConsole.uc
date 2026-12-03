@@ -205,23 +205,44 @@ function int BeltSlotFor(EInputKey Key, DeusExPlayer p)
 // go within PadTapSeconds, in play, keeps the crouch on until the next
 // Circle press is let go; a longer press, or one with a screen in front,
 // stands up. A press that closed a strip or wheel changes nothing.
+// With the game's Toggle Crouch on (DeusExPlayer.bToggleCrouch), the game
+// already toggles on each tap, but only while the crouch input comes back
+// up between presses: holding it down here would take three taps to stand.
+// So the input always comes up, and a hold also clears the game's toggle
+// so the player stands on release.
 function CircleRelease(DeusExPlayer p, ControllerRootWindow root)
 {
     local float now;
+    local bool bTap;
 
     if (!bCirclePressCrouched)
         return;
     bCirclePressCrouched = false;
+
+    // Level.TimeSeconds restarts at each map load: an earlier time is no tap
+    now = p.Level.TimeSeconds;
+    bTap = (root != None) && !root.IsAnyUIForeground() && (now >= circleDownTime)
+        && ((now - circleDownTime) < PadTapSeconds * FMax(p.Level.TimeDilation, 0.01));
+
+    if (p.bToggleCrouch)
+    {
+        bCrouchLatched = false;
+        p.OnGamepadCrouchRelease();
+        if (!bTap)
+        {
+            p.bCrouchOn = False;
+            p.bWasCrouchOn = False;
+        }
+        return;
+    }
+
     if (bCrouchLatched)
     {
         bCrouchLatched = false;
         p.OnGamepadCrouchRelease();
         return;
     }
-    // Level.TimeSeconds restarts at each map load: an earlier time is no tap
-    now = p.Level.TimeSeconds;
-    if ((root != None) && !root.IsAnyUIForeground() && (now >= circleDownTime)
-        && ((now - circleDownTime) < PadTapSeconds * FMax(p.Level.TimeDilation, 0.01)))
+    if (bTap)
     {
         bCrouchLatched = true;
         return;
