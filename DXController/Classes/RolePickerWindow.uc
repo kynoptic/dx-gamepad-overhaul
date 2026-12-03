@@ -34,10 +34,18 @@ class RolePickerWindow extends HUDBaseWindow;
 
 const HoldSeconds      = 0.3;
 const DoubleTapSeconds = 0.25;
-const Cell             = 52.0;  // one icon's square in the strip
-const IconSize         = 44.0;
-const Pad              = 4.0;   // strip border inside its backdrop
+// The strip is drawn as a second HUD belt: HUDObjectBelt's frame and
+// HUDObjectSlot's cells, at their sizes.
 const BeltHeight       = 69.0;  // HUDObjectBelt's height, the strip sits above it
+const SlotX            = 10.0;  // the first cell's place in the belt frame
+const SlotY            = 6.0;
+const SlotW            = 51.0;  // one HUDObjectSlot
+const SlotH            = 54.0;
+const IconX            = 1.0;   // the icon's place in a cell
+const IconY            = 3.0;
+const IconW            = 42.0;
+const IconH            = 37.0;
+const FrameExtra       = 37.0;  // the frame's width past its cells
 const NameHeight       = 14.0;
 const MaxEntries       = 12;
 
@@ -53,6 +61,9 @@ var transient float lastTapTime;
 // The strip's entries: inventory items and augmentations.
 var transient Actor   entryActor[12];
 var transient int     numEntries;
+
+// HUDObjectSlot's selection border, copied on the first draw.
+var transient Texture highlightBorders[9];
 
 static function int SaveSlot()
 {
@@ -393,36 +404,29 @@ function Stick(float x, optional bool bLeft)
 }
 
 // The entry's icon and its art size, or None.
+// The entry's icon and the part of its texture to draw: an item's belt
+// icon cropped as HUDObjectSlot draws it, an augmentation's icon
+// stretched over the cell as the pad row's L3 cell does.
 function Texture EntryIcon(int i, out float srcW, out float srcH)
 {
     local Inventory inv;
     local Augmentation aug;
 
     aug = Augmentation(entryActor[i]);
-    if ((aug != None) && (aug.icon != None))
+    if (aug != None)
     {
         srcW = aug.IconWidth;
         srcH = aug.IconHeight;
-        if ((srcW > 0) && (srcH > 0))
+        if ((aug.icon != None) && (srcW > 0) && (srcH > 0))
             return aug.icon;
         return None;
     }
     inv = Inventory(entryActor[i]);
-    if (inv == None)
+    if ((inv == None) || (inv.Icon == None))
         return None;
-    if ((inv.largeIcon != None) && (inv.largeIconWidth > 0) && (inv.largeIconHeight > 0))
-    {
-        srcW = inv.largeIconWidth;
-        srcH = inv.largeIconHeight;
-        return inv.largeIcon;
-    }
-    if (inv.Icon != None)
-    {
-        srcW = 40;  // stock item Icon art inside its padded texture
-        srcH = 35;
-        return inv.Icon;
-    }
-    return None;
+    srcW = IconW;
+    srcH = IconH;
+    return inv.Icon;
 }
 
 // The entry's name, with the rounds left for an ammo type.
@@ -437,10 +441,134 @@ function string EntryName(int i)
     return "";
 }
 
-event DrawWindow(GC gc)
+// The label under the icon: the belt's BeltDescription, or an
+// augmentation's F-key.
+function string EntryLabel(int i)
+{
+    local Augmentation aug;
+
+    aug = Augmentation(entryActor[i]);
+    if (aug != None)
+    {
+        if (aug.HotKeyNum > 0)
+            return "F" $ aug.HotKeyNum;
+        return "";
+    }
+    if (Inventory(entryActor[i]) != None)
+        return Inventory(entryActor[i]).BeltDescription;
+    return "";
+}
+
+// The text over the icon's foot, as HUDObjectSlot.UpdateItemText words it:
+// a gun's loaded ammo, a grenade's count, a pickup's copies; an ammo
+// type's rounds.
+function string EntryCount(int i)
+{
+    local DeusExWeapon w;
+    local DeusExPickup pickup;
+    local string text;
+
+    w = DeusExWeapon(entryActor[i]);
+    if (w != None)
+    {
+        if ((w.AmmoName != class'AmmoNone') && !w.bHandToHand && (w.ReloadCount != 0) && (w.AmmoType != None))
+            text = w.AmmoType.beltDescription;
+        if ((w.IsA('WeaponNanoVirusGrenade') || w.IsA('WeaponGasGrenade') ||
+             w.IsA('WeaponEMPGrenade') || w.IsA('WeaponLAM')) &&
+            (w.AmmoType != None) && (w.AmmoType.AmmoAmount > 1))
+            text = class'HUDObjectSlot'.default.CountLabel @ w.AmmoType.AmmoAmount;
+        return text;
+    }
+    if (Ammo(entryActor[i]) != None)
+        return string(Ammo(entryActor[i]).AmmoAmount);
+    pickup = DeusExPickup(entryActor[i]);
+    if ((pickup != None) && !pickup.IsA('NanoKeyRing') && (pickup.NumCopies > 1))
+        return pickup.CountLabel @ pickup.NumCopies;
+    return "";
+}
+
+// HUDObjectBelt's frame around inner pixels of cells: its background end
+// caps, then its three border pieces, the middle one repeated past 512.
+function DrawFrame(GC gc, float x0, float y0, float inner)
+{
+    local float total, x;
+
+    gc.SetStyle(backgroundDrawStyle);
+    gc.SetTileColor(colBackground);
+    gc.DrawTexture(x0 + 2, y0 + SlotY, 9, SlotH, 0, 0, Texture'DeusExUI.UserInterface.HUDObjectBeltBackground_Left');
+    gc.DrawTexture(x0 + SlotX + inner, y0 + SlotY, 8, SlotH, 0, 0, Texture'DeusExUI.UserInterface.HUDObjectBeltBackground_Right');
+
+    if (!bDrawBorder)
+        return;
+    gc.SetStyle(borderDrawStyle);
+    gc.SetTileColor(colBorder);
+    total = inner + 8;
+    gc.DrawTexture(x0, y0, FMin(total, 256), BeltHeight, 0, 0, Texture'DeusExUI.UserInterface.HUDObjectBeltBorder_1');
+    for (x = 256; x < total; x += 256)
+        gc.DrawTexture(x0 + x, y0, FMin(total - x, 256), BeltHeight, 0, 0, Texture'DeusExUI.UserInterface.HUDObjectBeltBorder_2');
+    gc.DrawTexture(x0 + total, y0, 29, BeltHeight, 0, 0, Texture'DeusExUI.UserInterface.HUDObjectBeltBorder_3');
+}
+
+// One entry as a HUDObjectSlot: the cell background, the belt's darker
+// fill under the item in hand, the icon, its label and count, and the
+// slot's selection border on the highlighted entry.
+function DrawEntry(GC gc, int i, float cx, float cy)
 {
     local Texture tex;
-    local float x0, y0, w, h, cw, cx, srcW, srcH, scale, dw, dh;
+    local float srcW, srcH;
+    local Color c;
+    local string text;
+    local int j;
+    local DeusExPlayer p;
+
+    gc.SetStyle(backgroundDrawStyle);
+    gc.SetTileColor(colBackground);
+    gc.DrawTexture(cx, cy, SlotW, SlotH, 0, 0, Texture'DeusExUI.UserInterface.HUDObjectBeltBackground_Cell');
+
+    p = GetPlayer();
+    if ((p != None) && (entryActor[i] != None) && (entryActor[i] == p.inHand))
+    {
+        c.R = colBackground.R / 2;
+        c.G = colBackground.G / 2;
+        c.B = colBackground.B / 2;
+        gc.SetStyle(DSTY_Translucent);
+        gc.SetTileColor(c);
+        gc.DrawPattern(cx + IconX, cy + IconY, IconW, IconH, 0, 0, Texture'Solid');
+    }
+
+    tex = EntryIcon(i, srcW, srcH);
+    if (tex != None)
+    {
+        gc.SetStyle(DSTY_Masked);
+        gc.SetTileColorRGB(255, 255, 255);
+        gc.DrawStretchedTexture(cx + IconX, cy + IconY, IconW, IconH, 0, 0, srcW, srcH, tex);
+    }
+
+    gc.SetFont(Font'DeusExUI.FontTiny');
+    gc.SetAlignments(HALIGN_Center, VALIGN_Center);
+    gc.EnableWordWrap(false);
+    gc.SetTextColor(colText);
+    gc.DrawText(cx + 1, cy + 42, 42, 7, EntryLabel(i));
+    text = EntryCount(i);
+    if (text != "")
+        gc.DrawText(cx + IconX, cy + IconY + IconH - 8, IconW, 8, text);
+
+    if (i == highlight)
+    {
+        if (highlightBorders[0] == None)
+            for (j = 0; j < 9; j++)
+                highlightBorders[j] = class'HUDObjectSlot'.default.texBorders[j];
+        gc.SetStyle(DSTY_Masked);
+        gc.SetTileColor(class'HUDObjectSlot'.default.colSelectionBorder);
+        gc.DrawBorders(cx + IconX - 1, cy + IconY - 1,
+                       class'HUDObjectSlot'.default.borderWidth, class'HUDObjectSlot'.default.borderHeight,
+                       0, 0, 0, 0, highlightBorders);
+    }
+}
+
+event DrawWindow(GC gc)
+{
+    local float x0, y0, inner;
     local int i;
     local Color c;
 
@@ -449,41 +577,14 @@ event DrawWindow(GC gc)
     if (!bOpen || (numEntries < 2))
         return;
 
-    cw = Cell;
-    w = numEntries * cw + Pad * 2;
-    h = Cell + Pad * 2;
-    x0 = width - w - Pad;
-    y0 = height - BeltHeight - h - Pad;
-
-    // backdrop in the HUD theme
-    gc.SetStyle(backgroundDrawStyle);
-    gc.SetTileColor(colBackground);
-    gc.DrawPattern(x0, y0, w, h, 0, 0, Texture'Solid');
+    // a second belt, right-aligned on top of HUDObjectBelt's
+    inner = numEntries * SlotW;
+    x0 = width - inner - FrameExtra;
+    y0 = height - BeltHeight * 2;
+    DrawFrame(gc, x0, y0, inner);
 
     for (i = 0; i < numEntries; i++)
-    {
-        cx = x0 + Pad + i * cw;
-        tex = EntryIcon(i, srcW, srcH);
-        if (tex != None)
-        {
-            scale = IconSize / FMax(srcW, srcH);
-            dw = srcW * scale;
-            dh = srcH * scale;
-            gc.SetStyle(DSTY_Masked);
-            gc.SetTileColor(MakeColor(255, 255, 255, 255));
-            gc.DrawStretchedTexture(cx + (cw - dw) * 0.5, y0 + Pad + (Cell - dh) * 0.5,
-                                    dw, dh, 0, 0, srcW, srcH, tex);
-        }
-
-        if (i == highlight)
-        {
-            c = colBorder;
-            c.A = 255;
-            gc.SetStyle(DSTY_Normal);
-            gc.SetTileColor(c);
-            gc.DrawBox(cx, y0 + Pad, cw, Cell, 0, 0, 2, Texture'Solid');
-        }
-    }
+        DrawEntry(gc, i, x0 + SlotX + i * SlotW, y0 + SlotY);
 
     // the highlighted entry's name above the strip
     if ((highlight >= 0) && (highlight < numEntries))
@@ -494,16 +595,6 @@ event DrawWindow(GC gc)
         gc.SetStyle(DSTY_Normal);
         gc.SetTextColor(c);
         gc.SetAlignments(HALIGN_Right, VALIGN_Top);
-        gc.DrawText(x0 - 200, y0 - NameHeight - 2, w + 200, NameHeight, EntryName(highlight));
+        gc.DrawText(x0 - 200, y0 - NameHeight + 2, inner + SlotX + 8 + 200, NameHeight, EntryName(highlight));
     }
-}
-
-function Color MakeColor(int r, int g, int b, int a)
-{
-    local Color c;
-    c.R = r;
-    c.G = g;
-    c.B = b;
-    c.A = a;
-    return c;
 }

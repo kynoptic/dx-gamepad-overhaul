@@ -47,7 +47,7 @@ Pressing a slot's direction while you hold one of its role's weapons draws the n
 
 A D-pad tap acts when you let go, so a press can still become a hold. Two quick taps of the same direction, within 0.25 s, holster what's in your hand, so cycling two weapons ahead needs a short pause between taps.
 
-Holding a direction past 0.3 s, on a role whose group has two or more weapons, opens a strip of the whole group above the belt, starting on the one you hold. The right stick steps along it while the view holds still, letting go of the D-pad draws the highlighted weapon, and Circle closes the strip without a change. The highlighted weapon's name shows above the strip.
+Holding a direction past 0.3 s, on a role whose group has two or more weapons, opens a strip of the whole group above the belt, starting on the one you hold. Every strip looks like a second belt row: the belt's frame and cells, each entry's belt label and count, the darker fill on what's in your hand and the belt's white selection border on the highlighted entry. The right stick steps along it while the view holds still, letting go of the D-pad draws the highlighted weapon, and Circle closes the strip without a change. The highlighted weapon's name shows above the strip.
 
 While you play on the pad, the HUD belt shows only slots 1–4 and, after them, the one-shot R3 uses, marked with R3, the item a Triangle tap uses, marked with Triangle, and L3's toggle, marked with L3. Slots 5–9 and the nanokey ring stay in the inventory screen, and the full row returns as soon as you press a key, click or move the mouse.
 

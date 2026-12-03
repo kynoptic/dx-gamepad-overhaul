@@ -24,6 +24,7 @@ What changes for players in each release of Deus Ex Gamepad Overhaul. Build and 
 ### Changed
 
 - **The HUD belt shows only the D-pad slots and the R3 and heal items on a pad.** The full row returns when you use the keyboard or mouse.
+- **The hold pickers look like the HUD belt.** Each strip is a second belt row, with the belt's labels, counts and selection border.
 - **The R1 wheel now holds items only.** Every weapon is on the D-pad or R3, and medkits, cells, food and drink are on Triangle.
 - **Quick heal now uses the smallest heal with no ill effect.** A Triangle tap uses candy bars and soda first, then soy food, then medkits.
 
