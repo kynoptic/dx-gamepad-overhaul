@@ -152,7 +152,7 @@
  
  // Defaults
  var Texture texBackgroundLeft;
-@@ -29,6 +174,1526 @@
+@@ -29,6 +174,1529 @@
  	CreateNanoKeySlot();
  
  	PopulateBelt();
@@ -475,7 +475,8 @@
 +// belt. Slots 1-9 hold the player's weapons sorted by WeaponRank; the
 +// gamepad weapon wheel draws the belt, so it follows. The tools wheel
 +// draws BuildToolList. HideReason keeps an item off: an empty gun, a
-+// superseded melee weapon, or food while healthy. A pinned item always
++// superseded melee weapon, Triangle's consumables, or (with the stock
++// wheel) food while healthy. A pinned item always
 +// shows, hidden or not, and wins the cut when a page is full; pins don't
 +// change where it sits. ExplainBelt (the WhyBelt console command)
 +// reports each decision.
@@ -625,6 +626,8 @@
 +			return "superseded by the " $ better.ItemName;
 +		return "";
 +	}
++	if (IsCurated() && IsConsumable(item))
++		return "Triangle's strip offers it";
 +	if (IsFood(item) && !(IsHurt(p) && (p.FindInventoryType(class'MedKit') == None)))
 +		return "food and drink show only when you're hurt with no medkit";
 +	return "";
@@ -1679,7 +1682,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -109,7 +1774,8 @@
+@@ -109,7 +1777,8 @@
  		gc.SetTileColor(colBackground);
  
  	gc.DrawTexture(  2, 6, 9, 54, 0, 0, texBackgroundLeft);
@@ -1689,7 +1692,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -133,6 +1799,14 @@
+@@ -133,6 +1802,14 @@
  		else
  			gc.SetTileColor(colBorder);
  
@@ -1704,7 +1707,7 @@
  		gc.DrawTexture(  0, 0, 256, 69, 0, 0, texBorder[0]);
  		gc.DrawTexture(256, 0, 256, 69, 0, 0, texBorder[1]);
  		gc.DrawTexture(512, 0,  29, 69, 0, 0, texBorder[2]);
-@@ -281,6 +1955,13 @@
+@@ -281,6 +1958,13 @@
           FirstPos = 1;
           if ((Player.Level.NetMode != NM_Standalone) && (Player.bBeltIsMPInventory))
              FirstPos = 0;
@@ -1718,7 +1721,7 @@
  			for (i=FirstPos; IsValidPos(i); i++)
           {
  				if ((objects[i].GetItem() == None) && ( (Player.Level.NetMode == NM_Standalone) || (!Player.bBeltIsMPInventory) || (newItem.TestMPBeltSpot(i))))
-@@ -288,6 +1969,7 @@
+@@ -288,6 +1972,7 @@
  					break;
              }
           }
@@ -1726,7 +1729,7 @@
  			if (!IsValidPos(i))
  			{
  				if (bOverride)
-@@ -331,6 +2013,64 @@
+@@ -331,6 +2016,64 @@
  }
  
  // ----------------------------------------------------------------------
@@ -1791,7 +1794,7 @@
  // GetObjectFromBelt()
  // ----------------------------------------------------------------------
  
-@@ -407,6 +2147,7 @@
+@@ -407,6 +2150,7 @@
  
  defaultproperties
  {

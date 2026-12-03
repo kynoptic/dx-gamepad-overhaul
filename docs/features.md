@@ -75,7 +75,7 @@ Slots 5–9, which the keyboard's number keys and the inventory screen reach, ho
 
 - **Empty guns stay off.** A gun is empty when it has no rounds of any ammo type it takes, counting the loaded clip, and it returns when you pick up ammo it takes. Melee weapons, grenades and other weapons that don't reload are never empty.
 - **Superseded weapons stay off.** The crowbar while you carry a Dragon's Tooth, and the baton while you carry a riot prod with charge. A weapon with any mod applied is never superseded. Both pistols stay, since the 10mm pistol hits harder than the stealth pistol.
-- **Pins override hiding.** A pinned item always shows, even when it is empty, superseded or food while you're healthy.
+- **Pins override hiding.** A pinned item always shows, even when it is empty, superseded, one of Triangle's consumables or food while you're healthy.
 - **More than five other weapons:** pinned ones keep their place, then the order above decides which make slots 5–9.
 
 ### One-shots
@@ -127,9 +127,9 @@ Clicking the right stick, or pressing Triangle, while the wheel is open pins or 
 
 ### Items
 
-The wheel lists, in order: medkits, bioelectric cells, charged items (rebreather, ballistic armor, thermoptic camo, tech goggles, hazmat suit), binoculars, flares and fire extinguishers.
+The wheel lists, in order: charged items (rebreather, ballistic armor, thermoptic camo, tech goggles, hazmat suit), binoculars, flares and fire extinguishers.
 
-- **Food and drink** appear only while a body part is below full health and you carry no medkit.
+- **Medkits, bioelectric cells, and food and drink don't appear** unless you pin them: Triangle uses them, and holding Triangle picks one ([consumables](#consumables)). With `bStockWheel=True` the items page lists medkits and cells first, and food and drink only while a body part is below full health and you carry no medkit.
 - **Lockpicks and multitools don't appear:** with [contextual tools](#contextual-tools) on, interacting with a lock or device draws them; with it off, equip them from the inventory screen. A keypad offers Bypass on its own screen whenever you carry a multitool.
 - **Keys, upgrade canisters, weapon mods, cigarettes and drugs never appear.**
 - **Confirming** cells, charged gear, food, drink or flares uses them where they are, as the inventory screen's Use does, and leaves your weapon in hand. Binoculars go in hand.
@@ -225,4 +225,4 @@ The key-binding screen names gamepad keys in the configured style whether or not
 
 ## Belt diagnostics
 
-Type `WhyBelt` in the console to list every carried item with where it is and why: its belt slot or tools-page entry, the reason it's hidden (no ammo, superseded, food while healthy), a full page, or that the wheels never offer its kind. The lines appear on screen and in the game log, `Documents\Deus Ex\System\Deus Ex Gamepad Overhaul.log`, tagged `WhyBelt`.
+Type `WhyBelt` in the console to list every carried item with where it is and why: its belt slot or tools-page entry, the reason it's hidden (no ammo, superseded, on Triangle's strip, food while healthy), a full page, or that the wheels never offer its kind. The lines appear on screen and in the game log, `Documents\Deus Ex\System\Deus Ex Gamepad Overhaul.log`, tagged `WhyBelt`.
