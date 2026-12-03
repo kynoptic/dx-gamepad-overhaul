@@ -16,7 +16,7 @@ Everything here comes on top of DXController's own features. [The controls page]
 
 ### Layout and wheels
 
-- **A modern layout.** Square interacts with what you look at, or reloads, and a hold picks the gun's ammo. A Triangle tap heals with the smallest heal that has no ill effect, and a hold picks the medkit, cell, food or drink a tap uses. R3 throws a grenade or fires the PS20 and puts your gun back, and a hold picks which. L3 switches the flashlight, or camo, goggles or another augmentation you pick with a hold. Circle crouches while held, or until the next press after a tap. The touchpad quick-saves, and a hold quick-loads. On the pause menu, Triangle quick-saves and Square quick-loads.
+- **A modern layout.** Square interacts with what you look at, or reloads, and a hold picks the gun's ammo. A Triangle tap heals with the smallest heal that has no ill effect, and a hold picks the medkit, cell, food or drink a tap uses. R3 draws a grenade, the throwing knives or the PS20 for R2 to throw, and a hold picks which. L3 switches the flashlight, or camo, goggles or another augmentation you pick with a hold. Circle crouches while held, or until the next press after a tap. The touchpad quick-saves, and a hold quick-loads. On the pause menu, Triangle quick-saves and Square quick-loads.
 - **Item wheel.** Hold R1, point and let go to use medkits, cells, charged gear and other items, or pin them so they always show. A quick R1 tap draws your previous weapon, and time slows while a wheel is open.
 - **Augmentation wheel.** Hold L1 for the augmentations you can switch, labelled with their F-keys, and release on one to toggle it.
 - **Aim slowdown.** The right stick turns slower while your aim rests on a hostile; it never pulls toward a target.

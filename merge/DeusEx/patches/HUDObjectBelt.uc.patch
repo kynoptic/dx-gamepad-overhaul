@@ -1,6 +1,6 @@
 --- a/HUDObjectBelt.uc
 +++ b/HUDObjectBelt.uc
-@@ -8,6 +8,157 @@
+@@ -8,6 +8,151 @@
  
  var int	KeyRingSlot;
  var Bool bInteractive;
@@ -67,15 +67,9 @@
 +var Inventory lastMelee;
 +var Inventory lastNonLethal;
 +
-+// Controller merge: the grenade quick-throw on R3 (QuickThrow). lastGrenade
-+// is the grenade held most recently; throwGrenade is the one being thrown,
-+// throwStage 0 while it comes up and 1 once it's thrown, and
-+// throwReturnWeapon goes back in hand afterwards.
++// Controller merge: R3's one-shot. lastGrenade is the one held or picked
++// most recently, which an R3 tap draws (QuickGrenade); R2 then throws it.
 +var Inventory lastGrenade;
-+var DeusExWeapon throwGrenade;
-+var Inventory throwReturnWeapon;
-+var int throwStage;
-+var float throwTimeLeft;
 +
 +// Controller merge: L3's toggle (GearChoice), an Augmentation or a
 +// ChargedPickup; None means the Light augmentation. lastAug is the
@@ -109,7 +103,7 @@
 +var Inventory roleItems[10];
 +var int numRoleItems;
 +
-+// Controller merge: the pad row's cell for the throwable R3 throws
++// Controller merge: the pad row's cell for the one-shot R3 draws
 +// (UpdateThrowSlot), made the first time the pad row shows.
 +var HUDObjectSlot throwCell;
 +// Controller merge: the pad row's cell for the item a Triangle tap uses
@@ -158,7 +152,7 @@
  
  // Defaults
  var Texture texBackgroundLeft;
-@@ -29,6 +180,1592 @@
+@@ -29,6 +174,1526 @@
  	CreateNanoKeySlot();
  
  	PopulateBelt();
@@ -236,7 +230,6 @@
 +		return;
 +
 +	RunPendingActions(p, deltaSeconds);
-+	RunQuickThrow(p, deltaSeconds);
 +	RunPendingCarry(p, deltaSeconds);
 +	if (default.bAutoPickup)
 +	{
@@ -1292,10 +1285,10 @@
 +}
 +
 +// ----------------------------------------------------------------------
-+// Quick-throw
++// One-shots
 +//
-+// Controller merge: R3 in play (RolePickerWindow). Draws a one-shot,
-+// uses it once it's up, and puts the weapon in hand before it back.
++// Controller merge: R3 in play (RolePickerWindow) draws one of these, as
++// a D-pad tap draws a role's weapon; firing throws it.
 +// ----------------------------------------------------------------------
 +
 +// One of R3's one-shots, carried and usable: a LAM, gas, EMP or scramble
@@ -1308,7 +1301,7 @@
 +	return ((((rank >= 90) && (rank <= 95)) || (rank == 22)) && IsUsableWeapon(item));
 +}
 +
-+// The one-shot R3 uses: the one held or picked most recently (R3's hold,
++// The one-shot an R3 tap draws: the one held or picked most recently (R3's hold,
 +// RolePickerWindow) while it's still carried, else the first of LAM, gas,
 +// EMP, scramble, throwing knives and the PS20.
 +function DeusExWeapon QuickGrenade(DeusExPlayer p)
@@ -1360,77 +1353,12 @@
 +	return 1000;
 +}
 +
-+// Starts a throw. Returns False, doing nothing, with no grenade; True when
-+// a throw started or one is already under way.
-+function bool QuickThrow(DeusExPlayer p)
-+{
-+	local DeusExWeapon g;
-+
-+	if (throwGrenade != None)
-+		return True;
-+	if (p.RestrictInput() || (p.CarriedDecoration != None) ||
-+	    ((p.inHand != None) && p.inHand.IsA('POVCorpse')))
-+		return True;
-+	g = QuickGrenade(p);
-+	if (g == None)
-+		return False;
-+
-+	throwGrenade = g;
-+	throwReturnWeapon = None;
-+	if ((p.inHand != None) && (p.inHand != g))
-+		throwReturnWeapon = p.inHand;
-+	throwStage = 0;
-+	throwTimeLeft = 3.0;
-+	if ((p.inHand != g) || (p.inHandPending != g))
-+		p.PutInHand(g);
-+	return True;
-+}
-+
-+// Fires the grenade once it's up, then puts the earlier weapon back when
-+// the throw is over: the grenade went back to idle, or the last one left
-+// the hand. Drawing something else, or a grenade that never comes up,
-+// ends it without putting anything back.
-+function RunQuickThrow(DeusExPlayer p, float deltaSeconds)
-+{
-+	if (throwGrenade == None)
-+		return;
-+	throwTimeLeft -= deltaSeconds;
-+
-+	if (throwStage == 0)
-+	{
-+		if ((p.inHand == throwGrenade) && !p.bInHandTransition && throwGrenade.IsInState('Idle'))
-+		{
-+			p.Fire(0);
-+			throwStage = 1;
-+			throwTimeLeft = 3.0;
-+		}
-+		else if ((throwTimeLeft <= 0) || throwGrenade.bDeleteMe ||
-+		         ((p.inHandPending != throwGrenade) && (p.inHand != throwGrenade)))
-+			EndQuickThrow(p, False);
-+		return;
-+	}
-+
-+	if ((p.inHandPending != None) && (p.inHandPending != throwGrenade))
-+		EndQuickThrow(p, False);		// the player drew something else
-+	else if (throwGrenade.bDeleteMe || (p.inHand != throwGrenade) ||
-+	         throwGrenade.IsInState('Idle') || (throwTimeLeft <= 0))
-+		EndQuickThrow(p, True);
-+}
-+
-+function EndQuickThrow(DeusExPlayer p, bool bReturn)
-+{
-+	if (bReturn && (throwReturnWeapon != None) && (throwReturnWeapon.Owner == p))
-+		p.PutInHand(throwReturnWeapon);
-+	throwGrenade = None;
-+	throwReturnWeapon = None;
-+}
-+
 +// ----------------------------------------------------------------------
 +// Pad row
 +//
 +// Controller merge: while the pad is in use (PadPrompts.bPadInUse, kept by
 +// ControllerConsole), the HUD belt shows only the D-pad's slots 1-4 and,
-+// after them, the one-shot R3 uses (throwCell), the item a Triangle tap
++// after them, the one-shot R3 draws (throwCell), the item a Triangle tap
 +// uses (healCell) and L3's toggle (gearCell). Slots 5-9 and the nanokey
 +// ring stay in the inventory screen's belt. The hidden slots take no
 +// width, the row shrinks to seven cells, and DrawBackground and DrawBorder close the frame after them.
@@ -1453,7 +1381,7 @@
 +	return SlotsWidth();
 +}
 +
-+// Shows the throwable R3 throws in throwCell. The slot's item is set
++// Shows the one-shot R3 draws in throwCell. The slot's item is set
 +// directly: HUDObjectSlot.SetItem would record the cell as the item's belt
 +// position.
 +function UpdateThrowSlot(DeusExPlayer p)
@@ -1751,7 +1679,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -109,7 +1846,8 @@
+@@ -109,7 +1774,8 @@
  		gc.SetTileColor(colBackground);
  
  	gc.DrawTexture(  2, 6, 9, 54, 0, 0, texBackgroundLeft);
@@ -1761,7 +1689,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -133,6 +1871,14 @@
+@@ -133,6 +1799,14 @@
  		else
  			gc.SetTileColor(colBorder);
  
@@ -1776,7 +1704,7 @@
  		gc.DrawTexture(  0, 0, 256, 69, 0, 0, texBorder[0]);
  		gc.DrawTexture(256, 0, 256, 69, 0, 0, texBorder[1]);
  		gc.DrawTexture(512, 0,  29, 69, 0, 0, texBorder[2]);
-@@ -281,6 +2027,13 @@
+@@ -281,6 +1955,13 @@
           FirstPos = 1;
           if ((Player.Level.NetMode != NM_Standalone) && (Player.bBeltIsMPInventory))
              FirstPos = 0;
@@ -1790,7 +1718,7 @@
  			for (i=FirstPos; IsValidPos(i); i++)
           {
  				if ((objects[i].GetItem() == None) && ( (Player.Level.NetMode == NM_Standalone) || (!Player.bBeltIsMPInventory) || (newItem.TestMPBeltSpot(i))))
-@@ -288,6 +2041,7 @@
+@@ -288,6 +1969,7 @@
  					break;
              }
           }
@@ -1798,7 +1726,7 @@
  			if (!IsValidPos(i))
  			{
  				if (bOverride)
-@@ -331,6 +2085,64 @@
+@@ -331,6 +2013,64 @@
  }
  
  // ----------------------------------------------------------------------
@@ -1863,7 +1791,7 @@
  // GetObjectFromBelt()
  // ----------------------------------------------------------------------
  
-@@ -407,6 +2219,7 @@
+@@ -407,6 +2147,7 @@
  
  defaultproperties
  {

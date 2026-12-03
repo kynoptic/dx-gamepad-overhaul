@@ -18,7 +18,7 @@ The layout is fixed in code. The launcher rewrites its pad bindings in `User.ini
 | L1 | Augmentation wheel while held; Circle closes it without a change. Tap under 0.3 s with nothing pointed at: switch the augmentation you switched last | Nothing (with `bStockWheel`, flip weapons and items) |
 | R1 | Press: open the [item wheel](#item-wheel). Tap under 0.3 s with nothing highlighted: previous weapon (on release) | Release: equip the highlighted entry, or close without a change when nothing is highlighted |
 | L3 | Tap (acts on release): switch [L3's toggle](#l3-toggle) on or off, the flashlight unless you picked another. Hold past 0.3 s: pick it | Nothing |
-| R3 | Tap (acts on release): throw, then go back to the weapon in hand. Hold past 0.3 s: pick which throwable ([quick-throw](#quick-throw)) | Pin or unpin |
+| R3 | Tap (acts on release): draw your one-shot; again, the next kind; twice within 0.25 s, holster. Hold past 0.3 s: pick from all of them ([one-shots](#one-shots)). R2 throws it | Pin or unpin |
 | D-pad | Tap (acts on release): belt slots 1-4 ([roles below](#belt-roles)); again, the role's next weapon; twice within 0.25 s, holster. Hold past 0.3 s: pick from the role's whole group | Nothing (with `bStockWheel`, step the highlighted gun's ammo type: right or down forward, up or left back); never a belt slot |
 | Create / Options | Inventory and persona screens / main menu | Same |
 | Touchpad press | Tap (acts on release): quick save. Hold past 0.3 s: quick load, through the game's confirmation | Nothing |
@@ -78,11 +78,11 @@ Slots 5–9, which the keyboard's number keys and the inventory screen reach, ho
 - **Pins override hiding.** A pinned item always shows, even when it is empty, superseded or food while you're healthy.
 - **More than five other weapons:** pinned ones keep their place, then the order above decides which make slots 5–9.
 
-### Quick-throw
+### One-shots
 
-R3 holds the one-shots: the grenades, throwing knives and the PS20, which fires once and is gone. A tap of R3 draws one, throws or fires it as soon as it's up, and puts the weapon you held back in your hand. It uses the one-shot you picked or held last while you still carry it, else the first you carry of LAM, gas grenade, EMP grenade, scramble grenade, throwing knives and PS20. Drawing something else before the throw cancels it, and with nothing to throw R3 says so in the message log.
+R3 holds the one-shots: the grenades, throwing knives and the PS20, which fires once and is gone. A tap of R3 draws one, as a D-pad tap draws a role's weapon, and R2 then throws or fires it; R3 never throws by itself. It draws the one-shot you picked or held last while you still carry it, else the first you carry of LAM, gas grenade, EMP grenade, scramble grenade, throwing knives and PS20. Tapping again while you hold one draws the next kind, two quick taps within 0.25 s holster it, and with nothing to throw R3 says so in the message log. To go back to another weapon, press its D-pad direction.
 
-Holding R3 past 0.3 s, with two or more kinds of one-shot, opens a strip of them above the belt, as a D-pad hold does for a role. The left stick steps along it, since your right thumb is on R3, and you stand still while it's open; letting go of R3 makes the highlighted one the one R3 uses, without using it, and Circle closes the strip without a change.
+Holding R3 past 0.3 s, with two or more kinds of one-shot, opens a strip of them above the belt, as a D-pad hold does for a role. The left stick steps along it, since your right thumb is on R3, and you stand still while it's open; letting go of R3 draws the highlighted one, which R3 draws from then on, and Circle closes the strip without a change.
 
 ### Consumables
 

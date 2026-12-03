@@ -12,7 +12,8 @@
 //   Button          Tap                               Strip, and letting go
 //   D-pad (1-4)     cycle the role (NextInRole), draw  the role's group:
 //                   the slot, or twice quickly holster draw it
-//   R3 (ThrowSlot)  use the one-shot (QuickThrow)      one-shots: R3 uses it
+//   R3 (ThrowSlot)  as a D-pad tap, for the one-shots  one-shots: draw it
+//                   (QuickGrenade); firing throws it
 //   Triangle        heal (QuickHealTap)                consumables: a tap uses
 //                                                      it
 //   Square (Ammo)   reload                             the held gun's ammo:
@@ -163,21 +164,17 @@ function Release(DeusExPlayer p)
         belt.ToggleGear(p);
     else if (slot == belt.AmmoSlot())
         p.ReloadWeapon();
-    else if (slot == belt.ThrowSlot())
-    {
-        if (!belt.QuickThrow(p))
-            p.ClientMessage("Nothing to throw");
-    }
     else if (slot == belt.ConsumeSlot())
         p.QuickHealTap();
     else
         TapBeltSlot(p, belt, key, slot);
 }
 
-// A D-pad tap: a second tap of the same direction within DoubleTapSeconds
-// holsters; else, when the item in hand or being drawn is in the role's
-// group, the role's next tap weapon (HUDObjectBelt.NextInRole); else the
-// slot, as the binding would.
+// A D-pad or R3 tap: a second tap of the same button within
+// DoubleTapSeconds holsters; else, when the item in hand or being drawn is
+// in the role's group, the role's next tap weapon
+// (HUDObjectBelt.NextInRole); else the slot, as the binding would, or for
+// R3 the one-shot it holds (QuickGrenade). R3 only draws: firing throws.
 function TapBeltSlot(DeusExPlayer p, HUDObjectBelt belt, int key, int slot)
 {
     local Inventory item;
@@ -200,6 +197,14 @@ function TapBeltSlot(DeusExPlayer p, HUDObjectBelt belt, int key, int slot)
     lastTapTime = now;
 
     item = belt.NextInRole(p, slot, p.inHandPending);
+    if ((item == None) && (slot == belt.ThrowSlot()))
+    {
+        item = belt.QuickGrenade(p);
+        if (item == None)
+            p.ClientMessage("Nothing to throw");
+        if ((item == None) || (item == p.inHandPending))
+            return;
+    }
     if (item != None)
         DrawItem(p, belt, item);
     else
@@ -222,12 +227,15 @@ function ApplyPick(DeusExPlayer p, HUDObjectBelt belt, int slot, int i)
         return;
     if (slot == belt.AmmoSlot())
         belt.LoadAmmoItem(p, item);
-    else if (slot == belt.ThrowSlot())
-        belt.lastGrenade = item;            // R3 uses it from now on
     else if (slot == belt.ConsumeSlot())
         belt.pickedConsumable = item;       // a Triangle tap uses it from now on
-    else if ((p.CarriedDecoration == None) && (item != p.inHandPending))
-        DrawItem(p, belt, item);
+    else
+    {
+        if (slot == belt.ThrowSlot())
+            belt.lastGrenade = item;        // R3 draws it from now on
+        if ((p.CarriedDecoration == None) && (item != p.inHandPending))
+            DrawItem(p, belt, item);
+    }
 }
 
 function DrawItem(DeusExPlayer p, HUDObjectBelt belt, Inventory item)
