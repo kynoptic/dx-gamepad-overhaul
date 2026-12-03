@@ -18,6 +18,7 @@ What changes for players in each release of Deus Ex Gamepad Overhaul. Build and 
 - **Added carry and swap holds on interact.** Hold Square to lift a body, dropping its items, or to swap a weapon you have no room for.
 - **Added auto pickup as a setting, off by default.** It takes ammo, credits, nanokeys and more of the medkits, cells, tools and food you carry.
 - **Added trigger effect strength to the in-game settings.**
+- **Added ATM logins to known codes.** An ATM fills in an account number and PIN that your notes hold; you still press Login.
 - **Added a crouch toggle on a quick tap.** A Circle tap keeps you crouched; holding Circle still crouches while held.
 
 ### Changed

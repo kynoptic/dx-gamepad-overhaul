@@ -41,7 +41,7 @@ Everything here comes on top of DXController's own features. [The controls page]
 ### Locks, keypads and computers
 
 - **Contextual tools**, with an on/off setting under Game Options. Interact unlocks a door or container whose key you carry, or draws a lockpick or multitool, says how many it needs and how many you have, and uses them on a second press; your weapon comes back afterwards.
-- **Keypads and computers.** Triangle on the keypad screen bypasses it with multitools. With the Known Codes setting on (Game Options, off by default), a keypad whose code is in your notes enters it as it opens, and a computer login fills in an account whose name and password are in your notes.
+- **Keypads and computers.** Triangle on the keypad screen bypasses it with multitools. With the Known Codes setting on (Game Options, off by default), a keypad whose code is in your notes enters it as it opens, and a computer or ATM login fills in an account whose name and password, or number and PIN, are in your notes.
 
 ### Beside Transcended
 

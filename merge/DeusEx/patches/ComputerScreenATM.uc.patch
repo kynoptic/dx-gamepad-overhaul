@@ -1,0 +1,39 @@
+--- a/ComputerScreenATM.uc
++++ b/ComputerScreenATM.uc
+@@ -127,6 +127,36 @@
+ 
+ 	if (atmOwner.bSuckedDryByHack == True)
+ 		CloseScreen("ATMDISABLED");
++	else
++		FillKnownAccount();
++}
++
++// ----------------------------------------------------------------------
++// FillKnownAccount()
++//
++// Controller merge: with Known Codes on, fills in the first account on
++// this ATM whose number and PIN both appear in the player's notes, as
++// ComputerScreenLogin.FillKnownLogin does for a computer. The player
++// still presses Login.
++// ----------------------------------------------------------------------
++
++function FillKnownAccount()
++{
++	local int i;
++
++	if ((atmOwner == None) || (player == None))
++		return;
++
++	for (i=0; i<atmOwner.NumUsers(); i++)
++	{
++		if (player.KnowsCode(atmOwner.GetAccountNumber(i)) && player.KnowsCode(atmOwner.GetPIN(i)))
++		{
++			editAccount.SetText(atmOwner.GetAccountNumber(i));
++			editPIN.SetText(atmOwner.GetPIN(i));
++			EnableButtons();
++			return;
++		}
++	}
+ }
+ 
+ // ----------------------------------------------------------------------

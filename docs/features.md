@@ -162,7 +162,7 @@ The settings live in `[DeusEx.HUDObjectBelt]` in the main ini (`Deus Ex Gamepad 
 | `bKeepEmptyWeapons` | `False` | With `bStockWheel=True`, `False` dims an empty gun on the belt and makes next/previous belt item skip it. `True` restores stock. |
 | `bSwitchOnEmpty` | `False` | `True` draws another weapon when the gun in hand runs dry (its loaded type is out and no matching type is left), once the last shot or dry reload finishes: the weapon you held before if it can fire, else the best pistol, long gun, then melee weapon. It never draws heavy weapons, grenades or throwing knives, and keeps the dry gun when nothing qualifies. Drawing a dry gun yourself doesn't trigger it. |
 | `bContextualTools` | `True` | `True` makes the interact button help with locks and devices; see [Contextual tools](#contextual-tools). Settings → Game Options → Contextual Tools switches it. |
-| `bKnownCodes` | `False` | `True` enters a keypad code and fills in a computer login that your notes hold; see [Known codes](#known-codes). Settings → Game Options → Known Codes switches it. |
+| `bKnownCodes` | `False` | `True` enters a keypad code and fills in a computer or ATM login that your notes hold; see [Known codes](#known-codes). Settings → Game Options → Known Codes switches it. |
 | `WheelTimeScale` | `0` | Game speed while a wheel is open. `0` means `0.25`; `1` turns the slowdown off. |
 | `AimSlowScale` | `0` | How fast the right stick turns while a ranged weapon's line of fire rests on a living hostile, as a fraction of normal. `0` means `0.6`; `1` turns the slowdown off. It only slows the stick and never pulls toward a target; the mouse is never slowed. |
 | `bNoPickupRepack` | `False` | `False` repacks the inventory grid when a pickup doesn't fit, takes the item if that made room, and puts every item back where it was if it didn't. `True` restores stock, which refuses the pickup. |
@@ -194,7 +194,7 @@ Holding Square, or the keyboard's change-ammo key, still loads any type by hand.
 
 ## Known codes
 
-Off by default: Settings → Game Options → Known Codes switches it (`bKnownCodes`). With it on, a keypad whose code appears in your notes, as a whole word, enters and checks it the moment it opens, through the same path a hacked keypad uses. A computer login fills in the first account whose user name and password both appear in your notes; you still press Login. Notes include datacubes, emails and conversations the game recorded.
+Off by default: Settings → Game Options → Known Codes switches it (`bKnownCodes`). With it on, a keypad whose code appears in your notes, as a whole word, enters and checks it the moment it opens, through the same path a hacked keypad uses. A computer login fills in the first account whose user name and password both appear in your notes, and an ATM the first account whose number and PIN both do; you still press Login. Only your notes count: a datacube you read, a conversation that added a note, and an email or bulletin once you press Add to Log on it. A code you only saw or heard isn't known.
 
 ## Inventory arrange and rotation
 

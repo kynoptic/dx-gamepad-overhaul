@@ -656,8 +656,8 @@
 +//
 +// Controller merge: True when the Known Codes setting is on
 +// ([DeusEx.HUDObjectBelt] bKnownCodes, off by default) and the player's
-+// notes mention text. The keypad, the computer login and the interact
-+// prompt all ask here, so the setting switches the three together.
++// notes mention text. The keypad, the computer and ATM logins and the
++// interact prompt all ask here, so the setting switches them together.
 +// ----------------------------------------------------------------------
 +
 +function bool KnowsCode(string text)
