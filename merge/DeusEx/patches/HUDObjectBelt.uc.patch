@@ -1,6 +1,6 @@
 --- a/HUDObjectBelt.uc
 +++ b/HUDObjectBelt.uc
-@@ -8,6 +8,156 @@
+@@ -8,6 +8,157 @@
  
  var int	KeyRingSlot;
  var Bool bInteractive;
@@ -87,11 +87,12 @@
 +// with no ill effect.
 +var Inventory pickedConsumable;
 +
-+// Controller merge: ammo you walk over is picked up without interacting
-+// (AutoPickupAmmo). Off by default, since it changes play; the More
-+// Options page switches it. autoAmmoTimer spaces the checks.
-+var globalconfig bool bAutoAmmoPickup;
-+var float autoAmmoTimer;
++// Controller merge: ammo, credits, nanokeys and top-ups of carried stacks
++// you walk over are picked up without interacting (AutoPickup). Off by
++// default, since it changes play; the More Options page switches it.
++// autoPickupTimer spaces the checks.
++var globalconfig bool bAutoPickup;
++var float autoPickupTimer;
 +
 +// Controller merge: a body to lift once the hands are empty (CarryBody),
 +// and how long to wait for that.
@@ -157,7 +158,7 @@
  
  // Defaults
  var Texture texBackgroundLeft;
-@@ -29,6 +179,1554 @@
+@@ -29,6 +180,1584 @@
  	CreateNanoKeySlot();
  
  	PopulateBelt();
@@ -237,13 +238,13 @@
 +	RunPendingActions(p, deltaSeconds);
 +	RunQuickThrow(p, deltaSeconds);
 +	RunPendingCarry(p, deltaSeconds);
-+	if (default.bAutoAmmoPickup)
++	if (default.bAutoPickup)
 +	{
-+		autoAmmoTimer -= deltaSeconds;
-+		if (autoAmmoTimer <= 0)
++		autoPickupTimer -= deltaSeconds;
++		if (autoPickupTimer <= 0)
 +		{
-+			autoAmmoTimer = 0.25;
-+			AutoPickupAmmo(p, root);
++			autoPickupTimer = 0.25;
++			AutoPickup(p, root);
 +		}
 +	}
 +	UpdatePadRow();
@@ -1220,36 +1221,66 @@
 +}
 +
 +// ----------------------------------------------------------------------
-+// Auto ammo pickup
++// Auto pickup
 +//
-+// Controller merge: picks up loose ammo within reach as an interact press
-+// would (ParseRightClick on it), one box per check. Skips ammo someone
-+// owns, since taking it is stealing and alerts them; ammo out of sight;
-+// and any check while a screen is open or the player carries a body or a
-+// crate.
++// Controller merge: picks up what's within reach as an interact press
++// would (ParseRightClick on it), one item per check: ammo, credits,
++// nanokeys, and top-ups of medkits, bioelectric cells, lockpicks,
++// multitools and food and drink the player already carries. The first
++// copy of an item or weapon stays a choice, since it takes room in the
++// grid. Skips anything someone owns, since taking it is stealing and
++// alerts them; anything out of sight; anything the player couldn't take
++// all of, which the next check would retry with the game's "can't carry
++// any more" message; and any check while a screen is open or the player
++// carries a body or a crate.
 +// ----------------------------------------------------------------------
 +
-+function AutoPickupAmmo(DeusExPlayer p, DeusExRootWindow root)
++function AutoPickup(DeusExPlayer p, DeusExRootWindow root)
 +{
-+	local Ammo a;
++	local Inventory item;
 +	local Actor oldTarget;
 +
 +	if ((root.GetTopWindow() != None) || p.RestrictInput() || (p.CarriedDecoration != None) ||
 +	    ((p.inHand != None) && p.inHand.IsA('POVCorpse')))
 +		return;
 +
-+	foreach p.RadiusActors(class'Ammo', a, 64)
++	foreach p.RadiusActors(class'Inventory', item, 64)
 +	{
-+		if ((a.Owner != None) || a.bDeleteMe || a.bHidden || a.bOwned ||
-+		    !p.FastTrace(a.Location, p.Location))
++		if ((item.Owner != None) || item.bDeleteMe || item.bHidden || item.bOwned ||
++		    !IsAutoPickup(p, item) || !p.FastTrace(item.Location, p.Location))
 +			continue;
 +		oldTarget = p.FrobTarget;
-+		p.FrobTarget = a;
++		p.FrobTarget = item;
 +		p.ParseRightClick();
-+		if (p.FrobTarget == a)
++		if (p.FrobTarget == item)
 +			p.FrobTarget = oldTarget;
 +		return;
 +	}
++}
++
++// Whether the player would take all of item from the floor: ammo while
++// the carried rounds of its type have room for it, credits, nanokeys, and
++// a top-up of a carried medkit, cell, lockpick, multitool or food or drink
++// stack that has room for every copy.
++function bool IsAutoPickup(DeusExPlayer p, Inventory item)
++{
++	local Ammo carriedAmmo;
++	local DeusExPickup carried;
++
++	if (Ammo(item) != None)
++	{
++		carriedAmmo = Ammo(p.FindInventoryType(item.Class));
++		return (carriedAmmo == None) ||
++		       (carriedAmmo.AmmoAmount + Ammo(item).AmmoAmount <= carriedAmmo.MaxAmmo);
++	}
++	if (item.IsA('Credits') || item.IsA('NanoKey'))
++		return True;
++	if (!(item.IsA('MedKit') || item.IsA('BioelectricCell') || item.IsA('Lockpick') ||
++	      item.IsA('Multitool') || IsFood(item)))
++		return False;
++	carried = DeusExPickup(p.FindInventoryType(item.Class));
++	return (carried != None) && (DeusExPickup(item) != None) &&
++	       (carried.NumCopies + DeusExPickup(item).NumCopies <= carried.MaxCopies);
 +}
 +
 +// ----------------------------------------------------------------------
@@ -1712,7 +1743,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -109,7 +1807,8 @@
+@@ -109,7 +1838,8 @@
  		gc.SetTileColor(colBackground);
  
  	gc.DrawTexture(  2, 6, 9, 54, 0, 0, texBackgroundLeft);
@@ -1722,7 +1753,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -133,6 +1832,14 @@
+@@ -133,6 +1863,14 @@
  		else
  			gc.SetTileColor(colBorder);
  
@@ -1737,7 +1768,7 @@
  		gc.DrawTexture(  0, 0, 256, 69, 0, 0, texBorder[0]);
  		gc.DrawTexture(256, 0, 256, 69, 0, 0, texBorder[1]);
  		gc.DrawTexture(512, 0,  29, 69, 0, 0, texBorder[2]);
-@@ -281,6 +1988,13 @@
+@@ -281,6 +2019,13 @@
           FirstPos = 1;
           if ((Player.Level.NetMode != NM_Standalone) && (Player.bBeltIsMPInventory))
              FirstPos = 0;
@@ -1751,7 +1782,7 @@
  			for (i=FirstPos; IsValidPos(i); i++)
           {
  				if ((objects[i].GetItem() == None) && ( (Player.Level.NetMode == NM_Standalone) || (!Player.bBeltIsMPInventory) || (newItem.TestMPBeltSpot(i))))
-@@ -288,6 +2002,7 @@
+@@ -288,6 +2033,7 @@
  					break;
              }
           }
@@ -1759,7 +1790,7 @@
  			if (!IsValidPos(i))
  			{
  				if (bOverride)
-@@ -331,6 +2046,64 @@
+@@ -331,6 +2077,64 @@
  }
  
  // ----------------------------------------------------------------------
@@ -1824,7 +1855,7 @@
  // GetObjectFromBelt()
  // ----------------------------------------------------------------------
  
-@@ -407,6 +2180,7 @@
+@@ -407,6 +2211,7 @@
  
  defaultproperties
  {

@@ -107,7 +107,7 @@ event InitWindow()
     actionButtons[0].key    = "PROMPTS";
     actionButtons[1].align  = HALIGN_Right;
     actionButtons[1].action = AB_OK;
-    // Controller merge: More Options (trigger effects, auto ammo pickup),
+    // Controller merge: More Options (trigger effects, auto pickup),
     // beside Button Prompts
     actionButtons[2].align  = HALIGN_Left;
     actionButtons[2].action = AB_Other;

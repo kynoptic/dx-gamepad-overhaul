@@ -209,7 +209,7 @@ Settings → Controller → More Options (the bottom-bar button) holds two setti
 | Row | Values | Default | Effect |
 | --- | --- | --- | --- |
 | Trigger effects | Off, 25%, 50%, 75%, 100% | 100% | How hard a DualSense's triggers resist and kick; Off leaves them free. It writes `TriggerEffects` and `TriggerStrength` on [the haptics page's launcher settings](haptics.md#launcher-settings). |
-| Auto ammo pickup | Off, On | Off | Ammo within reach is picked up without pressing Square, unless someone owns it, since taking that is stealing. It writes `bAutoAmmoPickup` in `[DeusEx.HUDObjectBelt]`. |
+| Auto pickup | Off, On | Off | Picks up, without pressing Square, what's within reach: ammo, credits, nanokeys, and more of the medkits, bioelectric cells, lockpicks, multitools and food and drink you already carry. It skips anything you couldn't take all of, the first copy of any other item or weapon, since choosing what to carry is part of the game, and anything someone owns, since taking that is stealing. Datacubes, books and newspapers stay manual. It writes `bAutoPickup` in `[DeusEx.HUDObjectBelt]`. |
 
 ## Button prompts
 

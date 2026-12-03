@@ -16,7 +16,7 @@ What changes for players in each release of Deus Ex Gamepad Overhaul. Build and 
 - **Added quick load on a held touchpad.** A tap still quick-saves.
 - **Added a quick tap on L1 that repeats your last augmentation switch.**
 - **Added carry and swap holds on interact.** Hold Square to lift a body, dropping its items, or to swap a weapon you have no room for.
-- **Added auto ammo pickup as a setting, off by default.**
+- **Added auto pickup as a setting, off by default.** It takes ammo, credits, nanokeys and more of the medkits, cells, tools and food you carry.
 - **Added trigger effect strength to the in-game settings.**
 - **Added a crouch toggle on a quick tap.** A Circle tap keeps you crouched; holding Circle still crouches while held.
 

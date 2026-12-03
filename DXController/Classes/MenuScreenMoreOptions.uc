@@ -1,7 +1,7 @@
 //=============================================================================
 // MenuScreenMoreOptions -- the Settings -> Controller -> More Options page.
 //
-// Controller merge: trigger effects and auto ammo pickup.
+// Controller merge: trigger effects and auto pickup.
 // Opened from the Controller page's bottom bar, beside Button Prompts,
 // because that page's backgrounds top out at 12 rows. Navigated by
 // OptionsNavController like the other options screens.
@@ -45,7 +45,7 @@ defaultproperties
     helpPosY=160
     actionButtons(0)=(Align=HALIGN_Right,Action=AB_OK)
     choices(0)=Class'DXController.MenuChoice_TriggerFeel'
-    choices(1)=Class'DXController.MenuChoice_AutoAmmo'
+    choices(1)=Class'DXController.MenuChoice_AutoPickup'
     clientTextures(0)=Texture'DXController.MenuAutoSaveBackground_1'
     clientTextures(1)=Texture'DXController.MenuAutoSaveBackground_2'
     textureRows=1
