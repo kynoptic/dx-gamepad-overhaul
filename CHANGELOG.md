@@ -30,6 +30,7 @@ What changes for players in each release of Deus Ex Gamepad Overhaul. Build and 
 
 ### Removed
 
+- **Removed pins from the item wheel.** The wheel and belt now show what the game decides, and R3 and Triangle do nothing while the wheel is open.
 - **The pad no longer leans.** The keyboard's lean keys still work.
 
 ### Fixed

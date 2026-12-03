@@ -390,21 +390,6 @@ function CycleHighlightedAmmo(optional bool bBack)
     }
 }
 
-// Right-stick click while the wheel is open: pin or unpin the
-// highlighted item's type.
-function TogglePinHighlighted()
-{
-    local Inventory inv;
-    local bool bNow;
-
-    inv = HighlightedItem();
-    if (inv == None)
-        return;
-    bNow = class'HUDObjectBelt'.static.TogglePin(inv);
-    class'DXControllerDebug'.static.NavLog("DXC-WHEEL PIN item=" $ string(inv.Class)
-        $ " pinned=" $ string(bNow));
-}
-
 // Diagnostic (bNavDebugLog): dump the root's direct children top-down.
 // The wheel must be the first entry to paint above a pushed persona
 // screen. `*` marks this window.
@@ -824,8 +809,6 @@ event DrawWindow(GC gc)
             }
             DrawSlot(gc, i, cx, cy, inv);
             DrawSlotNumber(gc, cx, cy, i, string(i));
-            if (mode == WM_Weapon && i > 0 && class'HUDObjectBelt'.static.IsPinned(inv))
-                DrawPinMark(gc, i, cx, cy);
             if (mode == WM_Weapon)
                 DrawAmmoLabel(gc, i, cx, cy, DeusExWeapon(inv));
         }
@@ -839,8 +822,6 @@ event DrawWindow(GC gc)
         {
             inv = belt.toolItems[i];
             DrawSlot(gc, i, cx, cy, inv);
-            if (class'HUDObjectBelt'.static.IsPinned(inv))
-                DrawPinMark(gc, i, cx, cy);
         }
     }
     else if (mode == WM_Aug)
@@ -1060,23 +1041,6 @@ function DrawSlotNumber(GC gc, float cx, float cy, int slotIdx, string label)
     gc.DrawText(sx - boxW * 0.5, sy - boxH * 0.5, boxW, boxH, label);
 }
 
-// Controller merge: a pushpin at the icon's upper-right corner, tinted
-// the HUD theme's accent colour, marks a pinned item. PinIcon is a 16x16
-// masked texture: white glyph (takes the tint), black outline.
-function DrawPinMark(GC gc, int slotIdx, float cx, float cy)
-{
-    local float angleRad, sx, sy;
-
-    angleRad = (slotIdx * 36.0) / DegreesPerRadian;
-    sx = cx + WheelRadius * Sin(angleRad);
-    sy = cy - WheelRadius * Cos(angleRad);
-
-    gc.SetStyle(DSTY_Masked);
-    gc.SetTileColor(ColorAlpha(colBorder.R, colBorder.G, colBorder.B, 255));
-    gc.DrawStretchedTexture(sx + IconSize * 0.5 - 12, sy - IconSize * 0.5 - 4, 16, 16,
-                            0, 0, 16, 16, Texture'DXController.PinIcon');
-}
-
 // Controller merge: the weapon page's slot 0, which puts the weapon in
 // hand away. The nanokey ring stays in belt slot 0 for the 0 key.
 function DrawHolsterSlot(GC gc, float cx, float cy)
@@ -1247,16 +1211,6 @@ function DrawCentreReadout(GC gc, float cx, float cy, Color tintText)
                 statusLine = "";
             }
         }
-    }
-
-    // Controller merge: name pinned items in the status line
-    if ((mode == WM_Weapon || mode == WM_Tools)
-        && class'HUDObjectBelt'.static.IsPinned(HighlightedItem()))
-    {
-        if (statusLine == "")
-            statusLine = "PINNED";
-        else
-            statusLine = statusLine $ "  PINNED";
     }
 
     // The readout text sits on the small readout plate baked into the

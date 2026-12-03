@@ -91,8 +91,8 @@ event PostRender(Canvas C)
 // Controller merge: R1 and Triangle trade their actions in play and on the
 // item wheel. R1 opens the item wheel on a press and closes it on the
 // release, and a tap swaps to the previous weapon; Triangle heals on a tap,
-// picks a consumable on a hold (RolePickerWindow) and pins the
-// highlighted entry on the wheel. Screens keep the stock buttons (keypad
+// picks a consumable on a hold (RolePickerWindow) and does nothing on the
+// wheel. Screens keep the stock buttons (keypad
 // Bypass and the inventory's move mode on Triangle, the next tab on R1), so a
 // press is swapped only while no UI screen owns the foreground; the pause
 // menu's quick-save is the Menuing state's and never comes here. A release
@@ -477,8 +477,7 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
         //   L3        tap: switch L3's toggle, the Light augmentation unless
         //             another was picked; hold: pick it (RolePickerWindow)
         //   R3        tap: throw a throwable and go back to the weapon in
-        //             hand; hold: pick which throwable (RolePickerWindow); in
-        //             the wheel, pin or unpin
+        //             hand; hold: pick which throwable (RolePickerWindow)
         // In play and on the wheel, Joy4 is the physical R1 and Joy6 the
         // physical Triangle (SwapPlayButton); "Triangle" below means Joy4.
         // While a screen owns the foreground (keypad, terminal,
@@ -530,8 +529,6 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
                     root.radial.Close(false);
                 else if (Key == IK_Joy3 && root.radial.mode == root.radial.WM_Weapon)
                     root.radial.CycleHighlightedAmmo();
-                else if (Key == IK_Joy10)
-                    root.radial.TogglePinHighlighted();
             }
             return true;
         }
@@ -657,8 +654,8 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
     else if (Key == IK_Joy6)
     {
         // Controller merge: Joy6 heals on a tap and picks a consumable on a
-        // hold (RolePickerWindow), and pins or unpins the highlighted entry
-        // in the latched item wheel. In play it arrives from the physical
+        // hold (RolePickerWindow), and does nothing in the latched item
+        // wheel. In play it arrives from the physical
         // Triangle (SwapPlayButton); on a screen it is R1. The pad has no
         // lean; the keyboard's lean keys still work.
         root = ControllerRootWindow(p.rootWindow);
@@ -666,8 +663,7 @@ event bool KeyEvent(EInputKey Key, EInputAction Action, FLOAT Delta)
         {
             if (root != None && root.radial != None && root.radial.bOpen && root.radial.bLatched)
             {
-                root.radial.TogglePinHighlighted();   // L1 flips the page
-                return true;
+                return true;   // L1 flips the page
             }
             // In play the role picker takes Triangle and acts on the
             // release: a tap heals, a hold picks a consumable to use

@@ -13,12 +13,12 @@ The layout is fixed in code. The launcher rewrites its pad bindings in `User.ini
 | Cross | Jump | Confirm |
 | Circle | Crouch while held; a tap under 0.3 s keeps you crouched until the next Circle | Close without a change |
 | Square | Interact with what you look at, or put down a carried body or crate; on a body or weapon with a hold, [hold to carry or swap](#interact-holds). With nothing to interact with: tap to reload (on release); hold past 0.3 s to pick the held gun's ammo ([ammo strip](#ammo-strip)) | Nothing (with `bStockWheel`, step the highlighted gun's ammo type) |
-| Triangle | Tap (acts on release): heal with your picked consumable, else the smallest heal that has no ill effect. Hold past 0.3 s: pick the consumable a tap uses ([consumables](#consumables)) | Pin or unpin |
+| Triangle | Tap (acts on release): heal with your picked consumable, else the smallest heal that has no ill effect. Hold past 0.3 s: pick the consumable a tap uses ([consumables](#consumables)) | Nothing |
 | R2 / L2 | Fire / scope or laser | Confirm / scope or laser |
 | L1 | Augmentation wheel while held; Circle closes it without a change. Tap under 0.3 s with nothing pointed at: switch the augmentation you switched last | Nothing (with `bStockWheel`, flip weapons and items) |
 | R1 | Press: open the [item wheel](#item-wheel). Tap under 0.3 s with nothing highlighted: previous weapon (on release) | Release: equip the highlighted entry, or close without a change when nothing is highlighted |
 | L3 | Tap (acts on release): switch [L3's toggle](#l3-toggle) on or off, the flashlight unless you picked another. Hold past 0.3 s: pick it | Nothing |
-| R3 | Tap (acts on release): draw your one-shot; again, the next kind; twice within 0.25 s, holster. Hold past 0.3 s: pick from all of them ([one-shots](#one-shots)). R2 throws it | Pin or unpin |
+| R3 | Tap (acts on release): draw your one-shot; again, the next kind; twice within 0.25 s, holster. Hold past 0.3 s: pick from all of them ([one-shots](#one-shots)). R2 throws it | Nothing |
 | D-pad | Tap (acts on release): belt slots 1-4 ([roles below](#belt-roles)); again, the role's next weapon; twice within 0.25 s, holster. Hold past 0.3 s: pick from the role's whole group | Nothing (with `bStockWheel`, step the highlighted gun's ammo type: right or down forward, up or left back); never a belt slot |
 | Create / Options | Inventory and persona screens / main menu | Same |
 | Touchpad press | Tap (acts on release): quick save. Hold past 0.3 s: quick load, through the game's confirmation | Nothing |
@@ -37,7 +37,7 @@ While HUD prompts are on ([Button prompts](#button-prompts)), the target you loo
 
 ## Curated belt
 
-In single-player the game decides what is on the belt, and the number keys and the D-pad follow it. Slot 0 stays the nanokey ring's. An item you assign to the belt yourself is replaced by the next curation pass, so [pin the item](#pins) instead. `bStockWheel` in [the belt and wheel settings](#belt-and-wheel-settings) turns curation off.
+In single-player the game decides what is on the belt, and the number keys and the D-pad follow it. Slot 0 stays the nanokey ring's. An item you assign to the belt yourself is replaced by the next curation pass. `bStockWheel` in [the belt and wheel settings](#belt-and-wheel-settings) turns curation off.
 
 ### Belt roles
 
@@ -75,8 +75,7 @@ Slots 5–9, which the keyboard's number keys and the inventory screen reach, ho
 
 - **Empty guns stay off.** A gun is empty when it has no rounds of any ammo type it takes, counting the loaded clip, and it returns when you pick up ammo it takes. Melee weapons, grenades and other weapons that don't reload are never empty.
 - **Superseded weapons stay off.** The crowbar while you carry a Dragon's Tooth, and the baton while you carry a riot prod with charge. A weapon with any mod applied is never superseded. Both pistols stay, since the 10mm pistol hits harder than the stealth pistol.
-- **Pins override hiding.** A pinned item always shows, even when it is empty, superseded, one of Triangle's consumables or food while you're healthy.
-- **More than five other weapons:** pinned ones keep their place, then the order above decides which make slots 5–9.
+- **More than five other weapons:** the order above decides which make slots 5–9.
 
 ### One-shots
 
@@ -121,15 +120,11 @@ Pressing R1 opens the item wheel at once, and it stays open while you hold R1: t
 
 On the weapon page that `bStockWheel=True` brings back, Square or D-pad right or down steps the highlighted gun to its next ammo type you carry rounds for, and D-pad up or left to the previous one, any type including explosives, shown in the accent colour under its icon; confirming that gun draws it with that type loaded. The D-pad steps ammo with the right thumb still pointing, and never draws a belt slot while the wheel is open. With the curated belt, hold Square with a gun in hand to step its ammo instead. Every gun on the weapon page shows its loaded type and count under its icon.
 
-### Pins
-
-Clicking the right stick, or pressing Triangle, while the wheel is open pins or unpins the highlighted item's type. A pinned item always makes the cut while it is usable, and it shows a pushpin on its icon in the wheel and `PINNED` in the centre readout. Pins are saved at once and apply to every save.
-
 ### Items
 
 The wheel lists, in order: charged items (rebreather, ballistic armor, thermoptic camo, tech goggles, hazmat suit), binoculars, flares and fire extinguishers.
 
-- **Medkits, bioelectric cells, and food and drink don't appear** unless you pin them: Triangle uses them, and holding Triangle picks one ([consumables](#consumables)). With `bStockWheel=True` the items page lists medkits and cells first, and food and drink only while a body part is below full health and you carry no medkit.
+- **Medkits, bioelectric cells, and food and drink don't appear:** Triangle uses them, and holding Triangle picks one ([consumables](#consumables)). With `bStockWheel=True` the items page lists medkits and cells first, and food and drink only while a body part is below full health and you carry no medkit.
 - **Lockpicks and multitools don't appear:** with [contextual tools](#contextual-tools) on, interacting with a lock or device draws them; with it off, equip them from the inventory screen. A keypad offers Bypass on its own screen whenever you carry a multitool.
 - **Keys, upgrade canisters, weapon mods, cigarettes and drugs never appear.**
 - **Confirming** cells, charged gear, food, drink or flares uses them where they are, as the inventory screen's Use does, and leaves your weapon in hand. Binoculars go in hand.
@@ -168,7 +163,6 @@ The settings live in `[DeusEx.HUDObjectBelt]` in the main ini (`Deus Ex Gamepad 
 | `bNoPickupRepack` | `False` | `False` repacks the inventory grid when a pickup doesn't fit, takes the item if that made room, and puts every item back where it was if it didn't. `True` restores stock, which refuses the pickup. |
 | `bNoHapticSteps` | `False` | `True` turns the footstep cue off. Every other haptic setting belongs to the launcher; see [the haptics page's launcher settings](haptics.md#launcher-settings). |
 | `bHapticDetect` | `False` | `True` adds a pulse that quickens while a security camera that has seen you counts down to its alarm. Off by default because the stock game gives no such warning. |
-| `PinnedItems[0]`–`[15]` | empty | Pinned item types by class name, such as `DeusEx.WeaponGEPGun`. Pinning on the wheel writes them. |
 
 ### Contextual tools
 

@@ -18,7 +18,6 @@ from uscript_extract import Reader, parse, read_bytes
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tools'))
 import make_ps5_glyphs as glyphs  # noqa: E402
 import make_rotated_icons as roticons  # noqa: E402
-import make_pin_icon as pinicon  # noqa: E402
 import pngtools  # noqa: E402
 
 
@@ -187,32 +186,6 @@ class RotatedIconTests(unittest.TestCase):
         self.assertEqual(sorted(roticons.ICONS), sorted([
             'WeaponCrowbar', 'WeaponSword', 'WeaponSawedOffShotgun', 'WeaponLAW', 'WeaponNanoSword',
             'WeaponRifle', 'WeaponFlamethrower', 'WeaponGEPGun', 'WeaponPlasmaRifle']))
-
-
-class PinIconTests(unittest.TestCase):
-    def setUp(self):
-        self.tmp = temp_dir(self)
-
-    def test_should_outline_every_glyph_pixel_edge_when_building_the_pin(self):
-        rows = pinicon.pin_rows()
-        self.assertEqual(len(rows), 16)
-        self.assertTrue(all(len(r) == 16 for r in rows))
-        for y in range(16):
-            for x in range(16):
-                if rows[y][x] != 1:
-                    continue
-                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                    nx, ny = x + dx, y + dy
-                    if 0 <= nx < 16 and 0 <= ny < 16:
-                        self.assertNotEqual(rows[ny][nx], 0, (x, y, dx, dy))
-
-    def test_should_write_masked_pcx_with_key_white_and_outline_when_generating(self):
-        out = os.path.join(self.tmp, 'PinIcon.pcx')
-        pinicon.generate(out)
-        w, h, rows, pal = read_pcx(out)
-        self.assertEqual((w, h), (16, 16))
-        self.assertEqual(rows, [bytes(r) for r in pinicon.pin_rows()])
-        self.assertEqual(pal[:3], [(255, 0, 255), (255, 255, 255), (0, 0, 0)])
 
 
 class PngDecodeTests(unittest.TestCase):

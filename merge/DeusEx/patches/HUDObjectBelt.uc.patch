@@ -1,6 +1,6 @@
 --- a/HUDObjectBelt.uc
 +++ b/HUDObjectBelt.uc
-@@ -8,6 +8,151 @@
+@@ -8,6 +8,147 @@
  
  var int	KeyRingSlot;
  var Bool bInteractive;
@@ -31,10 +31,6 @@
 +// wheel's curation, leaving belt placement to bStockBeltPlacement.
 +// False (the default) lets the game decide what is on the belt.
 +var globalconfig bool bStockWheel;
-+
-+// Controller merge: pinned item types by class name (DeusEx.WeaponGEPGun),
-+// always kept on the belt or the tools wheel while usable
-+var globalconfig string PinnedItems[16];
 +
 +// Controller merge: game speed while the gamepad weapon or tools wheel
 +// is open, as a fraction of normal. 0 (unset) means 0.25; 1 turns the
@@ -152,7 +148,7 @@
  
  // Defaults
  var Texture texBackgroundLeft;
-@@ -29,6 +174,1529 @@
+@@ -29,6 +170,1447 @@
  	CreateNanoKeySlot();
  
  	PopulateBelt();
@@ -476,61 +472,13 @@
 +// gamepad weapon wheel draws the belt, so it follows. The tools wheel
 +// draws BuildToolList. HideReason keeps an item off: an empty gun, a
 +// superseded melee weapon, Triangle's consumables, or (with the stock
-+// wheel) food while healthy. A pinned item always
-+// shows, hidden or not, and wins the cut when a page is full; pins don't
-+// change where it sits. ExplainBelt (the WhyBelt console command)
++// wheel) food while healthy. ExplainBelt (the WhyBelt console command)
 +// reports each decision.
 +// ----------------------------------------------------------------------
 +
 +function bool IsCurated()
 +{
 +	return !default.bStockWheel;
-+}
-+
-+static function bool IsPinned(Inventory item)
-+{
-+	local int i;
-+	local string key;
-+
-+	if (item == None)
-+		return False;
-+	key = string(item.Class);
-+	for (i=0; i<ArrayCount(default.PinnedItems); i++)
-+		if (default.PinnedItems[i] ~= key)
-+			return True;
-+	return False;
-+}
-+
-+// Pins or unpins the item's type, saved to the main ini at once. Returns
-+// the new state. A full pin list leaves the item unpinned.
-+static function bool TogglePin(Inventory item)
-+{
-+	local int i;
-+	local string key;
-+
-+	if (item == None)
-+		return False;
-+	key = string(item.Class);
-+
-+	for (i=0; i<ArrayCount(default.PinnedItems); i++)
-+	{
-+		if (default.PinnedItems[i] ~= key)
-+		{
-+			default.PinnedItems[i] = "";
-+			StaticSaveConfig();
-+			return False;
-+		}
-+	}
-+	for (i=0; i<ArrayCount(default.PinnedItems); i++)
-+	{
-+		if (default.PinnedItems[i] == "")
-+		{
-+			default.PinnedItems[i] = key;
-+			StaticSaveConfig();
-+			return True;
-+		}
-+	}
-+	return False;
 +}
 +
 +// The weapon's place on the belt, lowest first: melee, pistols, the
@@ -641,18 +589,16 @@
 +}
 +
 +// Fills pickItems[0..numPicked-1] with up to cap entries: weapons when
-+// bTools is False, tools wheel items when True. Hidden items take part
-+// only when pinned. Pinned items win the cut; the result is ordered by
-+// rank alone.
++// bTools is False, tools wheel items when True, lowest rank first.
++// Hidden items never take part.
 +function CollectPicks(DeusExPlayer p, bool bTools, int cap)
 +{
 +	local Inventory inv;
 +	local Inventory cand[64];
-+	local int candRank[64], candKey[64];
++	local int candRank[64];
 +	local int n, i, j, rank, best;
 +	local Inventory tItem;
-+	local int tRank, tKey;
-+	local bool bPinned;
++	local int tRank;
 +
 +	numPicked = 0;
 +	for (inv=p.Inventory; (inv != None) && (n < ArrayCount(cand)); inv=inv.Inventory)
@@ -663,32 +609,14 @@
 +			rank = WeaponRank(inv);
 +		if (rank < 0)
 +			continue;
-+		bPinned = IsPinned(inv);
-+		if (!bPinned && (HideReason(inv, p) != ""))
++		if (HideReason(inv, p) != "")
 +			continue;
 +		cand[n] = inv;
 +		candRank[n] = rank;
-+		candKey[n] = rank;
-+		if (bPinned)
-+			candKey[n] -= 1000;
 +		n++;
 +	}
 +
-+	// selection sort by key (pins first), keep the first cap
-+	for (i=0; i<n; i++)
-+	{
-+		best = i;
-+		for (j=i+1; j<n; j++)
-+			if (candKey[j] < candKey[best])
-+				best = j;
-+		tItem = cand[i]; cand[i] = cand[best]; cand[best] = tItem;
-+		tRank = candRank[i]; candRank[i] = candRank[best]; candRank[best] = tRank;
-+		tKey = candKey[i]; candKey[i] = candKey[best]; candKey[best] = tKey;
-+	}
-+	if (n > cap)
-+		n = cap;
-+
-+	// order what made the cut by rank alone
++	// selection sort by rank, then keep the first cap
 +	for (i=0; i<n; i++)
 +	{
 +		best = i;
@@ -698,6 +626,8 @@
 +		tItem = cand[i]; cand[i] = cand[best]; cand[best] = tItem;
 +		tRank = candRank[i]; candRank[i] = candRank[best]; candRank[best] = tRank;
 +	}
++	if (n > cap)
++		n = cap;
 +
 +	for (i=0; i<n; i++)
 +		pickItems[i] = cand[i];
@@ -874,7 +804,7 @@
 +}
 +
 +// Whether item is one of role slot's tap weapons, the ones a D-pad tap
-+// cycles: usable, not superseded unless pinned, and in the slot's ranks.
++// cycles: usable, not superseded, and in the slot's ranks.
 +// The crossbow counts for the non-lethal slot only while tranquilizer
 +// darts are carried. R3's one-shots (ThrowSlot) are the throwables and the
 +// PS20.
@@ -890,7 +820,7 @@
 +		return (ChargedPickup(item) != None);
 +	if (!IsUsableWeapon(item))
 +		return False;
-+	if ((SupersededBy(item, p) != None) && !IsPinned(item))
++	if (SupersededBy(item, p) != None)
 +		return False;
 +
 +	rank = WeaponRank(item);
@@ -1523,13 +1453,13 @@
 +
 +// Puts the role weapons in slots 1-4 and the other ranked weapons in
 +// slots 5-9, and takes everything else off. When more than five others
-+// qualify, unpinned ones with the highest rank give way first. Slot 0
++// qualify, the ones with the highest rank give way. Slot 0
 +// stays the nanokey ring's.
 +function CurateBelt(DeusExPlayer p)
 +{
 +	local Inventory want[10], rest[10];
 +	local Inventory cur;
-+	local int i, j, n;
++	local int i, n;
 +
 +	want[1] = RoleMelee(p);
 +	want[2] = RoleSidearm(p);
@@ -1545,18 +1475,9 @@
 +			n++;
 +		}
 +
-+	// drop the highest-ranked unpinned extras until five remain
-+	while (n > 5)
-+	{
-+		for (i=n-1; i>=0; i--)
-+			if (!IsPinned(rest[i]))
-+				break;
-+		if (i < 0)
-+			i = n - 1;
-+		for (j=i; j<n-1; j++)
-+			rest[j] = rest[j+1];
-+		n--;
-+	}
++	// rest is in rank order: drop the highest-ranked extras past five
++	if (n > 5)
++		n = 5;
 +	for (i=0; i<n; i++)
 +		want[5+i] = rest[i];
 +
@@ -1605,7 +1526,7 @@
 +	local Inventory inv;
 +	local string line, reason;
 +	local int i, n;
-+	local bool bPinned, bOnTools;
++	local bool bOnTools;
 +
 +	BuildToolList(p);
 +	WhyLine(p, "WhyBelt: curated belt " $ Eval(IsCurated(), "on", "off (bStockWheel=True)")
@@ -1616,7 +1537,6 @@
 +		if (!inv.bDisplayableInv)
 +			continue;
 +		n++;
-+		bPinned = IsPinned(inv);
 +		reason = HideReason(inv, p);
 +		line = inv.ItemName $ ": ";
 +
@@ -1630,14 +1550,10 @@
 +			}
 +			else if (!IsCurated())
 +				line = line $ "off the belt, curation is off";
-+			else if ((reason != "") && !bPinned)
++			else if (reason != "")
 +				line = line $ "off the belt, " $ reason;
 +			else
 +				line = line $ "off the belt, slots 5-9 are full of weapons ranked ahead of it";
-+			if (bPinned)
-+				line = line $ ", pinned";
-+			if (bPinned && (reason != ""))
-+				line = line $ " (shown despite: " $ reason $ ")";
 +			if (IsDryWeapon(inv) && !IsEmptyWeapon(inv))
 +				line = line $ ", loaded type empty: switch the other type by hand";
 +		}
@@ -1649,12 +1565,10 @@
 +					bOnTools = True;
 +			if (bOnTools)
 +				line = line $ "tools page";
-+			else if ((reason != "") && !bPinned)
++			else if (reason != "")
 +				line = line $ "off the tools page, " $ reason;
 +			else
 +				line = line $ "off the tools page, the page is full";
-+			if (bPinned)
-+				line = line $ ", pinned";
 +		}
 +		else if (inv.IsA('Lockpick'))
 +			line = line $ "not on the wheels: interact with a lock to draw one";
@@ -1682,7 +1596,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -109,7 +1777,8 @@
+@@ -109,7 +1691,8 @@
  		gc.SetTileColor(colBackground);
  
  	gc.DrawTexture(  2, 6, 9, 54, 0, 0, texBackgroundLeft);
@@ -1692,7 +1606,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -133,6 +1802,14 @@
+@@ -133,6 +1716,14 @@
  		else
  			gc.SetTileColor(colBorder);
  
@@ -1707,7 +1621,7 @@
  		gc.DrawTexture(  0, 0, 256, 69, 0, 0, texBorder[0]);
  		gc.DrawTexture(256, 0, 256, 69, 0, 0, texBorder[1]);
  		gc.DrawTexture(512, 0,  29, 69, 0, 0, texBorder[2]);
-@@ -281,6 +1958,13 @@
+@@ -281,6 +1872,13 @@
           FirstPos = 1;
           if ((Player.Level.NetMode != NM_Standalone) && (Player.bBeltIsMPInventory))
              FirstPos = 0;
@@ -1721,7 +1635,7 @@
  			for (i=FirstPos; IsValidPos(i); i++)
           {
  				if ((objects[i].GetItem() == None) && ( (Player.Level.NetMode == NM_Standalone) || (!Player.bBeltIsMPInventory) || (newItem.TestMPBeltSpot(i))))
-@@ -288,6 +1972,7 @@
+@@ -288,6 +1886,7 @@
  					break;
              }
           }
@@ -1729,7 +1643,7 @@
  			if (!IsValidPos(i))
  			{
  				if (bOverride)
-@@ -331,6 +2016,64 @@
+@@ -331,6 +1930,64 @@
  }
  
  // ----------------------------------------------------------------------
@@ -1794,7 +1708,7 @@
  // GetObjectFromBelt()
  // ----------------------------------------------------------------------
  
-@@ -407,6 +2150,7 @@
+@@ -407,6 +2064,7 @@
  
  defaultproperties
  {

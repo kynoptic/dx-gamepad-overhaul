@@ -164,7 +164,3 @@ class DXControllerTextures extends Object;
 #exec TEXTURE IMPORT NAME=InvRot_WeaponFlamethrower FILE=Textures\InvRot_WeaponFlamethrower.pcx MIPS=Off FLAGS=2
 #exec TEXTURE IMPORT NAME=InvRot_WeaponGEPGun FILE=Textures\InvRot_WeaponGEPGun.pcx MIPS=Off FLAGS=2
 #exec TEXTURE IMPORT NAME=InvRot_WeaponPlasmaRifle FILE=Textures\InvRot_WeaponPlasmaRifle.pcx MIPS=Off FLAGS=2
-
-// Controller merge: the pushpin RadialMenuWindow draws on pinned items,
-// drawn by tools/make_pin_icon.py (white glyph to tint, black outline).
-#exec TEXTURE IMPORT NAME=PinIcon FILE=Textures\PinIcon.pcx MIPS=Off FLAGS=2
