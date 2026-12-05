@@ -536,10 +536,16 @@ function DrawEntry(GC gc, int i, float cx, float cy)
         gc.DrawPattern(cx + IconX, cy + IconY, IconW, IconH, 0, 0, Texture'Solid');
     }
 
+    // an augmentation's icon is translucent, as the HUD's active
+    // augmentations draw it (HUDActiveItemBase): its dark backdrop adds
+    // nothing; an item's icon is masked, as the belt draws it
     tex = EntryIcon(i, srcW, srcH);
     if (tex != None)
     {
-        gc.SetStyle(DSTY_Masked);
+        if (Augmentation(entryActor[i]) != None)
+            gc.SetStyle(DSTY_Translucent);
+        else
+            gc.SetStyle(DSTY_Masked);
         gc.SetTileColorRGB(255, 255, 255);
         gc.DrawStretchedTexture(cx + IconX, cy + IconY, IconW, IconH, 0, 0, srcW, srcH, tex);
     }
