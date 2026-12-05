@@ -1,0 +1,4 @@
+# Pinned toolchain (managed by mise)
+[tools]
+node = "24"
+python = "3.14"
