@@ -197,3 +197,7 @@ likely owner, what the expected behaviour would be. Then stop. For
 user-owned code the user fixes it directly; for stock code the user
 decides whether to add a runtime patch. A UScript band-aid hides the
 real defect and can mask further changes on the native side.
+
+## Private data
+
+Never copy text from another repository, a personal file, or an archive into this repo — not into code, tests, fixtures, docs, commit messages, or PR text. That covers names, email addresses, employer terms, home-directory paths, and private repo names, even where a real one would make a test more realistic. Invent an example of the same shape instead: `Morgan` for a name, `ACME` for an employer, `team-list@example.org` for an address, `/Users/someone/` for a home path.
