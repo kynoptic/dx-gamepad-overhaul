@@ -1606,22 +1606,26 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -133,6 +1716,14 @@
+@@ -133,6 +1716,18 @@
  		else
  			gc.SetTileColor(colBorder);
  
-+		// Controller merge: the pad row crops the frame to its four slots and
-+		// the throwable cell, and closes it with the right end piece
++		// Controller merge: the pad row crops the frame to its cells as the
++		// full belt lays it out (the first piece up to 256, the second after
++		// it, never one texture stretched past its width), and closes it
++		// with the right end piece
 +		if (bPadRow)
 +		{
-+			gc.DrawTexture(0, 0, RowWidth() + 8, 69, 0, 0, texBorder[0]);
++			gc.DrawTexture(0, 0, FMin(RowWidth() + 8, 256), 69, 0, 0, texBorder[0]);
++			if (RowWidth() + 8 > 256)
++				gc.DrawTexture(256, 0, RowWidth() + 8 - 256, 69, 0, 0, texBorder[1]);
 +			gc.DrawTexture(RowWidth() + 8, 0, 29, 69, 0, 0, texBorder[2]);
 +			return;
 +		}
  		gc.DrawTexture(  0, 0, 256, 69, 0, 0, texBorder[0]);
  		gc.DrawTexture(256, 0, 256, 69, 0, 0, texBorder[1]);
  		gc.DrawTexture(512, 0,  29, 69, 0, 0, texBorder[2]);
-@@ -281,6 +1872,13 @@
+@@ -281,6 +1876,13 @@
           FirstPos = 1;
           if ((Player.Level.NetMode != NM_Standalone) && (Player.bBeltIsMPInventory))
              FirstPos = 0;
@@ -1635,7 +1639,7 @@
  			for (i=FirstPos; IsValidPos(i); i++)
           {
  				if ((objects[i].GetItem() == None) && ( (Player.Level.NetMode == NM_Standalone) || (!Player.bBeltIsMPInventory) || (newItem.TestMPBeltSpot(i))))
-@@ -288,6 +1886,7 @@
+@@ -288,6 +1890,7 @@
  					break;
              }
           }
@@ -1643,7 +1647,7 @@
  			if (!IsValidPos(i))
  			{
  				if (bOverride)
-@@ -331,6 +1930,64 @@
+@@ -331,6 +1934,64 @@
  }
  
  // ----------------------------------------------------------------------
@@ -1708,7 +1712,7 @@
  // GetObjectFromBelt()
  // ----------------------------------------------------------------------
  
-@@ -407,6 +2064,7 @@
+@@ -407,6 +2068,7 @@
  
  defaultproperties
  {
