@@ -35,6 +35,7 @@ What changes for players in each release of Deus Ex Gamepad Overhaul. Build and 
 
 ### Fixed
 
+- **The pad belt's frame no longer breaks two-thirds along.** Its top and bottom edges now run straight to the right end.
 - **The "too heavy to lift" message no longer repeats.** It showed again and again while you looked at something too heavy.
 
 ## [0.9.0] - 2026-11-28
