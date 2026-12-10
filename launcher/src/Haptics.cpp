@@ -345,8 +345,9 @@ namespace
     //  - Explosions, fire and shock: long surging 50-130 Hz swells,
     //    crackling 55-105 Hz, and irregular 85-370 Hz buzz on each side.
     //  - Footsteps: one actuator per foot, set by feel in play. A hard floor
-    //    is sharp: a click and a 1 ms rise on a short falling tone, done in
-    //    about 50 ms, with wood a little longer and metal a faint ring. Carpet
+    //    is sharp: a two-cycle click and a 1 ms rise on a falling tone at
+    //    110-220 Hz, where the hand is most sensitive, done in about 25 ms; a
+    //    95>70 Hz tone felt squishy. Wood is lowest and metal has a faint ring. Carpet
     //    and earth are smooth: a sine that swells over 30 ms and has no click,
     //    at 50-55 Hz so it stays above the hand's threshold without harmonics.
     //    Water follows the RDR2 mod's tuned recipe.
@@ -405,10 +406,10 @@ namespace
         // recorded wave is quieter too.
         { L"step_soft",     L"ambient; alternate 0.85; ref 0.75; tone 55 k35 d18 a0.3" },
         { L"step_earth",    L"ambient; alternate 0.85; ref 0.45; tone 50 k28 d18 a0.45; noise 60-140 k25 d12 a0.06" },
-        { L"step_metal",    L"ambient; alternate 0.85; ref 0.45; vary 0.06 0.2; click 300 a0.35; tone 120>105 k1 d10 a0.7; tone 190 k1 d28 a0.1 @8" },
-        { L"step_tile",     L"ambient; alternate 0.85; ref 0.45; click 320 c1.5 a0.45; tone 130>100 k1 d6 a0.65" },
-        { L"step_wood",     L"ambient; alternate 0.85; ref 0.45; click 260 a0.35; tone 105>85 k1 d12 a0.6; tone 60 k2 d14 a0.2" },
-        { L"step_stone",    L"ambient; alternate 0.85; ref 0.45; vary 0.06 0.2; click 220 a0.35; tone 95>70 k1 d9 a0.75" },
+        { L"step_metal",    L"ambient; alternate 0.85; ref 0.45; vary 0.06 0.2; click 300 c2 a0.4; tone 200>180 k1 d6 a0.65; tone 260 k1 d24 a0.1 @6" },
+        { L"step_tile",     L"ambient; alternate 0.85; ref 0.45; click 320 c2 a0.55; tone 220>180 k1 d4 a0.6" },
+        { L"step_wood",     L"ambient; alternate 0.85; ref 0.45; click 200 c2 a0.45; tone 140>110 k1 d7 a0.55; tone 80 k1 d8 a0.15" },
+        { L"step_stone",    L"ambient; alternate 0.85; ref 0.45; vary 0.06 0.2; click 240 c2 a0.5; tone 170>130 k1 d5 a0.65" },
         { L"step_water",    L"ambient; alternate 0.85; ref 0.45; noise 170-260 k100 h150 d100 a0.8; tone 35 w1 k20 h300 d80 a0.15 @350" },
         { L"water_enter",   L"tone 50>30 w1 k3 h60 d150 a0.9; tone 220 w3 k20 h200 d250 a0.4 j0.7 l25 @30; noise 40-200 k5 d250 a0.4" },
         // Body
