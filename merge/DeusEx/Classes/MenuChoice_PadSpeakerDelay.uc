@@ -58,6 +58,6 @@ defaultproperties
      numTicks=51
      endValue=500.000000
      defaultValue=60.000000
-     HelpText="Holds the controller speaker's sounds back so they land with the TV's. Each move plays a knock on both: set it where they sound as one."
+     HelpText="Holds the controller speaker's sounds and the footstep haptics back so they land with the TV's sound. Each move plays a knock on both: set it where they sound as one."
      actionText="Controller Speaker |&Delay"
 }

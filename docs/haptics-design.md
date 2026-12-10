@@ -14,6 +14,8 @@ A recipe that samples a wave, fits it point by point, or copies its event timing
 
 Randomness makes a repeated cue its own: prefer `vary`, or a layer with a random level (`j`), to fixed timing for anything the game plays over and over.
 
+A footstep waits for its sound. The game sends the cue in the tick it plays the sound, but the sound takes the TV's audio path and the haptic doesn't; with a receiver in the chain the gap was measured at 260 ms, most of the 330 ms between a run's steps, so each step was felt nearer the previous step's sound than its own. `PadHaptics.Step` passes the player's Controller Speaker Delay to `GamepadFeel` as a fourth value, and the launcher starts the cue that late (`Haptics::Delayed` for a recipe, a wait for a recorded wave). Cues that answer the trigger or the picture aren't delayed.
+
 ## A cue must fit its cadence
 
 The launcher starts a new voice, one playing copy of a recipe, on every cue and drops the oldest at 12. A cue longer than the gap between its starts stacks: ten lock ticks at 90 ms, each a second long, summed to a near-constant buzz. So a cue the game repeats finishes before the game fires it again.

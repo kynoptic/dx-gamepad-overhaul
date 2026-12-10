@@ -1844,7 +1844,7 @@ void CGamepad::HapticsFeel(const wchar_t* const pszArgs, FOutputDevice& Ar)
     const std::wstring sName = LowerCopy(TakeWord(pszArgs, sRest));
     if (sName.empty())
     {
-        Ar.Logf(L"GamepadFeel <recipe> [strength 0..2] [pan -1..1]");
+        Ar.Logf(L"GamepadFeel <recipe> [strength 0..2] [pan -1..1] [delay ms 0..1000]");
         return;
     }
     //Silenced covers no focus, disabled and no pad: nothing would play, and
@@ -1864,6 +1864,9 @@ void CGamepad::HapticsFeel(const wchar_t* const pszArgs, FOutputDevice& Ar)
     }
     float fStrength = 1.0f;
     float fPan = 0.0f;
+    //The delay holds a cue back so it lands with its sound, which the TV's
+    //audio path delays (footsteps, by the game's Controller Speaker Delay).
+    float fDelayMs = 0.0f;
     std::wstring sAfter;
     const std::wstring sStrength = TakeWord(sRest.c_str(), sAfter);
     if (!sStrength.empty())
@@ -1873,6 +1876,11 @@ void CGamepad::HapticsFeel(const wchar_t* const pszArgs, FOutputDevice& Ar)
         if (!sPan.empty())
         {
             fPan = static_cast<float>(_wtof(sPan.c_str()));
+            const std::wstring sDelay = TakeWord(sRest.c_str(), sAfter);
+            if (!sDelay.empty())
+            {
+                fDelayMs = static_cast<float>(_wtof(sDelay.c_str()));
+            }
         }
     }
     if (m_HD.IsRunning())
@@ -1899,16 +1907,17 @@ void CGamepad::HapticsFeel(const wchar_t* const pszArgs, FOutputDevice& Ar)
             const size_t iTake = Haptics::PickTake(Takes->second, fStrength, m_uSampleSeed >> 8,
                                                    Last != m_SampleLast.end() ? Last->second : SIZE_MAX);
             m_SampleLast[sName] = iTake;
-            m_HD.StartSample(Takes->second[iTake].pSample, pHD->Recipe, fStrength, fPan, m_fHDStrength);
+            m_HD.StartSample(Takes->second[iTake].pSample, pHD->Recipe, fStrength, fPan, m_fHDStrength, fDelayMs);
         }
         else
         {
-            m_HD.Start(pHD->Recipe, fStrength, fPan, m_fHDStrength);
+            m_HD.Start(fDelayMs > 0.0f ? Haptics::Delayed(pHD->Recipe, fDelayMs) : pHD->Recipe, fStrength, fPan, m_fHDStrength);
         }
     }
     else
     {
-        m_Mixer.Start(It->second.Recipe, fStrength, fPan, static_cast<double>(SDL_GetTicksNS()) / 1.0e6);
+        m_Mixer.Start(fDelayMs > 0.0f ? Haptics::Delayed(It->second.Recipe, fDelayMs) : It->second.Recipe, fStrength, fPan,
+                      static_cast<double>(SDL_GetTicksNS()) / 1.0e6);
     }
 }
 

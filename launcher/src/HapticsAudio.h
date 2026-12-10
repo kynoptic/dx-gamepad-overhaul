@@ -54,8 +54,9 @@ namespace Haptics
         // output's level setting,
         // kept apart from the cue's strength (see CWaveMixer::Start).
         void Start(const SRecipe& Recipe, float fStrength, float fPan, float fGain = 1.0f);
+        // fDelayMs holds a recorded wave back; hold a recipe back with Haptics::Delayed.
         void StartSample(const std::shared_ptr<const SSample>& pSample, const SRecipe& Recipe,
-                         float fStrength, float fPan, float fGain = 1.0f);
+                         float fStrength, float fPan, float fGain = 1.0f, float fDelayMs = 0.0f);
         void Clear();
 
         // Game sounds on the pad's speaker channels (1 and 2), beside the

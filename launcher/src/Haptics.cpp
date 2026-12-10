@@ -942,6 +942,17 @@ float CWaveMixer::SBiquad::Run(const float x)
     return y;
 }
 
+SRecipe Delayed(const SRecipe& Recipe, const float fDelayMs)
+{
+    SRecipe Out = Recipe;
+    const float fAdd = Clamp(fDelayMs, 0.0f, 1000.0f);
+    for (SLayer& Layer : Out.Layers)
+    {
+        Layer.fDelayMs += fAdd;
+    }
+    return Out;
+}
+
 CWaveMixer::CWaveMixer(const int iRate)
     : m_iRate(std::max(1000, iRate))
 {
@@ -1048,7 +1059,7 @@ void CWaveMixer::Start(const SRecipe& Recipe, const float fStrength, const float
 }
 
 void CWaveMixer::StartSample(const std::shared_ptr<const SSample>& pSample, const SRecipe& Recipe,
-                             const float fStrength, const float fPan, const float fGain)
+                             const float fStrength, const float fPan, const float fGain, const float fDelayMs)
 {
     if (!pSample || pSample->Frames() == 0 || pSample->iRate <= 0 || pSample->iChannels < 1)
     {
@@ -1061,6 +1072,7 @@ void CWaveMixer::StartSample(const std::shared_ptr<const SSample>& pSample, cons
     }
     Voice.pSample = pSample;
     Voice.dStep = static_cast<double>(pSample->iRate) / static_cast<double>(m_iRate) * static_cast<double>(Voice.fPitch);
+    Voice.nWait = static_cast<size_t>(std::lround(Clamp(fDelayMs, 0.0f, 1000.0f) / 1000.0f * static_cast<float>(m_iRate)));
     m_Voices.push_back(std::move(Voice));
 }
 
@@ -1108,6 +1120,11 @@ void CWaveMixer::Render(float* const pLeft, float* const pRight, const size_t nF
             const float fGainR = std::min(1.0f, 1.0f + Voice.fPan) * fScale;
             for (size_t f = 0; f < nFrames; ++f)
             {
+                if (Voice.nWait > 0)
+                {
+                    --Voice.nWait; //held back to land with a sound on the TV
+                    continue;
+                }
                 if (Voice.dPos >= static_cast<double>(nSrc))
                 {
                     break;

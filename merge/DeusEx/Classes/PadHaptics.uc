@@ -74,11 +74,13 @@ static function bool Ready(PlayerPawn p)
 // and pan runs -1 (left grip) to +1 (right grip).
 // ----------------------------------------------------------------------
 
-static function Feel(PlayerPawn p, string recipe, float strength, optional float pan)
+static function Feel(PlayerPawn p, string recipe, float strength, optional float pan, optional float delayMs)
 {
 	if ((strength < 0.02) || !Ready(p))
 		return;
-	p.ConsoleCommand("GamepadFeel" @ recipe @ FClamp(strength, 0.0, 2.0) @ FClamp(pan, -1.0, 1.0));
+	// delayMs holds the cue back so it lands with a sound the TV plays late.
+	p.ConsoleCommand("GamepadFeel" @ recipe @ FClamp(strength, 0.0, 2.0) @ FClamp(pan, -1.0, 1.0)
+		@ int(FClamp(delayMs, 0.0, 1000.0)));
 }
 
 // ----------------------------------------------------------------------
@@ -346,7 +348,10 @@ static function Step(DeusExPlayer p, float loudness)
 	// plays at 0.11, a quarter of the step recipes' ref of 0.45: a footstep
 	// is the quietest cue. 0.62 and then 0.31 both felt too prominent in play.
 	s = FClamp(loudness, 0.0, 1.0);
-	Feel(p, recipe, 0.03 + 0.08 * s * s);
+	// The step's sound reaches the TV late, by the Controller Speaker Delay the
+	// player set, so the cue waits that long. Shots and hits answer the
+	// trigger and the picture, and stay instant.
+	Feel(p, recipe, 0.03 + 0.08 * s * s, 0.0, class'PadSound'.default.PadSpeakerDelay);
 }
 
 // ----------------------------------------------------------------------

@@ -93,9 +93,11 @@ Sound Settings has three rows:
 | --- | --- | --- |
 | **Controller Speaker** | `PadSound.bPadSpeakerOff` in `User.ini` | Off keeps every sound on the TV for that player |
 | **Controller Speaker Volume** | `PadSound.PadSpeakerVolume`, 0 to 255 | A slider on the game's OFF to MAX scale; the default, 127.5, is the middle of the slider and plays each sound at an eighth of its own level, and MAX at a quarter. It plays the menu's test sound on the pad as it moves |
-| **Controller Speaker Delay** | `PadSound.PadSpeakerDelay`, 0 to 500 ms, default 60 | How long the launcher holds each pad sound back |
+| **Controller Speaker Delay** | `PadSound.PadSpeakerDelay`, 0 to 500 ms, default 60 | How long the launcher holds each pad sound, and each footstep haptic, back |
 
 The pad's speaker skips the game's mixer and the TV, so without a delay its sounds land ahead of the picture and the TV's sounds. Moving the delay slider plays a soft, low knock on the TV and on the pad at once: set it where the two sound as one.
+
+Footstep haptics wait the same time, so a step is felt when its sound arrives, not before. Every other cue stays instant: a shot or a hit answers your trigger and the picture, which the TV doesn't delay.
 
 ## Launcher settings
 

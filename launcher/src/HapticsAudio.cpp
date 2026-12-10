@@ -61,6 +61,7 @@ struct CAudioOut::SImpl
         float   fPan;
         float   fGain;
         std::shared_ptr<const SSample> pSample; //set: play this instead of the recipe's layers
+        float   fDelayMs = 0.0f;                //holds a sample back
     };
 
     struct SSound
@@ -166,12 +167,12 @@ void CAudioOut::Start(const SRecipe& Recipe, const float fStrength, const float 
     std::lock_guard<std::mutex> Guard(m_pImpl->Lock);
     if (m_pImpl->Pending.size() < 64) //a stalled render thread must not grow this forever
     {
-        m_pImpl->Pending.push_back({ Recipe, fStrength, fPan, fGain, nullptr });
+        m_pImpl->Pending.push_back({ Recipe, fStrength, fPan, fGain, nullptr, 0.0f });
     }
 }
 
 void CAudioOut::StartSample(const std::shared_ptr<const SSample>& pSample, const SRecipe& Recipe,
-                            const float fStrength, const float fPan, const float fGain)
+                            const float fStrength, const float fPan, const float fGain, const float fDelayMs)
 {
     if (!IsRunning() || !pSample)
     {
@@ -180,7 +181,7 @@ void CAudioOut::StartSample(const std::shared_ptr<const SSample>& pSample, const
     std::lock_guard<std::mutex> Guard(m_pImpl->Lock);
     if (m_pImpl->Pending.size() < 64)
     {
-        m_pImpl->Pending.push_back({ Recipe, fStrength, fPan, fGain, pSample });
+        m_pImpl->Pending.push_back({ Recipe, fStrength, fPan, fGain, pSample, fDelayMs });
     }
 }
 
@@ -387,7 +388,7 @@ void CAudioOut::SImpl::Run(const std::wstring sHint)
         {
             if (Cue.pSample)
             {
-                Mixer.StartSample(Cue.pSample, Cue.Recipe, Cue.fStrength, Cue.fPan, Cue.fGain);
+                Mixer.StartSample(Cue.pSample, Cue.Recipe, Cue.fStrength, Cue.fPan, Cue.fGain, Cue.fDelayMs);
             }
             else
             {

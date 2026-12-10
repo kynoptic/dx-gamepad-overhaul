@@ -167,6 +167,11 @@ namespace Haptics
         double m_dDuckUntilMs = 0.0;
     };
 
+    // The recipe with every layer held back fDelayMs more, 0 to 1000 ms. A cue
+    // that follows a sound on the TV (a footstep) starts this late so it lands
+    // with the sound, which the TV's audio path delays; either mixer plays it.
+    SRecipe Delayed(const SRecipe& Recipe, float fDelayMs);
+
     // ---- Waveform mixer (HD haptics) -----------------------------------------
 
     // Level of one layer tMs after its recipe started, as a waveform plays it.
@@ -193,8 +198,10 @@ namespace Haptics
         // strength, which layer gates compare against; fGain is the output's
         // level setting on top of it.
         void Start(const SRecipe& Recipe, float fStrength, float fPan, float fGain = 1.0f);
+        // fDelayMs holds a recorded wave back, up to a second; a recipe is held
+        // back by starting Delayed(Recipe, ms) instead.
         void StartSample(const std::shared_ptr<const SSample>& pSample, const SRecipe& Recipe,
-                         float fStrength, float fPan, float fGain = 1.0f);
+                         float fStrength, float fPan, float fGain = 1.0f, float fDelayMs = 0.0f);
         void Render(float* pLeft, float* pRight, size_t nFrames); //overwrites both buffers
         bool IsIdle() const { return m_Voices.empty(); }
         size_t VoiceCount() const { return m_Voices.size(); }
@@ -231,6 +238,7 @@ namespace Haptics
             std::shared_ptr<const SSample> pSample; //a sample voice plays this instead of the layers
             double  dPos = 0.0;  //sample frames played
             double  dStep = 1.0; //sample frames per output frame
+            size_t  nWait = 0;   //output frames of silence before a sample voice starts
             float   fPitch = 1.0f; //this start's pitch factor from the recipe's vary
         };
         bool Admit(const SRecipe& Recipe, float fStrength, float fPan, float fGain, SVoice* pVoice);

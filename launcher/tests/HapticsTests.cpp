@@ -1349,6 +1349,46 @@ TEST_CASE("CWaveMixer plays a sample as recorded at its own rate, scaled by stre
     CHECK(Mixer.IsIdle());
 }
 
+TEST_CASE("Delayed holds every layer back by the delay, up to a second, and leaves the recipe alone at zero")
+{
+    const SRecipe R = Parse(L"ambient; click 200 a1; tone 100 d10 a1 @20");
+    const SRecipe D = Delayed(R, 100.0f);
+    REQUIRE(D.Layers.size() == 2);
+    CHECK(D.Layers[0].fDelayMs == doctest::Approx(100.0f));
+    CHECK(D.Layers[1].fDelayMs == doctest::Approx(120.0f));
+    CHECK(D.bAmbient);
+    CHECK(Delayed(R, 5000.0f).Layers[0].fDelayMs == doctest::Approx(1000.0f));
+    CHECK(Delayed(R, -5.0f).Layers[1].fDelayMs == doctest::Approx(20.0f));
+}
+
+TEST_CASE("CWaveMixer plays a delayed recipe silent until the delay, then as the undelayed one")
+{
+    const SRecipe R = Parse(L"tone 100 k1 d10 a1");
+    CWaveMixer Plain(48000);
+    Plain.Start(R, 1.0f, 0.0f);
+    const SRendered P = RenderFor(Plain, 300.0);
+    CWaveMixer Held(48000);
+    Held.Start(Delayed(R, 100.0f), 1.0f, 0.0f);
+    const SRendered H = RenderFor(Held, 300.0);
+    for (size_t i = 0; i < 4800; i += 53) CHECK(H.L[i] == Near(0.0));
+    for (size_t i = 0; i < 2400; i += 37) CHECK(H.L[4800 + i] == doctest::Approx(P.L[i]).epsilon(1e-3));
+    CHECK(Held.IsIdle());
+}
+
+TEST_CASE("CWaveMixer holds a delayed sample back, then plays it whole and retires it")
+{
+    const std::vector<float> Frames(480, 0.5f);
+    CWaveMixer Mixer(48000);
+    Mixer.StartSample(MakeSample(48000, 1, Frames), Parse(L"ref 0.5; tone 1"), 0.5f, 0.0f, 1.0f, 100.0f);
+    CHECK(Mixer.VoiceCount() == 1);
+    const SRendered S = RenderFor(Mixer, 200.0);
+    for (size_t i = 0; i < 4800; i += 53) CHECK(S.L[i] == Near(0.0));
+    CHECK(S.L[4800] == doctest::Approx(0.5f).epsilon(1e-4));
+    CHECK(S.L[4800 + 479] == doctest::Approx(0.5f).epsilon(1e-4));
+    CHECK(S.L[4800 + 481] == Near(0.0));
+    CHECK(Mixer.IsIdle());
+}
+
 TEST_CASE("CWaveMixer resamples a sample to the output rate and keeps stereo sides apart")
 {
     //24 kHz stereo, 400 ms: left a 50 Hz sine, right silent.
