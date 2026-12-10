@@ -19,7 +19,7 @@ Each cue is a named recipe the launcher plays. A cue has a rumble recipe and an 
 | Augmentations | `aug_on`, `aug_off` | |
 | Entering water | `water_enter` | |
 | Any other view shake | `shake` | |
-| Weapon and tool wheel | `ui_tick` | |
+| Wheels and hold strips | `ui_tick` | |
 | Camera countdown | `detect` | |
 
 [The haptics sound map](haptics-sound-map.md) names the code that fires each cue and the game sound that plays with it.

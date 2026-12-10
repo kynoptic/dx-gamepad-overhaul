@@ -27,7 +27,7 @@ A DualSense on a USB cable gets everything. Over Bluetooth it gets rumble and tr
 | Augmentations | A cue when one turns on or off |
 | Entering water | A cue as your feet go under |
 | Any other view shake | Scripted quakes, shake triggers, dog and karkian bites |
-| Weapon and tool wheel | A detent as the highlight moves to a new slot |
+| Wheels and hold strips | A detent as the highlight moves to a new slot or entry |
 | Camera countdown | A pulse that quickens as a camera's alarm nears. Off unless `bHapticDetect` is on |
 
 A pad has two rumble strengths, a heavy one in the left grip and a light one in the right. The launcher plays each part of a cue on one or the other by its frequency, so a low thud and a sharp click feel different.
