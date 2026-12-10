@@ -1,10 +1,13 @@
 //=============================================================================
 // ControllerConsole — engine Console subclass.
 //
-// Stateless event forwarder. Intercepts the gamepad events that the
-// binding system can't deliver cleanly (axis-to-button for the triggers,
-// press+release pair for L-stick click) and forwards them to the pawn.
-// Everything else falls through to Super.
+// Event forwarder. Intercepts the gamepad events that the binding system
+// can't deliver cleanly (axis-to-button for the triggers, and the buttons
+// whose tap, hold and release each do something different) and forwards
+// them to the pawn, the wheel (RadialMenuWindow) and the hold strips
+// (RolePickerWindow). The only state it keeps is press bookkeeping: tap
+// timers, the Triangle/R1 swap and the crouch latch. Everything else
+// falls through to Super.
 //
 // Engine-routed via [Engine.Engine] Console=DXController.ControllerConsole
 // in DeusEx.ini.

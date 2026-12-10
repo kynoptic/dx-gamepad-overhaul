@@ -10,13 +10,21 @@
 //   - bOpen = false : window invisible, ticks idle.
 //   - Open(WM_Weapon)   : show the weapon wheel.
 //   - Open(WM_Aug)      : show the aug wheel.
+//   - Open(WM_Tools)    : show the tools and consumables page. With the
+//                         curated belt it is the only item page
+//                         (ItemsOnly); otherwise L1 flips between it and
+//                         the weapon wheel (FlipPage).
+//   - OpenLatched()     : open for a held button, R1 in play, and stay
+//                         open until its release, a confirm or a cancel
+//                         (bLatched). BeginTriangleHold and its siblings
+//                         keep the name of the button that first did this.
 //   - UpdateStick(x, y) : called every right-stick axis event while open.
 //   - Close(bApply)     : dispatch selection at button-release time, hide
 //                         immediately. bOpen becomes false right away.
 //=============================================================================
 class RadialMenuWindow extends HUDBaseWindow;
 
-// Wheel mode values; matches the spec's EWheelMode.
+// Wheel mode values.
 const WM_None      = 0;
 const WM_Weapon    = 1;
 const WM_Aug       = 2;
@@ -56,7 +64,7 @@ var bool  bOpen;
 var bool  bSticky;
 var Inventory sourceItem;
 var Window    stickySourceScreen;  // the persona screen the wheel was opened from
-var int   mode;            // WM_None | WM_Weapon | WM_Aug | WM_BeltAssign
+var int   mode;            // WM_None | WM_Weapon | WM_Aug | WM_BeltAssign | WM_Tools
 var float stickX, stickY;  // latest right-stick sample, -1000..1000
 var int   highlightedSlot; // 0..9 or -1 if in deadzone / wheel closed
 var Augmentation augSlots[10];  // null where slot is empty
