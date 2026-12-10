@@ -29,6 +29,8 @@ Everything here comes on top of DXController's own features. [The controls page]
 - **Inventory.** Square on the inventory screen arranges the grid, a long weapon turns a quarter turn in move mode, and a pickup that doesn't fit repacks the grid to make room.
 - **Ammo switching.** When the loaded ammo runs out, the weapon loads a matching type you carry, such as shotgun sabot after shells. An optional setting draws another weapon when the gun in hand runs dry.
 
+![The pad belt with a strip of three non-lethal weapons above it, the riot prod highlighted and named](screenshots/overhaul-hold-strip.webp)
+
 ![The inventory screen, with the belt below it and PlayStation button hints along the bottom](screenshots/overhaul-inventory.webp)
 
 ### Prompts
