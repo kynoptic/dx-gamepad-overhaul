@@ -4,6 +4,8 @@ Build, tooling and internal changes in each release of Deus Ex Gamepad Overhaul.
 
 ## [Unreleased]
 
+- **The issue and pull request templates are this repository's own.** `.github/.no-distribute` keeps the shared copies out; the bug form asks for versions, pad and log, and the story and ADR templates are gone.
+
 ## [0.10.0] - 2026-12-09
 
 One window class behind every hold strip, a lint job that runs again, and the pin tooling gone with the pins.

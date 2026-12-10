@@ -1,105 +1,51 @@
 <!--
-Distributed from a shared template: change the source, not this copy.
+This repository's own template; .github/.no-distribute keeps the shared one out.
 
-PR title guidance: Summarize the solution, not the problem
-Use clear, solution-oriented title describing what the commits accomplish
-Example: "Add input validation for empty usernames"
-Avoid conventional commit format for PR titles (no "feat:", "fix:", etc.)
+Title: plain English for what the change does, such as "Show the ammo
+strip on a held D-pad button". No "feat:" or "fix:" prefix.
 
-Change class: delete the sections below that don't apply to this change. What
-remains declares the class, and the checklist gate fails on any box left
-unchecked — so deleting is how you scope, not skipping. A schema change keeps
-both the logic and schema sections.
-
-Checklist guidance: every item in a section you keep is in scope. Walk the tier
-ladder before marking anything *(optional)*: CLI → browser automation
-(mcp__claude-in-chrome__*) → other MCP/API tooling → human verification.
-Reserve *(optional)* for items that legitimately require human judgment with
-no automation path (subjective design review, third-party UI behind SSO
-with no API, physical hardware). Don't check a box you didn't verify.
+Delete each section below that the change doesn't touch. The checklist
+check fails on any box left unticked, so what stays is what you checked.
+Don't tick a box you didn't check.
 -->
 
 ## Summary
 
-Brief description of the changes and the problem being solved:
+<!-- What changes, and why. -->
 
-- Main changes implemented
-- Problem or issue addressed
-- Approach taken and rationale
+## What a player notices
 
-## Copy/UI changes
+<!-- The change as someone playing sees, hears or feels it, or "Nothing". -->
 
-<!-- Delete this section if the change renders nothing. -->
+## Game scripts
 
-- [ ] Rendered output checked against the acceptance criteria, not just the code
-- [ ] Screenshots or recordings attached for each changed view
-- [ ] Empty and error states verified, not just the populated happy path
+<!-- Keep for a change under merge/ or DXController/. -->
 
-### Accessibility gate
+- [ ] `merge/build.py` builds from this branch and every check passes
+- [ ] Edits to Transcended's classes are patches in `merge/DeusEx/patches`; no whole class is added
+- [ ] Setup's build in `launcher/setup/` still matches how `build.py` builds `DeusEx.u`
+- [ ] The pad layout table in `docs/features.md` matches the bindings
+- [ ] Tried in the game, on a copy of it
 
-<!--
-Four items, binary, merge conditions rather than aspirations. Their value is
-that they always get read — do not extend this list.
--->
+## Launcher, haptics and Setup
 
-- [ ] Keyboard reachable
-- [ ] Contrast passes WCAG AA
-- [ ] Touch targets ≥ 44px
-- [ ] Form controls labeled
+<!-- Keep for a change under launcher/. -->
 
-## Logic changes
+- [ ] `launcher/build-launcher.ps1` builds and its tests pass
+- [ ] Every repeated cue is in the cadence test in `launcher/tests/HapticsTests.cpp`
+- [ ] Every option has a menu setting
+- [ ] Every message Setup shows is in `launcher/setup/SetupFindings.cpp`
+- [ ] Each new source or test file has its `.vcxproj` and `.filters` entries
 
-<!-- Delete this section only if the change renders copy and nothing else. -->
+## Python tools
 
-### Automated testing
+<!-- Keep for a change under merge/ or tools/. -->
 
-- [ ] Unit tests pass
-- [ ] Integration tests pass
-- [ ] Full test suite passes
-- [ ] All quality checks pass (linting, type checking, etc.)
+- [ ] `py -X utf8 -m unittest discover -s merge -p "test_*.py"` passes, and the same with `-s tools`
 
-### Manual testing
+## Every change
 
-<!-- "Manual" describes how a human would verify these — not an exemption from automation.
-Drive UI flows with mcp__claude-in-chrome__* before treating anything as human-only. -->
-- [ ] Tested with representative data
-- [ ] Edge cases and error conditions verified
-- [ ] Performance impact assessed *(optional — quantitative judgment)*
-
-### Test coverage
-
-- [ ] Test coverage maintained or improved
-- [ ] Tests follow behavioral naming (`test_should_X_when_Y`)
-- [ ] Each new test was watched to fail before it passed
-
-### Code quality
-
-- [ ] Type annotations added for new code; type coverage did not decrease
-
-## Schema/model changes
-
-<!-- Keep the logic section above as well. Delete this one if no object, schema, or migration is touched. -->
-
-- [ ] ADR linked for the object-model change: `ADR-XXX`
-- [ ] Migration steps documented, including the rollback path
-- [ ] Migration exercised against representative data, not an empty database
-- [ ] Reversibility policy unchanged for the object, or the change applies to every mutation on it
-
-## Breaking changes
-
-- List any breaking changes to public APIs
-- Include migration steps or configuration changes needed
-
-## Documentation
-
-<!-- ADRs belong before this PR (design time). Changelog and migration guides belong at release time. -->
-- [ ] Docstrings added for new public functions
-- [ ] API documentation updated if public APIs added or changed
-- [ ] README updated if public-facing behavior changed
-
-## Additional context
-
-- Link to related issues or stories
-- Screenshots or examples (if applicable)
-- Notes for reviewers about specific areas of focus
-- Dependencies on other PRs or external changes
+- [ ] `py -X utf8 tools/check_public.py --all` finds nothing private
+- [ ] Nothing comes from another game: no file, no fitted value, no name
+- [ ] `CHANGELOG.md` or `DEVLOG.md` has the entry, in one file only
+- [ ] The docs that describe the change are updated

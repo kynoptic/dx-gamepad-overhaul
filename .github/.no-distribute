@@ -1,0 +1,11 @@
+# Opts this repo's .github/ files out of the shared distribution they came from.
+#
+# The distribution's local sync skips a .github/ folder that holds this file,
+# for copying and for drift detection.
+#
+# This repo keeps its own issue and pull request templates: the shared ones
+# are written for web applications, and this is a gamepad mod whose bug
+# reports come from players.
+#
+# The checklist workflow in workflows/ stops updating too. Remove this file
+# to rejoin the distribution; the templates will be overwritten.

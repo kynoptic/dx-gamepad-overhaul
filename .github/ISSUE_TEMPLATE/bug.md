@@ -1,74 +1,52 @@
 ---
 name: Bug
-about: Report a bug or issue
+about: Something in the overhaul doesn't work as it should
 title: ''
 labels: bug
 assignees: ''
 ---
 
 <!--
-Title guidance: Use plain English to describe what's broken or unexpected
-Example: "Crash when saving profile with empty username"
-Avoid conventional commit format for issues (no "fix:", "bug:", etc.)
+Title: say what goes wrong in plain words, such as
+"R2 stays stiff after the pistol is holstered".
+
+Write under each heading. The notes in these markers don't show in the
+finished report.
 -->
 
-## Summary
+## What happens
 
-<One line description of the bug.>
+<!-- What you see, hear or feel, and what you expected instead. -->
 
-## Job it breaks
+## Steps to reproduce
 
-<The one thing the person can no longer do.>
+<!-- Where you are in the game, what you hold, what you press. Say whether it happens every time. -->
+
+1.
+2.
+3.
+
+## Your setup
+
+<!-- The overhaul's version is the number in the Setup file's name, and Windows shows it under Installed apps. -->
+
+- **Overhaul version**:
+- **Game** (Steam or GOG):
+- **Community Update and Transcended versions**:
+- **Gamepad** (model, and USB or Bluetooth):
+- **Other mods, or a renderer you changed**:
+
+## Log
 
 <!--
-Bugs skip the story machinery — the broken job is usually obvious. No
-behavior-change field either: bugs restore behavior, they don't create it.
+For a problem in the game: attach
+Documents\Deus Ex\System\Deus Ex Gamepad Overhaul.log
+before you start the game again. The next start renames it to
+Deus Ex Gamepad Overhaul.old.log.
+
+For a problem with Setup: paste the text Setup showed.
 -->
 
-## Expected behavior
+## Screenshots or video
 
-<What should happen instead.>
-
-## Actual behavior
-
-<What actually happens (include error messages, logs, screenshots).>
-
-## Fix vs. workaround
-
-- **Fix**: <the proper repair>
-- **Workaround**: <what unblocks the person today, or "none">
-
-<!-- Keeps the cheap option visible next to the expensive one. -->
-
-## Proposed solution
-
-<How we'll fix it (technical approach if known).>
-
-## Ongoing tax
-
-<none | local | permanent — what must be supported forever once this is fixed.>
-
-<!-- How often people hit this is a `frequency:` label, not a field here. -->
-
-## Acceptance criteria (testable)
-
-- [ ] GIVEN … WHEN … THEN …
-- [ ] …
-- [ ] Documentation updated if needed
-
-## Testing strategy (test-first)
-
-<!--
-Follow test-first approach with meaningful behavioral tests
-Avoid vanity tests that only verify framework behavior or trivial operations
--->
-
-- **Unit tests**:
-- **Integration/E2E tests**:
-- **Edge cases**:
-- **Regression tests**:
-
-## Links
-
-- **ADRs**: `ADR-XXX`
-- **Related issues**: `#XXX`
+<!-- If you have any. -->
