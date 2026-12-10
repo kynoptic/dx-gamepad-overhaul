@@ -87,18 +87,11 @@ trailing whitespace.
 - **The build compiles the working tree, not a commit.** Another
   session's uncommitted edits ship in your packages. When `git status`
   shows changes that aren't yours, build from `git worktree add <dir> <sha>`.
-- **`--work` must not exist yet**, and after a hand install, which
-  replaces Transcended's `DeusEx.u` with the merge, the build needs
-  `--transcended-deusex` pointing at the original, or it fails against
-  the merged copy. Setup's install leaves Transcended's file as shipped.
 - **No `defaultproperties` change on an existing DXController class, and
   no default on a `transient` variable in a new class.** Both fail the
   checks; set the value at runtime.
 - **A new variable on `DeusExPlayer` goes after every stock variable.**
   `DeusEx.dll` reads the class by offset.
-- **Package hashes differ between builds of the same source**, in the
-  header GUID only. Compare by re-export; install `DeusEx.u` and
-  `DXController.u` as a pair.
 - **Setup repeats `build.py`'s `DeusEx` steps in C++.** Change both
   together; `release.py` refuses a release when their outputs differ.
 - **Build a release from a clean checkout of its tagged commit.** The
@@ -172,6 +165,7 @@ Update the relevant file as you learn things, not "eventually".
 | `THIRD-PARTY-NOTICES.md` | Every outside source and its terms |
 | `development.md` | Upstream's developer reference. Add UE1 language or engine quirks there, each with a concrete file reference; keep other edits small so upstream merges stay clean |
 | `docs/dxcontroller.md` | Upstream's README, kept as written |
+| `HOWTO-native-code-extensions.md` | Upstream's guide to shipping a native DLL with a script package |
 
 Document only high-level information or things that are not obvious and
 not easily discoverable by reading the code.
