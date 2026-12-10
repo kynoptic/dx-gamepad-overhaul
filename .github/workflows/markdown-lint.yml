@@ -24,11 +24,6 @@ jobs:
           node-version: '24'
           cache: 'npm'
 
-      # The lint rules are a git dependency, which npm fetches over SSH;
-      # a runner holds no SSH key, so fetch it over HTTPS.
-      - name: Fetch git dependencies over HTTPS
-        run: git config --global url."https://github.com/".insteadOf "ssh://git@github.com/"
-
       - name: Install dependencies
         run: npm ci
 
