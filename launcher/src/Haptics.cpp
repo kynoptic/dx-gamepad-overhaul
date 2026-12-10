@@ -344,10 +344,12 @@ namespace
     //    of the hit plays first and hands across.
     //  - Explosions, fire and shock: long surging 50-130 Hz swells,
     //    crackling 55-105 Hz, and irregular 85-370 Hz buzz on each side.
-    //  - Footsteps: one actuator per foot, about 110 ms at 28-55 Hz,
-    //    near flat; the material's texture on top follows the RDR2 mod's
-    //    tuned recipes (stone, gravel, wood, water), with a light tap for
-    //    metal's ring.
+    //  - Footsteps: one actuator per foot, set by feel in play. A hard floor
+    //    is sharp: a click and a 1 ms rise on a short falling tone, done in
+    //    about 50 ms, with wood a little longer and metal a faint ring. Carpet
+    //    and earth are smooth: a sine that swells over 30 ms and has no click,
+    //    at 50-55 Hz so it stays above the hand's threshold without harmonics.
+    //    Water follows the RDR2 mod's tuned recipe.
     //  - Landing: a
     //    65 Hz swell; harder landings go lower and longer.
     //  - Melee: a 50-70 ms full-level 60-70 Hz
@@ -399,14 +401,14 @@ namespace
         // Movement
         { L"land",          L"click 135 a0.4; tone 65 k25 h40 d20 a0.75; tone 50>38 w1 k5 h40 d60 a0.8 v0.7 @40; tone 34>26 w1 k10 h100 d150 a0.9 j0.4 l9 v1 @80" },
         { L"jump",          L"tone 50 w1 k20 h20 d20 a0.3" },
-        // Carpet is the faintest floor, at 60 percent of a hard floor: a0.4, and ref 0.75
-        // where the others have 0.45, so a recorded wave drops by the same share.
-        { L"step_soft",     L"ambient; alternate 0.85; ref 0.75; tone 28 w1 k20 h50 d30 a0.4" },
-        { L"step_earth",    L"ambient; alternate 0.85; ref 0.45; tone 30 w3 k10 h70 d30 a0.8 j0.4 l30; noise 60-180 k1 d12 a0.2" },
-        { L"step_metal",    L"ambient; alternate 0.85; ref 0.45; vary 0.06 0.2; tone 55 k2 h50 d45 a0.8; tone 190 w3 k10 h40 d30 a0.08 @130" },
-        { L"step_tile",     L"ambient; alternate 0.85; ref 0.45; tone 34 w1 k8 h55 d20 a0.7; click 320 c1.5 a0.5; tone 88 k1 d9 a0.35" },
-        { L"step_wood",     L"ambient; alternate 0.85; ref 0.45; tone 30 w1 k10 h60 d25 a0.7; click 260 a0.4; tone 105>95 k1 d26 a0.35" },
-        { L"step_stone",    L"ambient; alternate 0.85; ref 0.45; vary 0.06 0.2; tone 80 k1 h10 d8 a0.5; tone 50 k2 h50 d40 a0.8" },
+        // Carpet is the faintest floor: a0.3, and ref 0.75 where the others have 0.45, so a
+        // recorded wave is quieter too.
+        { L"step_soft",     L"ambient; alternate 0.85; ref 0.75; tone 55 k35 d18 a0.3" },
+        { L"step_earth",    L"ambient; alternate 0.85; ref 0.45; tone 50 k28 d18 a0.45; noise 60-140 k25 d12 a0.06" },
+        { L"step_metal",    L"ambient; alternate 0.85; ref 0.45; vary 0.06 0.2; click 300 a0.35; tone 120>105 k1 d10 a0.7; tone 190 k1 d28 a0.1 @8" },
+        { L"step_tile",     L"ambient; alternate 0.85; ref 0.45; click 320 c1.5 a0.45; tone 130>100 k1 d6 a0.65" },
+        { L"step_wood",     L"ambient; alternate 0.85; ref 0.45; click 260 a0.35; tone 105>85 k1 d12 a0.6; tone 60 k2 d14 a0.2" },
+        { L"step_stone",    L"ambient; alternate 0.85; ref 0.45; vary 0.06 0.2; click 220 a0.35; tone 95>70 k1 d9 a0.75" },
         { L"step_water",    L"ambient; alternate 0.85; ref 0.45; noise 170-260 k100 h150 d100 a0.8; tone 35 w1 k20 h300 d80 a0.15 @350" },
         { L"water_enter",   L"tone 50>30 w1 k3 h60 d150 a0.9; tone 220 w3 k20 h200 d250 a0.4 j0.7 l25 @30; noise 40-200 k5 d250 a0.4" },
         // Body

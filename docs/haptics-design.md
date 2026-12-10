@@ -4,9 +4,11 @@ The rules a haptic cue, trigger effect or pad-speaker sound follows in this over
 
 ## Where a cue's values come from
 
-A recipe is this repository's own: the cue's length, its level over time, its pitch over time and its side, in a few layers. The footstep textures and the heartbeat follow the RDR2 DualSense mod's recipes, which [the third-party notices](../THIRD-PARTY-NOTICES.md) credit.
+A recipe is this repository's own: the cue's length, its level over time, its pitch over time and its side, in a few layers. The water footstep and the heartbeat follow the RDR2 DualSense mod's recipes, which [the third-party notices](../THIRD-PARTY-NOTICES.md) credit.
 
-A footstep is the quietest cue. The game script sends a full run at strength 0.11 (`PadHaptics.Step`), a quarter of the step recipes' `ref` of 0.45, and carpet plays at 60 percent of a hard floor. Both levels were set by feel in play: a run at 0.62 and then at 0.31 felt too prominent, and carpet at the hard floors' `ref` felt too close to a hard floor.
+A footstep is the quietest cue. The game script sends a full run at strength 0.11 (`PadHaptics.Step`), a quarter of the step recipes' `ref` of 0.45, and carpet is the faintest floor. The level was set by feel in play: a run at 0.62 and then at 0.31 felt too prominent.
+
+A floor's hardness is the step's shape. A hard floor is sharp: a click and a 1 ms rise on a short falling tone, over in about 25 ms on stone and tile, a little longer on wood, with a faint ring on metal. Carpet and earth are smooth: a sine with no click that swells for about 30 ms. That sine sits at 50 to 55 Hz, because a lower one needs a triangle's harmonics to be felt, and those harmonics are what made carpet feel like a hard floor.
 
 A recipe that samples a wave, fits it point by point, or copies its event timings and levels is a copy of that wave and doesn't go in.
 
