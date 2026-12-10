@@ -386,11 +386,12 @@ namespace
     //    vibration alone people tell the families apart far better than the
     //    floors inside one. Each floor's attack, length and impacts follow the
     //    game's own step sounds for it.
-    //    Hard floors (stone, tile, wood, metal) are a heel tap and a quieter toe
-    //    tap, each a cycle or two, over in about 60 ms: more vibration reads as
-    //    softer ground, so a hard floor gets little of it. Stone is the highest
-    //    and has no tail, tile sits lower, wood has a short hollow tail and
-    //    metal a ring.
+    //    Hard floors (stone, tile, wood, metal) are short: more vibration reads
+    //    as softer ground, so a hard floor gets little of it. On the pad their
+    //    pitches blur together at a footstep's level, so they differ by
+    //    pattern and length instead: stone is one sharp tick, tile two ticks
+    //    70 ms apart, wood a lower, rounder knock, and metal a tick with a
+    //    ring that wavers (two tones 17 Hz apart).
     //    Carpet is one pitch with a slow rise and no click: a soft double swell.
     //    Earth and grass are loose ground: a scatter of single-cycle grains at
     //    random pitches over 150 ms, different every step.
@@ -450,10 +451,10 @@ namespace
         // recorded wave is quieter too.
         { L"step_soft",     L"ambient; alternate 0.85; ref 0.75; tone 55 k30 d16 a0.3; tone 50 k30 d16 a0.15 @70" },
         { L"step_earth",    L"ambient; alternate 0.85; ref 0.45; click 150-320 n11 t150 j0.6 a0.45; tone 60 k20 d14 a0.2" },
-        { L"step_metal",    L"ambient; alternate 0.85; ref 0.45; vary 0.06 0.2; click 300 c2 a0.45; tone 230>210 k1 d5 a0.5; tone 255 k2 d35 a0.18 @6; click 280 a0.2 @55" },
-        { L"step_tile",     L"ambient; alternate 0.85; ref 0.45; click 200 c1.5 a0.6; tone 170>140 k1 d4 a0.45; click 180 a0.25 @60" },
-        { L"step_wood",     L"ambient; alternate 0.85; ref 0.45; click 170 c1.5 a0.45; tone 110>85 k1 d10 a0.55; click 150 a0.2 @55" },
-        { L"step_stone",    L"ambient; alternate 0.85; ref 0.45; vary 0.06 0.2; click 280 c1.5 a0.6; tone 240>190 k1 d3 a0.5; click 250 a0.3 @50" },
+        { L"step_metal",    L"ambient; alternate 0.85; ref 0.45; vary 0.06 0.2; click 300 c2 a0.4; tone 245 k1 d55 a0.3; tone 262 k1 d55 a0.3" },
+        { L"step_tile",     L"ambient; alternate 0.85; ref 0.45; click 320 c2 a0.55; click 300 c2 a0.45 @70" },
+        { L"step_wood",     L"ambient; alternate 0.85; ref 0.45; click 150 a0.4; tone 95>75 k2 d16 a0.7" },
+        { L"step_stone",    L"ambient; alternate 0.85; ref 0.45; vary 0.06 0.2; click 280 c1.5 a0.7; tone 240>190 k1 d3 a0.5" },
         { L"step_water",    L"ambient; alternate 0.85; ref 0.45; noise 170-260 k100 h150 d100 a0.8; tone 35 w1 k20 h300 d80 a0.15 @350" },
         { L"water_enter",   L"tone 50>30 w1 k3 h60 d150 a0.9; tone 220 w3 k20 h200 d250 a0.4 j0.7 l25 @30; noise 40-200 k5 d250 a0.4" },
         // Body

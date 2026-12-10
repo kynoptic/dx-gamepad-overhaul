@@ -6,7 +6,7 @@ What changes for players in each release of Deus Ex Gamepad Overhaul. Build and 
 
 ### Fixed
 
-- **Footstep haptics now play.** No release sent them, because Transcended's player has its own footstep code; a crouched step is silent there and has no cue. A hard floor is a sharp heel and toe tap, carpet a faint swell, and earth or grass a gritty scatter; each step waits for its sound, by the Controller Speaker Delay.
+- **Footstep haptics now play.** No release sent them, because Transcended's player has its own footstep code; a crouched step is silent there and has no cue. Stone is one sharp tick, tile two, wood a rounder knock and metal a tick with a ring; carpet is a faint swell, and earth or grass a gritty scatter; each step waits for its sound, by the Controller Speaker Delay.
 - **The nanokey ring's rattle now plays on the pad's speaker.** It always played on the TV, though the haptics page listed it with the pad's sounds.
 
 ## [0.10.0] - 2026-12-09

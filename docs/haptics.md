@@ -21,7 +21,7 @@ A DualSense on a USB cable gets everything. Over Bluetooth it gets rumble and tr
 | An empty gun, a reload | A dry click; the magazine out, then in |
 | Damage taken | A cue for the damage type, stronger with more damage and weighted toward the side the hit landed on. A hit that armour or an augmentation reduced plays at the damage you took |
 | Landing | Stronger with fall speed; small drops are skipped |
-| Footsteps | A cue for the floor material. Strength follows the footstep's own volume, so a slow or Run Silent step is quieter. Footsteps are the quietest cue. A hard floor is a sharp heel and toe tap, carpet a faint soft swell, and earth or grass a gritty scatter of tiny taps. A crouched step is silent in Transcended, so it has no cue |
+| Footsteps | A cue for the floor material. Strength follows the footstep's own volume, so a slow or Run Silent step is quieter. Footsteps are the quietest cue. Stone is one sharp tick, tile two, wood a rounder knock and metal a tick with a ring; carpet is a faint soft swell, and earth or grass a gritty scatter of tiny taps. A crouched step is silent in Transcended, so it has no cue |
 | Lockpick and multitool | A tick as the lock or panel weakens, and a release when it opens |
 | Low health, low air | A heartbeat that starts at 30 health and quickens as it drops; a breath when air runs low |
 | Augmentations | A cue when one turns on or off |
