@@ -4,6 +4,10 @@ What changes for players in each release of Deus Ex Gamepad Overhaul. Build and 
 
 ## [Unreleased]
 
+### Fixed
+
+- **Footstep haptics now play.** No release sent them, because Transcended's player has its own footstep code; a crouched step is silent there and has no cue.
+
 ## [0.10.0] - 2026-12-09
 
 Every weapon moves to the D-pad and R3, and a held button picks what its tap does.

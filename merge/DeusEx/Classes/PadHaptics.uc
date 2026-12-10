@@ -339,8 +339,10 @@ static function Step(DeusExPlayer p, float loudness)
 		}
 	}
 
-	// loudness is the footstep's own volume, 0..1, so a crouched or
-	// Run Silent step is felt as quieter. Squared for more contrast.
+	// loudness is the footstep's own volume, 0..1, so a slow or Run Silent
+	// step is felt as quieter. Squared for more contrast. Transcended plays
+	// no sound for a crouched step and returns before the call, so it has
+	// no cue either (Human.PlayFootStep).
 	s = FClamp(loudness, 0.0, 1.0);
 	Feel(p, recipe, 0.12 + 0.5 * s * s);
 }

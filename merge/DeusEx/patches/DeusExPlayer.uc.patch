@@ -66,19 +66,7 @@
  	// Set a flag designating that we're traveling,
  	// so MissionScript can check and not call FirstFrame() for this map.
  	
-@@ -2753,7 +2805,11 @@
- 	volume *= RunSilentValue;
- 
- 	if ( Level.NetMode == NM_Standalone )
-+	{
- 		PlaySound(stepSound, SLOT_Interact, volume, , range, pitch);
-+		// Controller merge: volume was halved above, so twice it is 0..1
-+		class'PadHaptics'.static.Step(Self, volume * 2.0);
-+	}
- 	else	// special case for multiplayer
- 	{
- 		if ( !bIsWalking )
-@@ -3011,6 +3067,7 @@
+@@ -3011,6 +3063,7 @@
  
  	//Note - physics changes type to PHYS_Walking by default for landed pawns
  	PlayLanded(Velocity.Z);
@@ -86,7 +74,7 @@
  	if (Velocity.Z < -1.4 * JumpZ)
  	{
  		MakeNoise(-0.5 * Velocity.Z/(FMax(JumpZ, 150.0)));
-@@ -3144,8 +3201,14 @@
+@@ -3144,8 +3197,14 @@
  {
  	if (!IsLeaning() && !bIsCrouching && (Physics != PHYS_Swimming) && !IsInState('Dying'))
  		PlayAnim('Reload', 1.0 / reloadTime, 0.1);
@@ -103,7 +91,7 @@
  
  // ----------------------------------------------------------------------
  // HealPlayer()
-@@ -3332,6 +3395,22 @@
+@@ -3332,6 +3391,22 @@
  
  		lastbDuck = bDuck;
  	}
@@ -126,7 +114,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -3777,6 +3856,10 @@
+@@ -3777,6 +3852,10 @@
  			newSpeed *= 0.65;
  
  		GroundSpeed = FMax(newSpeed, 100);
@@ -137,7 +125,7 @@
  
  		// if we are moving or crouching, we can't lean
  		// uncomment below line to disallow leaning during crouch
-@@ -4044,6 +4127,10 @@
+@@ -4044,6 +4123,10 @@
  	{
  		local vector loc;
  
@@ -148,7 +136,7 @@
          //DEUS_EX AMSD Additional updates
          //Because of replication delay, aug icons end up being a step behind generally.  So refresh them
          //every freaking tick.  
-@@ -4136,6 +4223,14 @@
+@@ -4136,6 +4219,14 @@
  		}
  		else
  			WaterSpeed = Default.WaterSpeed * mult;
@@ -163,7 +151,7 @@
  
  		Super.BeginState();
  	}
-@@ -4873,6 +4968,10 @@
+@@ -4873,6 +4964,10 @@
  					}
  				}
  			}
@@ -174,7 +162,7 @@
  			// otherwise, just frob it
  			DoFrob(Self, None);
  		}
-@@ -5022,7 +5121,8 @@
+@@ -5022,7 +5117,8 @@
  	
  	if (bSlotSearchNeeded && bCanPickup)
  	{
@@ -184,7 +172,7 @@
  		{
  			ClientMessage(Sprintf(InventoryFull, Inventory(FrobTarget).itemName, Inventory(FrobTarget).invSlotsX, Inventory(FrobTarget).invSlotsY));
  			bCanPickup = False;
-@@ -5598,6 +5698,804 @@
+@@ -5598,6 +5694,804 @@
  }
  
  // ----------------------------------------------------------------------
@@ -989,7 +977,7 @@
  // FindInventorySlot()
  //
  // Searches through the inventory slot grid and attempts to find a 
-@@ -5989,7 +6887,9 @@
+@@ -5989,7 +6883,9 @@
  
  // check to see if the player can lift a certain decoration taking
  // into account his muscle augs
@@ -1000,7 +988,7 @@
  {
  	local float augValue, augMult;
  	local float maxLift;
-@@ -6010,7 +6910,7 @@
+@@ -6010,7 +6906,7 @@
  	{
  		if (deco.Mass <= maxLift)
  			return True;
@@ -1009,7 +997,7 @@
  			ClientMessage(TooHeavyToLift);
  
  		return False;
-@@ -6019,6 +6919,8 @@
+@@ -6019,6 +6915,8 @@
  	(deco.IsA('DeusExDecoration') && (DeusExDecoration(deco).GetStackMass(deco) > maxLift)) || 
  	(!deco.IsA('DeusExDecoration') && ((deco.StandingCount > 0) || (deco.Mass > maxLift))))
  	{
@@ -1018,7 +1006,7 @@
  		if (deco.IsInState('Burning'))
  			ClientMessage(Human(Self).TooHotToLift);
  		else if (deco.bPushable)
-@@ -6062,6 +6964,23 @@
+@@ -6062,6 +6960,23 @@
  }
  	
  // ----------------------------------------------------------------------
@@ -1042,7 +1030,7 @@
  // PutCarriedDecorationInHand()
  // ----------------------------------------------------------------------
  
-@@ -6084,10 +7003,22 @@
+@@ -6084,10 +6999,22 @@
  			CarriedDecoration.SetCollision(False, False, False);
  			CarriedDecoration.bCollideWorld = False;
  
@@ -1069,7 +1057,7 @@
  
  			FrobTarget = None;
  		}
-@@ -7330,6 +8261,12 @@
+@@ -7330,6 +8257,12 @@
  		root = DeusExRootWindow(rootWindow);
  		if (root != None)
  			root.ActivateObjectInBelt(objectNum);
@@ -1082,7 +1070,7 @@
  	}
  }
  
-@@ -7364,7 +8301,8 @@
+@@ -7364,7 +8297,8 @@
  				if (++slot >= 10)
  					slot = 0;
  			}
@@ -1092,7 +1080,7 @@
  
  			clientInHandPending = root.hud.belt.GetObjectFromBelt(slot);
  		}
-@@ -7402,7 +8340,8 @@
+@@ -7402,7 +8336,8 @@
  				if (--slot <= -1)
  					slot = 9;
  			}
@@ -1102,7 +1090,7 @@
  
  			clientInHandPending = root.hud.belt.GetObjectFromBelt(slot);
  		}
-@@ -7888,6 +8827,24 @@
+@@ -7888,6 +8823,24 @@
  {
  	if (!InConversation())
  		Super.PlayerInput(DeltaTime);
@@ -1127,7 +1115,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -10606,6 +11563,12 @@
+@@ -10606,6 +11559,12 @@
  
     PlayHit(Damage,HitLocation,damageType,Momentum);
  
@@ -1140,7 +1128,7 @@
  	// if we actually took the full damage, flash the screen and play the sound
     // DEUS_EX AMSD DXReduceDamage is slow.  Pass in the result from earlier.
  	if (!DamageReduced) 
-@@ -10639,6 +11602,21 @@
+@@ -10639,6 +11598,21 @@
  			ShakeView(0.15 + 0.002 * Damage, Damage * 30, 0.3 * Damage); 
  		}
  	}
@@ -1162,7 +1150,7 @@
  }
  
  // ----------------------------------------------------------------------
-@@ -11281,6 +12259,24 @@
+@@ -11281,6 +12255,24 @@
  	SkillPointsTotal = 115900;
  	SkillPointsAvail = 115900;
  }
@@ -1187,7 +1175,7 @@
  
  // ----------------------------------------------------------------------
  // AllAugs()
-@@ -13322,6 +14318,335 @@
+@@ -13322,6 +14314,335 @@
  	DeusExRootWindow(rootWindow).PopWindow();
  	ShowInventoryWindow();
  }
