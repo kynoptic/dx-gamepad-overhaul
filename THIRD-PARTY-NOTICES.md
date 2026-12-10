@@ -20,6 +20,10 @@ This repository's own changes are licensed the same way: GPLv3 or later, the ful
 
 The launcher in `launcher/` is DXController's fork of Marijn Kentie's [Deus Exe](https://kentie.net/article/dxguide/). No license statement for Deus Exe has been found; its copyright is held by its author.
 
+## UnrealScript reference
+
+`scripting-reference.txt` is Robert J. Martin's *UnrealScript Syntax*, a quick reference to the language, as DXController's repository includes it. The document names its author and states no license; its copyright is held by its author.
+
 ## Deus Ex
 
 Classes under `DeusEx/Classes/` are edited copies of Ion Storm's original classes. They are copyright Ion Storm, and no license claim is made for them.
