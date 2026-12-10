@@ -343,10 +343,10 @@ static function Step(DeusExPlayer p, float loudness)
 	// step is felt as quieter. Squared for more contrast. Transcended plays
 	// no sound for a crouched step and returns before the call, so it has
 	// no cue either (Human.PlayFootStep). A run is full loudness, so it
-	// plays at 0.31, under the step recipes' ref of 0.45: a footstep is the
-	// quietest cue. Twice this felt too prominent in play.
+	// plays at 0.11, a quarter of the step recipes' ref of 0.45: a footstep
+	// is the quietest cue. 0.62 and then 0.31 both felt too prominent in play.
 	s = FClamp(loudness, 0.0, 1.0);
-	Feel(p, recipe, 0.06 + 0.25 * s * s);
+	Feel(p, recipe, 0.03 + 0.08 * s * s);
 }
 
 // ----------------------------------------------------------------------
