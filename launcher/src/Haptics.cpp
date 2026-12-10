@@ -152,11 +152,23 @@ namespace
         {
             const size_t iSweep = sFreq.find(L'>');
             const bool bSweep = iSweep != std::wstring::npos;
+            const size_t iRange = sFreq.find(L'-', 1);
             if (bSweep && Layer.eType == ELayer::Click)
             {
                 return Fail(psErr, L"a click has one frequency, got '" + sFreq + L"'");
             }
-            if (!ParseNumber(bSweep ? sFreq.substr(0, iSweep) : sFreq, &Layer.fHz) ||
+            if (iRange != std::wstring::npos)
+            {
+                //A grained click draws each grain's pitch from a range.
+                if (Layer.eType != ELayer::Click ||
+                    !ParseNumber(sFreq.substr(0, iRange), &Layer.fHz) ||
+                    !ParseNumber(sFreq.substr(iRange + 1), &Layer.fToHz) ||
+                    Layer.fToHz <= Layer.fHz)
+                {
+                    return Fail(psErr, L"bad frequency '" + sFreq + L"'");
+                }
+            }
+            else if (!ParseNumber(bSweep ? sFreq.substr(0, iSweep) : sFreq, &Layer.fHz) ||
                 (bSweep && !ParseNumber(sFreq.substr(iSweep + 1), &Layer.fToHz)))
             {
                 return Fail(psErr, L"bad frequency '" + sFreq + L"'");
@@ -200,6 +212,24 @@ namespace
             case L'j': Layer.fJitter      = Clamp(fValue, 0.0f, 1.0f);   break;
             case L's': Layer.fSpread      = Clamp(fValue, -1.0f, 1.0f);  break;
             case L'v': Layer.fMinStrength = Clamp(fValue, 0.0f, 2.0f);   break;
+            case L'n':
+                if (Layer.eType != ELayer::Click)
+                {
+                    return Fail(psErr, L"only a click has grains, got '" + sTok + L"'");
+                }
+                if (fValue != std::floor(fValue) || fValue < 1.0f)
+                {
+                    return Fail(psErr, L"grains is a whole number from 1, got '" + sTok + L"'");
+                }
+                Layer.nGrains = static_cast<int>(Clamp(fValue, 1.0f, static_cast<float>(kMaxGrains)));
+                break;
+            case L't':
+                if (Layer.eType != ELayer::Click)
+                {
+                    return Fail(psErr, L"only a click's grains have a span, got '" + sTok + L"'");
+                }
+                Layer.fSpanMs = Clamp(fValue, 0.0f, 2000.0f);
+                break;
             case L'g':
                 if (Layer.eType != ELayer::Tone)
                 {
@@ -214,6 +244,14 @@ namespace
             default:
                 return Fail(psErr, L"unknown parameter '" + sTok + L"'");
             }
+        }
+        if (Layer.eType == ELayer::Click && Layer.nGrains > 1 && !(Layer.fSpanMs > 0.0f))
+        {
+            return Fail(psErr, L"grains need a span to scatter over, like n12 t140");
+        }
+        if (Layer.eType == ELayer::Click && Layer.fToHz > 0.0f && Layer.nGrains < 2)
+        {
+            return Fail(psErr, L"a click's pitch range needs grains to draw from it, like n12 t140");
         }
         if (Layer.iGlide == 1 && !(Layer.fToHz > 0.0f))
         {
@@ -344,14 +382,19 @@ namespace
     //    of the hit plays first and hands across.
     //  - Explosions, fire and shock: long surging 50-130 Hz swells,
     //    crackling 55-105 Hz, and irregular 85-370 Hz buzz on each side.
-    //  - Footsteps: one actuator per foot, each floor shaped from the game's own
-    //    step sounds for it (attack, fall, length, impacts, how much sits under
-    //    300 Hz), with the differences widened so they read at a footstep's low
-    //    level. Stone is the sharpest and shortest, a heel and toe tap; wood a
-    //    hollow knock; metal a tap with a ring; tile a low rounded knock; carpet
-    //    a soft double swell; earth a slow grainy rustle. Carpet and earth are
-    //    sines at about 50 Hz with a 30 ms rise: no click, no harmonics. Water
-    //    follows the RDR2 mod's tuned recipe.
+    //  - Footsteps: one actuator per foot, in three families, because by
+    //    vibration alone people tell the families apart far better than the
+    //    floors inside one. Each floor's attack, length and impacts follow the
+    //    game's own step sounds for it.
+    //    Hard floors (stone, tile, wood, metal) are a heel tap and a quieter toe
+    //    tap, each a cycle or two, over in about 60 ms: more vibration reads as
+    //    softer ground, so a hard floor gets little of it. Stone is the highest
+    //    and has no tail, tile sits lower, wood has a short hollow tail and
+    //    metal a ring.
+    //    Carpet is one pitch with a slow rise and no click: a soft double swell.
+    //    Earth and grass are loose ground: a scatter of single-cycle grains at
+    //    random pitches over 150 ms, different every step.
+    //    Water follows the RDR2 mod's tuned recipe.
     //  - Landing: a
     //    65 Hz swell; harder landings go lower and longer.
     //  - Melee: a 50-70 ms full-level 60-70 Hz
@@ -406,11 +449,11 @@ namespace
         // Carpet is the faintest floor: a0.3, and ref 0.75 where the others have 0.45, so a
         // recorded wave is quieter too.
         { L"step_soft",     L"ambient; alternate 0.85; ref 0.75; tone 55 k30 d16 a0.3; tone 50 k30 d16 a0.15 @70" },
-        { L"step_earth",    L"ambient; alternate 0.85; ref 0.45; noise 90-260 k30 h40 d35 a0.3 j0.6 l40; tone 48 k30 d20 a0.3" },
-        { L"step_metal",    L"ambient; alternate 0.85; ref 0.45; vary 0.06 0.2; click 300 c2 a0.4; tone 210>190 k1 d6 a0.6; tone 250 k2 d35 a0.15 @6" },
-        { L"step_tile",     L"ambient; alternate 0.85; ref 0.45; tone 100>75 k3 d12 a0.7; click 150 a0.25" },
-        { L"step_wood",     L"ambient; alternate 0.85; ref 0.45; click 180 c2 a0.4; tone 120>90 k1 d9 a0.55; tone 65 k2 d14 a0.2" },
-        { L"step_stone",    L"ambient; alternate 0.85; ref 0.45; vary 0.06 0.2; click 260 c2 a0.55; tone 200>150 k1 d4 a0.6; click 220 c2 a0.3 @45" },
+        { L"step_earth",    L"ambient; alternate 0.85; ref 0.45; click 150-320 n11 t150 j0.6 a0.45; tone 60 k20 d14 a0.2" },
+        { L"step_metal",    L"ambient; alternate 0.85; ref 0.45; vary 0.06 0.2; click 300 c2 a0.45; tone 230>210 k1 d5 a0.5; tone 255 k2 d35 a0.18 @6; click 280 a0.2 @55" },
+        { L"step_tile",     L"ambient; alternate 0.85; ref 0.45; click 200 c1.5 a0.6; tone 170>140 k1 d4 a0.45; click 180 a0.25 @60" },
+        { L"step_wood",     L"ambient; alternate 0.85; ref 0.45; click 170 c1.5 a0.45; tone 110>85 k1 d10 a0.55; click 150 a0.2 @55" },
+        { L"step_stone",    L"ambient; alternate 0.85; ref 0.45; vary 0.06 0.2; click 280 c1.5 a0.6; tone 240>190 k1 d3 a0.5; click 250 a0.3 @50" },
         { L"step_water",    L"ambient; alternate 0.85; ref 0.45; noise 170-260 k100 h150 d100 a0.8; tone 35 w1 k20 h300 d80 a0.15 @350" },
         { L"water_enter",   L"tone 50>30 w1 k3 h60 d150 a0.9; tone 220 w3 k20 h200 d250 a0.4 j0.7 l25 @30; noise 40-200 k5 d250 a0.4" },
         // Body
@@ -981,7 +1024,7 @@ bool CWaveMixer::Admit(const SRecipe& Recipe, const float fStrength, const float
         m_bAlternateRight = !m_bAlternateRight;
         fVoicePan = Clamp(fVoicePan + (m_bAlternateRight ? Recipe.fAlternate : -Recipe.fAlternate), -1.0f, 1.0f);
     }
-    pVoice->Recipe    = Recipe;
+    pVoice->Recipe    = Granulated(Recipe, m_uSeedNext); //loose ground scatters anew each start
     pVoice->fStrength = Clamp(fStrength, 0.0f, 2.0f);
     pVoice->fGain     = Clamp(fGain, 0.0f, 4.0f);
     pVoice->fPan      = fVoicePan;
@@ -1090,6 +1133,48 @@ namespace
     {
         return static_cast<float>(NextRandom(uSeed) >> 8) / 16777215.0f;
     }
+}
+
+SRecipe Granulated(const SRecipe& Recipe, std::uint32_t& uSeed)
+{
+    bool bAny = false;
+    for (const SLayer& Layer : Recipe.Layers)
+    {
+        bAny = bAny || (Layer.eType == ELayer::Click && Layer.nGrains > 1);
+    }
+    if (!bAny)
+    {
+        return Recipe; //and the seed is left alone
+    }
+    SRecipe Out = Recipe;
+    Out.Layers.clear();
+    for (const SLayer& Layer : Recipe.Layers)
+    {
+        if (Layer.eType != ELayer::Click || Layer.nGrains < 2)
+        {
+            Out.Layers.push_back(Layer);
+            continue;
+        }
+        //One grain at a random point in each equal slice of the span: scattered,
+        //but the first always lands in the first slice, so the cue starts on time.
+        const float fSlotMs = Layer.fSpanMs / static_cast<float>(Layer.nGrains);
+        for (int i = 0; i < Layer.nGrains; ++i)
+        {
+            SLayer Grain = Layer;
+            Grain.nGrains  = 1;
+            Grain.fSpanMs  = 0.0f;
+            Grain.fToHz    = 0.0f;
+            Grain.fJitter  = 0.0f;
+            Grain.fDelayMs = Layer.fDelayMs + fSlotMs * (static_cast<float>(i) + 0.999f * Random01(uSeed));
+            if (Layer.fToHz > 0.0f)
+            {
+                Grain.fHz = Layer.fHz + (Layer.fToHz - Layer.fHz) * Random01(uSeed);
+            }
+            Grain.fAmp = Layer.fAmp * (1.0f - Layer.fJitter * Random01(uSeed));
+            Out.Layers.push_back(Grain);
+        }
+    }
+    return Out;
 }
 
 void CWaveMixer::Render(float* const pLeft, float* const pRight, const size_t nFrames)

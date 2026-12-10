@@ -47,6 +47,8 @@ namespace Haptics
         float  fJitter      = 0.0f; //0..1: a random level per modulator period, from 1-j to 1
         float  fSpread      = 1.0f; //-1..1: how much of the voice's pan the layer follows; -1 mirrors it
         float  fMinStrength = 0.0f; //the layer plays only when the cue's strength is at least this
+        int    nGrains      = 1;    //click: how many copies scatter over fSpanMs, each a random pitch between fHz and fToHz
+        float  fSpanMs      = 0.0f; //click: the time the grains scatter over
         int    iGlide       = 0;    //tone sweep: 0 glides toward the second frequency during the decay; 1 glides linearly over the rise and hold, then stays there
     };
 
@@ -138,6 +140,7 @@ namespace Haptics
     constexpr float kDuckMs       = 3000.0f;
     constexpr float kDuckFactor   = 0.5f;
     constexpr size_t kMaxVoices   = 12;
+    constexpr int    kMaxGrains   = 32; //the most copies one grained click scatters
 
     // Level of one layer tMs after its recipe started, before strength, gain
     // and pan. Sets *pbDone once the layer will stay silent.
@@ -171,6 +174,11 @@ namespace Haptics
     // that follows a sound on the TV (a footstep) starts this late so it lands
     // with the sound, which the TV's audio path delays; either mixer plays it.
     SRecipe Delayed(const SRecipe& Recipe, float fDelayMs);
+    // A click with grains (n) becomes that many clicks, scattered at random over
+    // its span (t), each a random pitch in its range and a random level from
+    // 1-j to 1: loose ground is many small impacts, not one. Other layers pass
+    // through. The waveform mixer does this at each start, so no two steps match.
+    SRecipe Granulated(const SRecipe& Recipe, std::uint32_t& uSeed);
 
     // ---- Waveform mixer (HD haptics) -----------------------------------------
 

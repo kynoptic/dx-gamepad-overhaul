@@ -1361,6 +1361,89 @@ TEST_CASE("Delayed holds every layer back by the delay, up to a second, and leav
     CHECK(Delayed(R, -5.0f).Layers[1].fDelayMs == doctest::Approx(20.0f));
 }
 
+TEST_CASE("ParseRecipe reads a click's grains, span and pitch range, and rejects them elsewhere")
+{
+    const SRecipe R = Parse(L"click 150-320 n12 t140 j0.6 a0.5");
+    REQUIRE(R.Layers.size() == 1);
+    CHECK(R.Layers[0].nGrains == 12);
+    CHECK(R.Layers[0].fSpanMs == Near(140));
+    CHECK(R.Layers[0].fHz == Near(150));
+    CHECK(R.Layers[0].fToHz == Near(320));
+    CHECK(Parse(L"click 200").Layers[0].nGrains == 1);
+    CHECK(Parse(L"click 200 n4 t50").Layers[0].fToHz == Near(0)); //one pitch is fine
+    CHECK(Parse(L"click 200 n500 t50").Layers[0].nGrains == 32); //clamped
+    CHECK(Rejects(L"click 150-320"));          //a range needs grains to draw from it
+    CHECK(Rejects(L"click 320-150 n4 t50"));
+    CHECK(Rejects(L"click 200 n4"));           //grains need a span
+    CHECK(Rejects(L"click 200 n2.5 t50"));
+    CHECK(Rejects(L"tone 200 n4 t50"));
+    CHECK(Rejects(L"noise 100-200 n4 t50"));
+    CHECK(Rejects(L"tone 200 t50"));
+}
+
+TEST_CASE("Granulated scatters a grained click over its span, in its pitch range, and leaves other layers alone")
+{
+    const SRecipe R = Parse(L"ambient; tone 60 k20 d14 a0.2; click 150-320 n12 t140 j0.6 a0.5 @10 p0.5");
+    std::uint32_t uSeed = 12345u;
+    const SRecipe G = Granulated(R, uSeed);
+    REQUIRE(G.Layers.size() == 13);
+    CHECK(G.bAmbient);
+    CHECK(G.Layers[0].eType == ELayer::Tone);
+    CHECK(G.Layers[0].fHz == Near(60));
+    float fHzLo = 1e9f, fHzHi = 0.0f, fAtLo = 1e9f, fAtHi = 0.0f, fAmpLo = 9.0f, fAmpHi = 0.0f;
+    for (size_t i = 1; i < G.Layers.size(); ++i)
+    {
+        const SLayer& L = G.Layers[i];
+        CHECK(L.eType == ELayer::Click);
+        CHECK(L.nGrains == 1);
+        CHECK(L.fToHz == Near(0));
+        CHECK(L.fJitter == Near(0)); //the level is drawn here, not again while rendering
+        CHECK(L.fPan == Near(0.5));
+        CHECK(L.fHz >= 150.0f);
+        CHECK(L.fHz <= 320.0f);
+        CHECK(L.fDelayMs >= 10.0f);
+        CHECK(L.fDelayMs < 150.0f);
+        CHECK(L.fAmp >= 0.5f * 0.4f - 1e-4f);
+        CHECK(L.fAmp <= 0.5f + 1e-4f);
+        fHzLo = std::min(fHzLo, L.fHz);   fHzHi = std::max(fHzHi, L.fHz);
+        fAtLo = std::min(fAtLo, L.fDelayMs); fAtHi = std::max(fAtHi, L.fDelayMs);
+        fAmpLo = std::min(fAmpLo, L.fAmp); fAmpHi = std::max(fAmpHi, L.fAmp);
+    }
+    CHECK(fHzHi - fHzLo > 80.0f);   //spread over the range, not bunched
+    CHECK(fAtHi - fAtLo > 70.0f);
+    CHECK(fAmpHi - fAmpLo > 0.08f);
+    CHECK(fAtLo < 10.0f + 140.0f / 12.0f + 0.01f); //a grain lands in the first slot, so the step starts on time
+
+    std::uint32_t uSame = 12345u;
+    const SRecipe G2 = Granulated(R, uSame);
+    CHECK(G2.Layers[5].fDelayMs == G.Layers[5].fDelayMs); //the same seed gives the same scatter
+    const SRecipe G3 = Granulated(R, uSeed);              //the seed moved on
+    CHECK(G3.Layers[5].fDelayMs != G.Layers[5].fDelayMs);
+
+    //A recipe with no grains comes back as it went in and draws nothing.
+    std::uint32_t uKept = 777u;
+    const SRecipe P = Granulated(Parse(L"click 200 a1; tone 100 d10"), uKept);
+    CHECK(P.Layers.size() == 2);
+    CHECK(uKept == 777u);
+}
+
+TEST_CASE("CWaveMixer plays a grained click as separate taps across its span, different each start")
+{
+    const SRecipe R = Parse(L"click 200-300 n10 t150 a0.5");
+    CWaveMixer Mixer(48000);
+    Mixer.Start(R, 1.0f, 0.0f);
+    const SRendered A = RenderFor(Mixer, 300.0);
+    CHECK(Peak(A.L, 48 * 60, 48 * 150) > 0.2f);   //one click at 200 Hz would be over in 5 ms
+    CHECK(Peak(A.L, 48 * 160, 48 * 300) == Near(0.0)); //the last grain starts inside the span and lasts under 5 ms
+    CHECK(Peak(A.L, 0, 48 * 300) <= 1.0f);
+    CHECK(Mixer.IsIdle());
+    Mixer.Start(R, 1.0f, 0.0f);
+    const SRendered B = RenderFor(Mixer, 300.0);
+    size_t nDiffer = 0;
+    for (size_t i = 0; i < 48 * 150; ++i) nDiffer += A.L[i] != B.L[i] ? 1 : 0;
+    CHECK(nDiffer > 1000); //the next step scatters differently
+}
+
 TEST_CASE("CWaveMixer plays a delayed recipe silent until the delay, then as the undelayed one")
 {
     const SRecipe R = Parse(L"tone 100 k1 d10 a1");

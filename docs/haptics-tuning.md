@@ -26,7 +26,7 @@ Each cue is a named recipe the launcher plays. A cue has a rumble recipe and an 
 
 ## Recipe syntax
 
-A recipe is one line of text: layers separated by `;`, each a `click`, `tone` or `noise` with a frequency and optional parameters. `tone 95>62` sweeps, and `noise 180-420` is a band.
+A recipe is one line of text: layers separated by `;`, each a `click`, `tone` or `noise` with a frequency and optional parameters. `tone 95>62` sweeps, `noise 180-420` is a band, and `click 150-320` is the pitch range a click's grains draw from.
 
 | Parameter | Meaning |
 | --- | --- |
@@ -40,7 +40,7 @@ A recipe is one line of text: layers separated by `;`, each a `click`, `tone` or
 
 A layer lasts its rise plus its hold plus about 3.9 times its decay, which is where the level falls below 2 percent. `d`, `h` and `@` are clamped to 5000 ms without a message.
 
-Seven more parameters act on HD output only:
+Nine more parameters act on HD output only:
 
 | Parameter | Meaning |
 | --- | --- |
@@ -50,6 +50,8 @@ Seven more parameters act on HD output only:
 | `j` | A random level each modulator period, from 1 minus `j` up to full; 25 Hz when `l` is unset |
 | `s` | How much of the cue's pan the layer follows: 1 follows, 0 ignores, -1 mirrors, so a hit can start on its side and hand across |
 | `v` | The layer plays only when the cue's strength reaches it; a hit's strength is 0.45 plus a fortieth of the damage |
+| `n` | A click's grains, up to 32: that many copies of the click, scattered at random over `t` and drawn anew each start, each at a random pitch in the click's range and, with `j`, a random level. For loose ground such as earth; rumble plays one click |
+| `t` | The time in ms the grains scatter over; `n` needs it |
 | `g` | A sweeping tone's glide: 0, the default, glides toward the second frequency during the decay; 1 glides in a straight line over the rise and hold and then stays there, for a tail that climbs in pitch as it swells |
 
 Words that apply to the whole recipe:
