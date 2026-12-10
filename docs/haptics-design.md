@@ -6,6 +6,8 @@ The rules a haptic cue, trigger effect or pad-speaker sound follows in this over
 
 A recipe is this repository's own: the cue's length, its level over time, its pitch over time and its side, in a few layers. The footstep textures and the heartbeat follow the RDR2 DualSense mod's recipes, which [the third-party notices](../THIRD-PARTY-NOTICES.md) credit.
 
+A footstep is the quietest cue. The game script sends a full run at strength 0.31 (`PadHaptics.Step`), under the step recipes' `ref` of 0.45, and carpet plays at 60 percent of a hard floor. Both levels were set by feel in play: at twice that strength, and with carpet at the hard floors' `ref`, footsteps felt too prominent and carpet too close to a hard floor.
+
 A recipe that samples a wave, fits it point by point, or copies its event timings and levels is a copy of that wave and doesn't go in.
 
 Randomness makes a repeated cue its own: prefer `vary`, or a layer with a random level (`j`), to fixed timing for anything the game plays over and over.

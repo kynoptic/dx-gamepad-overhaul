@@ -304,7 +304,7 @@ namespace
         // Movement
         { L"land",          L"tone 50>34 k3 d55 a1; noise 40-140 d35 a0.4" },
         { L"jump",          L"tone 70 k2 d14 a0.25" },
-        { L"step_soft",     L"ambient; tone 58>48 k4 d20 a0.5" },
+        { L"step_soft",     L"ambient; tone 58>48 k4 d20 a0.3" },
         { L"step_earth",    L"ambient; tone 62>50 k3 d18 a0.6; noise 80-220 k2 d16 a0.2" },
         { L"step_metal",    L"ambient; click 300 a0.6; tone 120>100 d24 a0.5; tone 70 k2 d12 a0.35" },
         { L"step_tile",     L"ambient; click 320 c1.5 a0.7; tone 88 k1 d9 a0.55" },
@@ -399,7 +399,9 @@ namespace
         // Movement
         { L"land",          L"click 135 a0.4; tone 65 k25 h40 d20 a0.75; tone 50>38 w1 k5 h40 d60 a0.8 v0.7 @40; tone 34>26 w1 k10 h100 d150 a0.9 j0.4 l9 v1 @80" },
         { L"jump",          L"tone 50 w1 k20 h20 d20 a0.3" },
-        { L"step_soft",     L"ambient; alternate 0.85; ref 0.45; tone 28 w1 k20 h50 d30 a0.65" },
+        // Carpet is the faintest floor, at 60 percent of a hard floor: a0.4, and ref 0.75
+        // where the others have 0.45, so a recorded wave drops by the same share.
+        { L"step_soft",     L"ambient; alternate 0.85; ref 0.75; tone 28 w1 k20 h50 d30 a0.4" },
         { L"step_earth",    L"ambient; alternate 0.85; ref 0.45; tone 30 w3 k10 h70 d30 a0.8 j0.4 l30; noise 60-180 k1 d12 a0.2" },
         { L"step_metal",    L"ambient; alternate 0.85; ref 0.45; vary 0.06 0.2; tone 55 k2 h50 d45 a0.8; tone 190 w3 k10 h40 d30 a0.08 @130" },
         { L"step_tile",     L"ambient; alternate 0.85; ref 0.45; tone 34 w1 k8 h55 d20 a0.7; click 320 c1.5 a0.5; tone 88 k1 d9 a0.35" },
