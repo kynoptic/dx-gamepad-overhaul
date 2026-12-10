@@ -345,13 +345,14 @@ static function Step(DeusExPlayer p, float loudness)
 	// step is felt as quieter. Squared for more contrast. Transcended plays
 	// no sound for a crouched step and returns before the call, so it has
 	// no cue either (Human.PlayFootStep). A run is full loudness, so it
-	// plays at 0.11, a quarter of the step recipes' ref of 0.45: a footstep
-	// is the quietest cue. 0.62 and then 0.31 both felt too prominent in play.
+	// plays at 0.19, under half the step recipes' ref of 0.45: a footstep is
+	// the quietest cue. Set by feel: 0.62 and then 0.31 were too prominent in
+	// play, and at 0.11 carpet and stone were hard to tell apart.
 	s = FClamp(loudness, 0.0, 1.0);
 	// The step's sound reaches the TV late, by the Controller Speaker Delay the
 	// player set, so the cue waits that long. Shots and hits answer the
 	// trigger and the picture, and stay instant.
-	Feel(p, recipe, 0.03 + 0.08 * s * s, 0.0, class'PadSound'.default.PadSpeakerDelay);
+	Feel(p, recipe, 0.05 + 0.14 * s * s, 0.0, class'PadSound'.default.PadSpeakerDelay);
 }
 
 // ----------------------------------------------------------------------

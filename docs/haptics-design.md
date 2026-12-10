@@ -6,7 +6,7 @@ The rules a haptic cue, trigger effect or pad-speaker sound follows in this over
 
 A recipe is this repository's own: the cue's length, its level over time, its pitch over time and its side, in a few layers. The water footstep and the heartbeat follow the RDR2 DualSense mod's recipes, which [the third-party notices](../THIRD-PARTY-NOTICES.md) credit.
 
-A footstep is the quietest cue. The game script sends a full run at strength 0.11 (`PadHaptics.Step`), a quarter of the step recipes' `ref` of 0.45, and carpet is the faintest floor. The level was set by feel in play: a run at 0.62 and then at 0.31 felt too prominent.
+A footstep is the quietest cue. The game script sends a full run at strength 0.19 (`PadHaptics.Step`), under half the step recipes' `ref` of 0.45, and carpet is the faintest floor. The level was set by feel: a run at 0.62 and then at 0.31 felt too prominent in play, and at 0.11 carpet and stone were hard to tell apart.
 
 Footsteps come in three families, because by vibration alone a player tells hard, soft and loose ground apart far more reliably than two floors of one family. Inside a family, each floor's attack, length and number of impacts follow the game's own step sounds for it, with the differences widened: at a footstep's low level the pad shows less than the ear hears.
 
