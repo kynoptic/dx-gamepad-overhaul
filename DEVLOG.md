@@ -4,6 +4,21 @@ Build, tooling and internal changes in each release of Deus Ex Gamepad Overhaul.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-09
+
+One window class behind every hold strip, a lint job that runs again, and the pin tooling gone with the pins.
+
+- **`RolePickerWindow` handles the tap, hold and strip of every quick button.** `ControllerConsole` hands it each press and the release decides, so a new strip is a list on `HUDObjectBelt`, not a new window.
+- **Gyro aiming was built, played and removed.** The owner judged it by feel in the game and rejected it; the launcher's source is unchanged from 0.9.0.
+- **A `Haptics` config class lets a menu edit two launcher keys.** The launcher owns `[DXController.Haptics]` and its defaults; the class names only `TriggerEffects` and `TriggerStrength`, so saving leaves the other keys alone.
+- **The pushpin generator and its tests went with the pins.** `merge/tools/make_pin_icon.py` drew a texture nothing loads now.
+- **The lockfile names a lint-rules commit that exists.** Its old commit was gone from the rules' repository, so `npm ci` failed in the Markdown Lint job on every push; the job now also runs on Node 24.
+- **`.mise.toml` pins Node 24 and Python 3.14.** The lint rules need Node 24, and CI tests on Python 3.14.
+- **Changelog sections can repeat their headings.** MD024 checks siblings only, since every release has its own Added and Fixed.
+- **`AGENTS.md` gained a private-data rule.** The repository is public, so nothing from another repository or a personal file goes into code, tests or commit text.
+- **`development.md` records that UnrealScript names collide across variables and functions.** A variable `throwSlot` beside a function `ThrowSlot()` fails to compile.
+- **The pull request template says it is a distributed copy.** Edits belong in the shared source.
+
 ## [0.9.0] - 2026-11-28
 
 The fork's build, installer and checks, set up from DXController's source.
@@ -18,5 +33,6 @@ The fork's build, installer and checks, set up from DXController's source.
 - **`AGENTS.md` replaces upstream's `CLAUDE.md` as the agent instructions.** Upstream's quirks list stays in `development.md`, kept close to upstream so merges stay clean.
 - **Versions follow SemVer, as upstream's tags do.** Players read the number as how finished the mod is, which a date would not tell them.
 
-[Unreleased]: https://github.com/kynoptic/dx-gamepad-overhaul/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/kynoptic/dx-gamepad-overhaul/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/kynoptic/dx-gamepad-overhaul/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/kynoptic/dx-gamepad-overhaul/releases/tag/v0.9.0

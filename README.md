@@ -1,6 +1,6 @@
 # Deus Ex Gamepad Overhaul
 
-DualSense haptics, adaptive triggers, weapon and augmentation wheels, PlayStation button prompts and a modern pad layout for *Deus Ex: Game of the Year Edition*, played with the Community Update, a community patch, and [Transcended](https://www.moddb.com/mods/deus-ex-transcended), the fixes mod it installs.
+DualSense haptics, adaptive triggers, item and augmentation wheels, PlayStation button prompts and a modern pad layout for *Deus Ex: Game of the Year Edition*, played with the Community Update, a community patch, and [Transcended](https://www.moddb.com/mods/deus-ex-transcended), the fixes mod it installs.
 
 It is a fork of [DXController](https://github.com/dsgls/DXController), which adds full gamepad support to the original game, rebuilt to run alongside Transcended. Everything DXController does still works; [DXController's README](docs/dxcontroller.md) covers it. The story, maps and balance are untouched.
 
@@ -25,7 +25,7 @@ Everything here comes on top of DXController's own features. [The controls page]
 
 ### Belt, inventory and ammo
 
-- **Curated belt.** The game fills the belt for you. The D-pad slots hold a melee weapon, sidearm, non-lethal weapon and long gun: tap again to cycle, double-tap to holster, or hold to pick from every weapon of that kind, heavy weapons included. On a pad the belt shows just those four, the R3 one-shot and the Triangle item. The `WhyBelt` console command explains where each item went.
+- **Curated belt.** The game fills the belt for you. The D-pad slots hold a melee weapon, sidearm, non-lethal weapon and long gun: tap again to cycle, double-tap to holster, or hold to pick from every weapon of that kind, heavy weapons included. On a pad the belt shows just those four, the R3 one-shot, the Triangle item and L3's toggle. The `WhyBelt` console command explains where each item went.
 - **Inventory.** Square on the inventory screen arranges the grid, a long weapon turns a quarter turn in move mode, and a pickup that doesn't fit repacks the grid to make room.
 - **Ammo switching.** When the loaded ammo runs out, the weapon loads a matching type you carry, such as shotgun sabot after shells. An optional setting draws another weapon when the gun in hand runs dry.
 
