@@ -1,0 +1,14 @@
+--- a/NanoKeyRing.uc
++++ b/NanoKeyRing.uc
+@@ -265,7 +265,10 @@
+ 	}
+ 
+ Begin:
+-	PlaySound(useSound, SLOT_None);
++	// Controller merge: this state's code replaces SkilledTool's, so the rattle goes to
++	// the pad's speaker here. It's the player's own keys, in the hand or not.
++	if (!class'PadSound'.static.Play(Owner, useSound))
++		PlaySound(useSound, SLOT_None);
+ 	PlayAnim('UseBegin',, 0.1);
+ 	FinishAnim();
+ 	LoopAnim('UseLoop',, 0.1);

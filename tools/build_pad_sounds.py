@@ -22,7 +22,7 @@ from typing import Iterable
 
 # What the game script hands to the pad: every weapon's own sounds (reloads,
 # selects, melee swings, the GEP gun's lock-on), the dry click, and the
-# lockpick, multitool and nanokey loops. Only sounds from the item in the hand:
+# lockpick and multitool loops and the nanokey ring's rattle. Only sounds from the item in the hand:
 # a thrown or placed grenade's clack and beeps come from the world, so the TV keeps them.
 PAD_SOUNDS = [
     'DeusExSounds.Weapons.*',

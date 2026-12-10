@@ -77,7 +77,8 @@ The sounds of the item in your hand play on the DualSense's own speaker instead 
 - the dry click of an empty gun
 - a melee weapon's swing
 - the GEP gun's lock-on beeps
-- the lockpick, multitool and nanokey loops
+- the lockpick and multitool loops
+- the nanokey ring's rattle, on every key unlock, with the ring in your hand or not
 
 Every other sound stays on the TV, gunshots and a thrown or placed grenade's beeps included. NPCs hear these sounds as they always did. A headset in the pad's jack doesn't get them.
 

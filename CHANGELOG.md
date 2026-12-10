@@ -7,6 +7,7 @@ What changes for players in each release of Deus Ex Gamepad Overhaul. Build and 
 ### Fixed
 
 - **Footstep haptics now play.** No release sent them, because Transcended's player has its own footstep code; a crouched step is silent there and has no cue.
+- **The nanokey ring's rattle now plays on the pad's speaker.** It always played on the TV, though the haptics page listed it with the pad's sounds.
 
 ## [0.10.0] - 2026-12-09
 

@@ -142,7 +142,7 @@ Transcended's classes are never committed whole. To edit one, from `merge\`:
 - **Regenerate the rotated inventory icons** (`DXController\Textures\InvRot_*.pcx`, the large icons from `DeusExUI.u` turned a quarter clockwise) from an HTK export of `DeusExUI.u` with `py -X utf8 merge\tools\make_rotated_icons.py "<export>\Textures\Icons" DXController\Textures`.
 - **Update the pad layout table** in [the controls page](features.md#pad-layout) when a binding in `ControllerConsole` changes.
 - **Check Revision Framework first.** If Revision Framework (RF) replaces the class you're editing at runtime (`RFRootWindow.MutateNewChild`) or overrides the function without calling `Super`, the parent class's version, a base-class edit never runs; port the change into DXController instead, as `ConWindowActive2` does.
-- **Check the subclasses in `DeusEx` too.** Transcended's `Human` has its own `PlayFootStep`, so a hook in `DeusExPlayer.PlayFootStep` never ran for the player. Before editing a function, search the export for the same name in the classes below it, and put the edit in the one the player's class runs.
+- **Check the subclasses in `DeusEx` too.** Transcended's `Human` has its own `PlayFootStep`, so a hook in `DeusExPlayer.PlayFootStep` never ran for the player. Before editing a function, search the export for the same name in the classes below it, and put the edit in the one the player's class runs. A state works the same way: `NanoKeyRing`'s `UseIt` replaces the state code of `SkilledTool`'s.
 - **Keep the carried-object edit in `DeusExPlayer`.** `PutCarriedDecorationInHand` skips the translucent carry style under the D3D9DrvRTX and Echelon renderers (`UsingRemixRenderer`), because RTX Remix renders that style as a light emitter.
 
 ## Traps

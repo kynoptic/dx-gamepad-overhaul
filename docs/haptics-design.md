@@ -59,7 +59,7 @@ The delay in play between a bullet and its trigger kick hasn't been measured.
 
 The speaker should feel like the item in your hand, and sounds from the world need the TV's direction.
 
-- **Only sounds from the object in the hand.** A LAM's arming beep when selected is in hand and goes to the pad. A thrown or placed LAM's fuse, proximity and disarm beeps and its wall clack come from the world and stay on the TV.
+- **Only sounds from the object in the hand.** A LAM's arming beep when selected is in hand and goes to the pad. A thrown or placed LAM's fuse, proximity and disarm beeps and its wall clack come from the world and stay on the TV. The nanokey ring is the one exception: its rattle goes to the pad on every key unlock, though the pad's door action never puts the ring in the hand, because the keys are the player's own and the sound has no direction to lose.
 - **The pad instead of the TV, never both.**
 - **Fall back to the TV by itself.** A sound goes to the pad only when its speaker can play; otherwise the game plays it as stock, with no setting to change.
 - **Every pad-audio behaviour has a menu setting.** A switch that lives only in an ini isn't enough.
